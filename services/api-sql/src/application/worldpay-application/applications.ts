@@ -296,11 +296,16 @@ function londonYear(date: Date) {
   return Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric' }).format(date));
 }
 
-export async function nextReference(repo: WorldpayApplicationRepository, now: Date) {
+/** The next free reference this year; `refused` is one the unique key just turned down, so a lookup that misses it still moves on. */
+export async function nextReference(repo: WorldpayApplicationRepository, now: Date, refused?: string) {
   const prefix = `HHH-WP-${londonYear(now)}-`;
-  const last = await repo.lastReference(prefix);
-  const number = last ? Number(last.slice(prefix.length)) + 1 : 1;
-  return `${prefix}${String(Number.isFinite(number) ? number : 1).padStart(4, '0')}`;
+  const numberIn = (reference: string | null | undefined) => {
+    if (!reference?.startsWith(prefix)) return 0;
+    const value = Number(reference.slice(prefix.length));
+    return Number.isFinite(value) ? value : 0;
+  };
+  const number = Math.max(numberIn(await repo.lastReference(prefix)), numberIn(refused)) + 1;
+  return `${prefix}${String(number).padStart(4, '0')}`;
 }
 
 function firstName(name: string) {
@@ -395,7 +400,7 @@ export async function submitWorldpayApplication(
   let submitted = false;
   let reference = '';
   for (let attempt = 0; attempt < 3 && !submitted; attempt += 1) {
-    reference = await nextReference(deps.repo, now);
+    reference = await nextReference(deps.repo, now, attempt > 0 ? reference : undefined);
     const meta = { reference, submittedAt: now, signerName: declaration.signerName, signerPosition: declaration.signerPosition };
     const base = applicationFileBase(answers, reference);
     const pdfPath = `worldpay-applications/${existing.id}/${base}.pdf`;

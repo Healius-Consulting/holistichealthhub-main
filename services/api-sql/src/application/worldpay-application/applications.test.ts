@@ -323,6 +323,30 @@ describe('Worldpay application', () => {
     assert.deepEqual(h.sent[0]?.cc, ['owner@example.test']);
   });
 
+  it('moves past a reference the unique key refused, even when the lookup misses it', async () => {
+    const h = harness();
+    // Live on 29 Nov 2026: the lookup returned nothing, so every submission after the first tried 0001.
+    h.repo.lastReference = async () => null;
+    const markSubmitted = h.repo.markSubmitted.bind(h.repo);
+    h.repo.markSubmitted = async (id, version, fields) => {
+      if ([...h.repo.rows.values()].some(r => r.reference === fields.reference)) {
+        throw new Error('duplicate key value violates unique constraint "worldpay_application_reference_uidx"');
+      }
+      return markSubmitted(id, version, fields);
+    };
+    const first = await submitted(h);
+    const other: WorldpayOwner = { kind: 'branch', organisationId: 'org-2', gphcNumber: '7654321' };
+    const answers = completeAnswers();
+    const second = await submitWorldpayApplication(h.deps, other, {
+      ...(await saveWorldpayDraft(h.deps, other, { id: null, version: 0, answers })),
+      answers, declaration, submitter,
+    });
+    assert.equal(first.reference, 'HHH-WP-2026-0001');
+    assert.equal(second.status, 'SUBMITTED');
+    assert.equal(second.reference, 'HHH-WP-2026-0002');
+    assert.equal([...h.files.keys()].filter(path => path.includes('0001') && path.includes(second.id)).length, 0);
+  });
+
   it('records a failed send for admin to resend, and resends', async () => {
     const h = harness();
     h.failOnce();

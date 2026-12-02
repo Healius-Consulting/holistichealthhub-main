@@ -120,9 +120,12 @@ const SUBMIT_GQL = `
   }
 `;
 
+// startsWith, not a ge/lt range: the database collation ignores punctuation, so a range
+// ending in `HHH-WP-2026-~` sorted before `HHH-WP-2026-0001`, matched nothing, and every
+// submission after the first tried 0001 again and hit the unique key.
 const LAST_REFERENCE_GQL = `
-  query LastWorldpayReference($from: String!, $to: String!) {
-    worldpayApplications(where: { reference: { ge: $from, lt: $to } }, orderBy: [{ reference: DESC }], limit: 1) { reference }
+  query LastWorldpayReference($prefix: String!) {
+    worldpayApplications(where: { reference: { startsWith: $prefix } }, orderBy: [{ reference: DESC }], limit: 1) { reference }
   }
 `;
 
@@ -327,8 +330,8 @@ export class SqlWorldpayApplicationRepository implements WorldpayApplicationRepo
   }
 
   async lastReference(prefix: string) {
-    const result = await dataConnect.executeGraphql<{ worldpayApplications: Array<{ reference: string | null }> }, { from: string; to: string }>(LAST_REFERENCE_GQL, {
-      variables: { from: prefix, to: `${prefix}~` },
+    const result = await dataConnect.executeGraphql<{ worldpayApplications: Array<{ reference: string | null }> }, { prefix: string }>(LAST_REFERENCE_GQL, {
+      variables: { prefix },
     });
     return result.data.worldpayApplications[0]?.reference ?? null;
   }
