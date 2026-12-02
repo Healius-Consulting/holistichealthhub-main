@@ -238,7 +238,6 @@ function PageAtmosphere() {
       <span className="hhh-float hhh-float--ring hhh-float--b"><span /></span>
       <span className="hhh-float hhh-float--orb hhh-float--c"><span /></span>
       <span className="hhh-float hhh-float--ring hhh-float--d"><span /></span>
-      <span className="hhh-float hhh-float--dot hhh-float--e"><span /></span>
     </div>
   );
 }
