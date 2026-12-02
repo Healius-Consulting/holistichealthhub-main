@@ -48,7 +48,8 @@ function patientFinanceDeps() {
 export const apiLondon = onRequest({
   region: 'europe-west2',
   timeoutSeconds: 60,
-  memory: '256MiB',
+  // 256 MiB idled at 85-92% (Firebase SDK plus the PDF, xlsx and zip libraries) and ran out on 30 Nov 2026.
+  memory: '512MiB',
   minInstances: 1,
   maxInstances: 10,
 }, app);

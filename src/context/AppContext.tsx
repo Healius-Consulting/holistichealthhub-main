@@ -2624,7 +2624,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (document.visibilityState === 'visible') void syncOrders();
     };
     void syncOrders();
-    const interval = window.setInterval(() => void syncOrders(), PORTAL_ORDER_SYNC_INTERVAL_MS);
+    // A hidden or minimised tab skips the tick: the full order list is fetched every time,
+    // and returning to the tab syncs straight away through the listeners below.
+    const interval = window.setInterval(syncVisibleOrders, PORTAL_ORDER_SYNC_INTERVAL_MS);
     window.addEventListener('focus', syncVisibleOrders);
     document.addEventListener('visibilitychange', syncVisibleOrders);
     return () => {
