@@ -9,6 +9,9 @@ import { posts } from './journalPosts';
 import { PublicHeader, PublicLink } from './PublicHeader';
 import { usePublicLocation } from './publicLocation';
 
+const INSTAGRAM_URL = 'https://www.instagram.com/holistichealthhub.uk/';
+const FACEBOOK_URL = 'https://www.facebook.com/profile.php?id=61555967331192';
+
 const MARK = '/holistic-health-hub-mark.png';
 const HERO_IMAGE = '/hhh-consultation-hero.jpg';
 const ELIGIBILITY_IMAGE = '/hhh-eligibility-check.jpg';
@@ -170,11 +173,17 @@ function SiteFooter() {
           <PublicLink href="/costs">Costs</PublicLink>
           <a href="mailto:info@holistichealthhub.live">info@holistichealthhub.live</a>
           <div className="hhh-social" aria-label="Social links">
-            <a href="https://www.instagram.com/holistichealthhub1" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
-              <span>ig</span>
+            <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" aria-label="Instagram">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                <circle cx="12" cy="12" r="4" />
+                <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+              </svg>
             </a>
-            <a href="https://www.facebook.com/profile.php?id=61555967331192" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
-              <span>f</span>
+            <a href={FACEBOOK_URL} target="_blank" rel="noopener noreferrer" aria-label="Facebook">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+              </svg>
             </a>
           </div>
         </div>
@@ -1778,8 +1787,8 @@ export default function PublicSite() {
         contactType: 'customer support',
       },
       sameAs: [
-        'https://www.instagram.com/holistichealthhub1',
-        'https://www.facebook.com/profile.php?id=61555967331192',
+        INSTAGRAM_URL,
+        FACEBOOK_URL,
       ],
     });
 

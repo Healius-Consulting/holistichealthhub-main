@@ -3054,9 +3054,12 @@ body.hhh-page-ready .hhh-article > *:not(.hhh-page-head__intro):not(.hhh-text-li
   height: 28px;
   border: 1px solid currentColor;
   border-radius: 50%;
-  font-size: 11px;
-  font-weight: 700;
   transition: background 0.2s ease, color 0.2s ease;
+}
+
+.hhh-social svg {
+  width: 15px;
+  height: 15px;
 }
 
 .hhh-social a:hover {
