@@ -45,3 +45,6 @@ artifacts/email-template-review*
 
 # Local one-off demo rollback script
 scripts/rollback-collected-demo-order.ts
+
+# Personal Claude Code settings
+.claude/settings.local.json
