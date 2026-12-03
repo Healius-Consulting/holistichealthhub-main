@@ -83,6 +83,9 @@ describe('the exit timetable', () => {
     const scrubbed = offboarded({ recordsDeletedAt: '2027-02-01T04:15:00Z' });
     assert.equal(exitActionFor(scrubbed, new Date('2030-01-01T00:00:00Z')), 'none');
     assert.equal(exitActionFor(scrubbed, new Date('2032-12-03T10:00:00Z')), 'purge_branch');
+    const purged = offboarded({ recordsDeletedAt: '2027-02-01T04:15:00Z', exitPurgedAt: '2032-12-04T04:15:00Z' });
+    assert.equal(exitActionFor(purged, new Date('2040-01-01T00:00:00Z')), 'none');
+    assert.deepEqual(exitStage(purged), { stage: 'branch_purged', recordsDeletedAt: '2027-02-01T04:15:00Z', purgedAt: '2032-12-04T04:15:00Z' });
   });
 });
 

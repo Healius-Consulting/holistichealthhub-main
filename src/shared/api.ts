@@ -1070,7 +1070,7 @@ export function suspendPharmacy(organisationId: string, reason?: string) {
 
 // ---- Release C: exit (Partner Terms 6.3) --------------------------------------------
 
-export type PharmacyExitStage = 'active' | 'awaiting_export' | 'awaiting_deletion' | 'deletion_blocked' | 'records_deleted';
+export type PharmacyExitStage = 'active' | 'awaiting_export' | 'awaiting_deletion' | 'deletion_blocked' | 'records_deleted' | 'branch_purged';
 
 export type PharmacyExitView = {
   status: string;
@@ -1080,8 +1080,9 @@ export type PharmacyExitView = {
   /** When the 60-day scrub of the patient records is due. */
   recordsDueAt?: string;
   recordsDeletedAt?: string;
-  /** Six years after offboarding: the branch itself goes. */
+  /** Six years after offboarding: its audit trail and papers go; finance records stay. */
   purgeDueAt?: string;
+  purgedAt?: string;
   exitExport: { createdAt: string | null } | null;
   made?: { counts: Record<string, number>; copies: number; missingCopies: number };
 };

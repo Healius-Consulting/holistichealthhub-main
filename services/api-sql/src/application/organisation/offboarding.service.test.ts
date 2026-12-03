@@ -41,6 +41,7 @@ const offboarded = (overrides: Partial<OffboardedBranch> = {}): OffboardedBranch
   exitExportPath: 'exit-exports/org-1/old.zip',
   exitExportCreatedAt: '2026-10-02T10:00:00.000Z',
   recordsDeletedAt: null,
+  exitPurgedAt: null,
   ...overrides,
 });
 
@@ -71,6 +72,7 @@ function harness(options: { branches?: OffboardedBranch[]; missing?: string[]; f
       calls.push(`scrubBranch:${input.organisationId}:${input.patientIds.join(',')}:${input.submissionIds.join(',')}`);
       return { patients: 1 };
     },
+    async anonymiseStaff(uid) { calls.push(`anonymise:${uid}`); },
     async purgeTargets(org) { return { staffUids: ['staff-1', 'staff-2'], requestIds: ['req-9'], filePaths: [`pharmacy-onboarding/${org.id}/form.pdf`] }; },
     async purgeBranch(input) { calls.push(`purgeBranch:${input.organisationId}:${input.staffUids.join(',')}`); return { organisation: 1 }; },
   };
@@ -189,16 +191,23 @@ describe('the nightly exit retention run', () => {
     assert.equal(h.audits[0]?.event, 'organisation.exit_records_deletion_blocked');
   });
 
-  it('purges a branch six years on, Firebase accounts included, with an audit entry outside the branch', async () => {
+  it('purges a branch six years on: staff anonymised first, Firebase accounts deleted, finance records kept', async () => {
     const h = harness({ branches: [offboarded({ offboardedAt: '2020-12-01T00:00:00.000Z', recordsDeletedAt: '2021-02-01T00:00:00Z', exitExportPath: null })] });
     const run = await applyExitRetention(h.deps);
     assert.deepEqual(run.purged, ['org-1']);
     assert.deepEqual(h.deleted, ['pharmacy-onboarding/org-1/form.pdf']);
-    assert.deepEqual(h.calls, ['purgeBranch:org-1:staff-1,staff-2']);
+    assert.deepEqual(h.calls, ['anonymise:staff-1', 'anonymise:staff-2', 'purgeBranch:org-1:staff-1,staff-2']);
     assert.deepEqual(h.authDeleted, [['staff-1', 'staff-2']]);
     const entry = h.audits.at(-1)!;
     assert.equal(entry.event, 'organisation.exit_branch_purged');
-    assert.equal(entry.organisationId, undefined);
+    assert.equal(entry.organisationId, 'org-1');
+  });
+
+  it('never purges a branch twice', async () => {
+    const h = harness({ branches: [offboarded({ offboardedAt: '2020-12-01T00:00:00.000Z', recordsDeletedAt: '2021-02-01T00:00:00Z', exitPurgedAt: '2026-12-01T04:15:00Z', exitExportPath: null })] });
+    const run = await applyExitRetention(h.deps);
+    assert.deepEqual(run.purged, []);
+    assert.deepEqual(h.calls, []);
   });
 
   it('leaves a branch inside its 60 days alone, and a dry run changes nothing', async () => {

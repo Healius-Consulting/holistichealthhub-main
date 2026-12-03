@@ -20,7 +20,8 @@ import type { ClickupHooks } from '../clickup/clickup-hooks.js';
  *  - Offboard: the branch closes at once (no sign-in, no intake, out of the finder).
  *  - Exit export: a ZIP of its records and prescription copies for admin to send it.
  *  - Nightly: 60 days on, its patient records are scrubbed in place, once the export
- *    exists (without one the scrub waits and alerts); six years on, the branch goes.
+ *    exists (without one the scrub waits and alerts); six years on, its audit trail and
+ *    papers go and its staff are anonymised. HHH's finance records stay.
  */
 
 export type ExitStorage = {
@@ -200,10 +201,14 @@ export async function scrubExitedBranch(deps: ExitRetentionDeps, branch: Offboar
 export async function purgeExitedBranch(deps: ExitRetentionDeps, branch: OffboardedBranch) {
   const targets = await deps.repo.purgeTargets(branch);
   for (const path of targets.filePaths) await deleteQuietly(deps.storage, path);
-  const counts = await deps.repo.purgeBranch({ organisationId: branch.id, gphcNumber: branch.gphcNumber, staffUids: targets.staffUids, requestIds: targets.requestIds });
+  // Staff before the transaction that marks the branch purged: if this fails part-way,
+  // tomorrow's run finds the branch unpurged and anonymises them all again.
+  for (const uid of targets.staffUids) await deps.repo.anonymiseStaff(uid);
   if (targets.staffUids.length) await deps.deleteAuthUsers(targets.staffUids);
-  // The branch's own audit trail is gone; this entry, with no branch, records that it went.
+  const counts = await deps.repo.purgeBranch({ organisationId: branch.id, gphcNumber: branch.gphcNumber, staffUids: targets.staffUids, requestIds: targets.requestIds });
+  // The branch's audit trail is gone; this entry, written after, records that it went.
   await deps.audit({
+    organisationId: branch.id,
     event: 'organisation.exit_branch_purged',
     recordType: 'Organisation',
     recordId: branch.id,

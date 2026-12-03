@@ -112,7 +112,9 @@ function stageText(view: PharmacyExitView) {
     case 'deletion_blocked':
       return `The records were due for deletion on ${due} but there is no exit export, so they are kept and an alert is raised each night. Make the export now.`;
     case 'records_deleted':
-      return `Its patient records were deleted on ${formatRequestDate(view.recordsDeletedAt) || 'an earlier date'}. Payments and fees stay as anonymous totals. Its staff accounts, audit trail and signed Terms are deleted on ${formatRequestDate(view.purgeDueAt) || 'the six-year date'}.`;
+      return `Its patient records were deleted on ${formatRequestDate(view.recordsDeletedAt) || 'an earlier date'}. Payments and fees stay as anonymous totals. Its audit trail, signed Terms and onboarding papers are deleted, and its staff anonymised, on ${formatRequestDate(view.purgeDueAt) || 'the six-year date'}.`;
+    case 'branch_purged':
+      return `Its audit trail, signed Terms and onboarding papers were deleted and its staff anonymised on ${formatRequestDate(view.purgedAt) || 'an earlier date'}. Only HHH's anonymous finance records are kept.`;
     default:
       return '';
   }
@@ -188,7 +190,7 @@ export function PharmacyExitCard({
   if (loadError) return <p className="admin-activation__error" role="alert">{loadError}</p>;
   if (!view) return <p className="admin-exit__loading">Loading exit details…</p>;
 
-  const deleted = view.stage === 'records_deleted';
+  const deleted = view.stage === 'records_deleted' || view.stage === 'branch_purged';
   const blocked = view.stage === 'deletion_blocked';
   return (
     <section className={`admin-activation admin-activation--stopped onb-hold-card admin-exit${blocked ? ' admin-exit--blocked' : ''}`} aria-labelledby={`${id}-title`}>
@@ -196,7 +198,7 @@ export function PharmacyExitCard({
         <span className="admin-activation__icon" aria-hidden="true">{blocked ? <AlertCircle size={18} /> : <DoorClosed size={18} />}</span>
         <span>
           <small>Offboarded {formatRequestDate(view.offboardedAt) || ''}</small>
-          <strong id={`${id}-title`}>{deleted ? 'Patient records deleted' : blocked ? 'Deletion waiting for the exit export' : 'Left Holistic Health Hub'}</strong>
+          <strong id={`${id}-title`}>{view.stage === 'branch_purged' ? 'Finance records only' : deleted ? 'Patient records deleted' : blocked ? 'Deletion waiting for the exit export' : 'Left Holistic Health Hub'}</strong>
         </span>
         {!deleted && !confirmReinstate ? (
           <span className="onb-hold-card__actions">

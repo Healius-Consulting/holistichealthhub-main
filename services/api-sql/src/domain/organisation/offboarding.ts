@@ -4,12 +4,14 @@ import { isPlatformTestOrganisation } from './training-directory.js';
 
 /**
  * Exit (Partner Terms 6.3, Release C). Offboarding closes the branch at once; 60 days
- * later its patient records are scrubbed in place; six years later the branch itself
- * goes, with its staff, audit trail and signed documents.
+ * later its patient records are scrubbed in place; six years later its audit trail,
+ * signed documents and onboarding papers go and its staff are anonymised.
  *
  * Scrubbed in place, not deleted: Patient and Order rows are referenced (on delete
  * cascade) by payments, refunds and referral fees, which HHH keeps. So the rows stay
- * as anonymous shells with their amounts and dates (decided 3 Dec 2026).
+ * as anonymous shells with their amounts and dates (decided 3 Dec 2026). For the same
+ * reason the six-year purge keeps the branch row and its staff rows (Order.createdBy
+ * is a required staff link): HHH keeps its finance records (decided 3 Dec 2026).
  */
 
 export const EXIT_RECORDS_DAYS = 60;
@@ -20,7 +22,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const SCRUBBED_DOB = '1900-01-01';
 
 type ExitSubject = Pick<OrganisationRecord, 'id' | 'name' | 'status' | 'gphcNumber' | 'classification' | 'archivedAt'>
-  & Partial<Pick<OrganisationRecord, 'offboardedAt' | 'exitExportPath' | 'exitExportCreatedAt' | 'recordsDeletedAt'>>;
+  & Partial<Pick<OrganisationRecord, 'offboardedAt' | 'exitExportPath' | 'exitExportCreatedAt' | 'recordsDeletedAt' | 'exitPurgedAt'>>;
 
 export function assertCanOffboard(organisation: ExitSubject) {
   if (organisation.status === 'OFFBOARDED') {
@@ -73,10 +75,15 @@ export type ExitStage =
   | { stage: 'awaiting_deletion'; recordsDueAt: string }
   /** The 60 days are up but there is no export, so the scrub is waiting (and alerting). */
   | { stage: 'deletion_blocked'; recordsDueAt: string }
-  | { stage: 'records_deleted'; recordsDeletedAt: string; purgeDueAt: string };
+  | { stage: 'records_deleted'; recordsDeletedAt: string; purgeDueAt: string }
+  /** Six years on: only HHH's anonymous finance records are left. */
+  | { stage: 'branch_purged'; recordsDeletedAt: string; purgedAt: string };
 
 export function exitStage(organisation: ExitSubject, now = new Date()): ExitStage {
   if (organisation.status !== 'OFFBOARDED' || !organisation.offboardedAt) return { stage: 'active' };
+  if (organisation.recordsDeletedAt && organisation.exitPurgedAt) {
+    return { stage: 'branch_purged', recordsDeletedAt: organisation.recordsDeletedAt, purgedAt: organisation.exitPurgedAt };
+  }
   if (organisation.recordsDeletedAt) {
     return { stage: 'records_deleted', recordsDeletedAt: organisation.recordsDeletedAt, purgeDueAt: branchPurgeDueAt(organisation.offboardedAt).toISOString() };
   }
@@ -91,7 +98,7 @@ export function exitStage(organisation: ExitSubject, now = new Date()): ExitStag
 export type ExitAction = 'none' | 'scrub_records' | 'blocked_no_export' | 'purge_branch';
 
 export function exitActionFor(organisation: ExitSubject, now = new Date()): ExitAction {
-  if (organisation.status !== 'OFFBOARDED' || !organisation.offboardedAt) return 'none';
+  if (organisation.status !== 'OFFBOARDED' || !organisation.offboardedAt || organisation.exitPurgedAt) return 'none';
   if (organisation.recordsDeletedAt) {
     return branchPurgeDueAt(organisation.offboardedAt).getTime() <= now.getTime() ? 'purge_branch' : 'none';
   }

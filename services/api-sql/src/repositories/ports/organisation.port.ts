@@ -50,6 +50,7 @@ export interface OrganisationRecord {
   exitExportCreatedAt?: string | null;
   /** When the 60-day scrub ran. */
   recordsDeletedAt?: string | null;
+  exitPurgedAt?: string | null;
   primaryContactUid?: string | null;
   version: number;
   archivedAt?: string | null;

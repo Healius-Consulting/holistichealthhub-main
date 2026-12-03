@@ -136,6 +136,7 @@ export type OffboardedBranch = {
   exitExportPath: string | null;
   exitExportCreatedAt: string | null;
   recordsDeletedAt: string | null;
+  exitPurgedAt: string | null;
 };
 
 export interface ExitRepository {
@@ -150,6 +151,12 @@ export interface ExitRepository {
   /** One transaction: personal fields blanked, enquiries deleted, recordsDeletedAt set. */
   scrubBranch(input: { organisationId: string; patientIds: string[]; submissionIds: string[] }): Promise<Record<string, number>>;
   purgeTargets(organisation: { id: string; gphcNumber: string }): Promise<PurgeTargets>;
-  /** One transaction: the branch and everything that hangs off it. */
+  /** Blanks one staff member's name and email and disables them. The row stays: orders point at it. */
+  anonymiseStaff(uid: string): Promise<void>;
+  /**
+   * One transaction: the audit trail, signed documents, onboarding papers and working
+   * tables go; the branch's contact details and credentials are blanked; exitPurgedAt
+   * is set. Orders, payments, refunds and referral fees stay.
+   */
   purgeBranch(input: { organisationId: string; gphcNumber: string; staffUids: string[]; requestIds: string[] }): Promise<Record<string, number>>;
 }

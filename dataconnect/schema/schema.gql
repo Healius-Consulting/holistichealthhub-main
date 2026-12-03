@@ -392,8 +392,10 @@ type Organisation @table {
   pausedReason: String
   pausedAt: Timestamp
   # Exit (Partner Terms 6.3, Release C). offboardedAt starts both clocks: patient
-  # records are scrubbed 60 days later (recordsDeletedAt), and the branch itself,
-  # with its staff, audit trail and signed documents, is deleted after six years.
+  # records are scrubbed 60 days later (recordsDeletedAt); after six years the
+  # branch's audit trail, signed documents and onboarding papers are deleted and its
+  # staff anonymised (exitPurgedAt). HHH's finance records (orders, payments,
+  # refunds, referral fees) stay, as anonymous shells, with this row.
   offboardedAt: Timestamp
   offboardedByUid: String
   offboardReason: String
@@ -402,6 +404,7 @@ type Organisation @table {
   exitExportPath: String
   exitExportCreatedAt: Timestamp
   recordsDeletedAt: Timestamp
+  exitPurgedAt: Timestamp
   version: Int! @default(value: 1)
   createdAt: Timestamp! @default(expr: "request.time")
   updatedAt: Timestamp! @default(expr: "request.time")

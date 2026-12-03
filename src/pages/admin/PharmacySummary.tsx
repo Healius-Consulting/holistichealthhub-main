@@ -26,7 +26,7 @@ export type SummaryHold = { reason: OnboardingHoldReason | null; heldAt: string 
 
 function activationState(organisation: PharmacyTenant, testPharmacy: boolean, hold: SummaryHold | null): { value: string; tone: Tone; detail: string } {
   if (testPharmacy) return { value: 'Test pharmacy', tone: 'ok', detail: 'Always on, against the Curaleaf and Worldpay sandboxes.' };
-  if (organisation.status === 'offboarded') return { value: 'Offboarded', tone: 'stop', detail: 'It has left Holistic Health Hub. Staff are locked out and the eligibility link is off; its patient records are deleted 60 days after offboarding.' };
+  if (organisation.status === 'offboarded') return { value: 'Offboarded', tone: 'stop', detail: 'It has left Holistic Health Hub. Staff are locked out and the eligibility link is off; its patient records are deleted 60 days after offboarding. HHH keeps its finance records.' };
   if (organisation.status === 'paused') return { value: 'Suspended', tone: 'stop', detail: 'Staff are locked out and the eligibility link is off until HHH lifts the suspension.' };
   if (hold) {
     const since = formatRequestDate(hold.heldAt);

@@ -82,7 +82,7 @@ const EXIT_DATA_GQL = `
 const LIST_OFFBOARDED_GQL = `
   query ListOffboardedOrganisations {
     organisations(where: { status: { eq: OFFBOARDED } }, limit: 500) {
-      id name gphcNumber status classification archivedAt offboardedAt exitExportPath exitExportCreatedAt recordsDeletedAt
+      id name gphcNumber status classification archivedAt offboardedAt exitExportPath exitExportCreatedAt recordsDeletedAt exitPurgedAt
     }
   }
 `;
@@ -156,9 +156,13 @@ const PURGE_TARGETS_GQL = `
 `;
 
 /**
- * Six years after exit: the branch and everything left of it. Deleting the branch's
- * staff and the branch itself cascades to the scrubbed patients, orders and payments.
- * Kept from the demo-pharmacy deletion (demo-pharmacy.sql.ts), plus the patient-side tables.
+ * Six years after exit. What goes: the audit trail, sessions, signed Terms, onboarding
+ * requests, Worldpay applications, ClickUp records and the branch's working tables.
+ * What stays: HHH's finance records (the scrubbed patients, orders, payments, refunds,
+ * allocations and referral fees) and the rows they need, the branch and its staff
+ * (Order.createdBy is a required staff link, so deleting staff would delete orders).
+ * The branch's contact details and stored credentials are blanked; staff are
+ * anonymised one by one before this runs (anonymiseStaff).
  */
 const PURGE_BRANCH_GQL = `
   mutation PurgeExitedBranch($org: UUID!, $gphc: String!, $staffUids: [String!]!, $requestIds: [UUID!]!) @transaction {
@@ -185,15 +189,32 @@ const PURGE_BRANCH_GQL = `
     worldpayNotes: pharmacyWorldpaySubmission_deleteMany(where: { gphcNumber: { eq: $gphc } })
     worldpayApplications: worldpayApplication_deleteMany(where: { gphcNumber: { eq: $gphc } })
     requests: pharmacyOnboardingRequest_deleteMany(where: { id: { in: $requestIds } })
-    integrations: integrationConnection_deleteMany(where: { organisationId: { eq: $org } })
-    staff: staffUser_deleteMany(where: { organisationId: { eq: $org } })
     clickupOutbox: clickupOutbox_deleteMany(where: { gphcNumber: { eq: $gphc } })
     clickupCard: clickupCard_deleteMany(where: { gphcNumber: { eq: $gphc } })
     visits: pharmacyOnboardingVisit_deleteMany(where: { gphcNumber: { eq: $gphc } })
     deferrals: pharmacyOnboardingDeferral_deleteMany(where: { gphcNumber: { eq: $gphc } })
-    branch: organisation_deleteMany(where: { id: { eq: $org } })
+    integrations: integrationConnection_updateMany(where: { organisationId: { eq: $org } }, data: {
+      status: DISCONNECTED, secretResourceName: null, maskedCredential: null, leaseUntil: null, updatedAt_expr: "request.time"
+    })
+    branch: organisation_update(key: { id: $org }, data: {
+      superintendentName: "Removed after exit", mainContactName: null, mainContactPhone: null, mainContactEmail: null,
+      pharmacyPhone: null, pharmacyEmail: null, primaryContactUid: null, offboardReason: null, pausedReason: null,
+      exitExportPath: null, exitPurgedAt_expr: "request.time", updatedAt_expr: "request.time"
+    })
   }
 `;
+
+/** A staff member after the six-year purge: no name, no email, cannot sign in. Email is unique, hence the uid. */
+const ANONYMISE_STAFF_GQL = `
+  mutation AnonymiseExitedStaff($uid: String!, $email: String!) {
+    staffUser_update(key: { uid: $uid }, data: {
+      email: $email, displayName: "Former staff member", status: REMOVED, disabled: true, preferences: null, updatedAt_expr: "request.time"
+    })
+  }
+`;
+
+/** Unique per person, never deliverable (.invalid is reserved, RFC 2606). */
+export const anonymisedStaffEmail = (uid: string) => `removed-${uid.toLowerCase().replace(/[^a-z0-9-]/g, '')}@exit.invalid`;
 
 type Path = string | null | undefined;
 const paths = (...values: Path[]) => values.filter((value): value is string => Boolean(value));
@@ -291,6 +312,10 @@ export class SqlExitRepository implements ExitRepository {
         data.organisation?.exitExportPath,
       ))],
     };
+  }
+
+  async anonymiseStaff(uid: string) {
+    await dataConnect.executeGraphql(ANONYMISE_STAFF_GQL, { variables: { uid, email: anonymisedStaffEmail(uid) } });
   }
 
   async purgeBranch(input: { organisationId: string; gphcNumber: string; staffUids: string[]; requestIds: string[] }) {

@@ -61,6 +61,7 @@ const GET_ORGANISATION_BY_ID_GQL = `
       exitExportPath
       exitExportCreatedAt
       recordsDeletedAt
+      exitPurgedAt
       pausedReason
       pausedAt
       version
@@ -122,6 +123,7 @@ const LIST_ORGANISATIONS_GQL = `
       exitExportPath
       exitExportCreatedAt
       recordsDeletedAt
+      exitPurgedAt
       pausedReason
       pausedAt
       version
