@@ -1,4 +1,4 @@
-import { PHARMACY_SUSPENDED_MESSAGE, pharmacyOnHoldError } from '../../security/require-staff.js';
+import { PHARMACY_SUSPENDED_MESSAGE, PHARMACY_OFFBOARDED_MESSAGE, pharmacyOnHoldError } from '../../security/require-staff.js';
 import { sqlHoldMessages } from '../pharmacy-onboarding/hold-message.js';
 import type { OnboardingHoldMessage } from '../pharmacy-onboarding/onboarding-content.js';
 import { auth } from '../../bootstrap/firebase.js';
@@ -37,6 +37,9 @@ export async function assertPharmacyOpenForSession(
 ): Promise<void> {
   if (staff.organisation?.status === 'PAUSED') {
     throw new HttpError(403, PHARMACY_SUSPENDED_MESSAGE, 'PHARMACY_SUSPENDED');
+  }
+  if (staff.organisation?.status === 'OFFBOARDED') {
+    throw new HttpError(403, PHARMACY_OFFBOARDED_MESSAGE, 'PHARMACY_OFFBOARDED');
   }
   if (staff.organisation?.status === 'ON_HOLD') {
     throw await pharmacyOnHoldError(staff.organisationId, holdMessage);

@@ -84,6 +84,7 @@ export function holdAvailability(input: {
   if (input.requestStatus === 'pending') return { allowed: true };
   if (input.organisationStatus === 'live') return { allowed: false, why: 'A live branch cannot be put on hold: use Suspend.' };
   if (input.organisationStatus === 'paused') return { allowed: false, why: 'Lift the suspension before putting this branch on hold.' };
+  if (input.organisationStatus === 'offboarded') return { allowed: false, why: 'This branch has been offboarded.' };
   return { allowed: true };
 }
 

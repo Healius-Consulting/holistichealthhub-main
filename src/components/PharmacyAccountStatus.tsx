@@ -1,6 +1,6 @@
 import './PharmacyOnboarding.css';
 import type { ReactNode } from 'react';
-import { Clock3, PauseCircle } from 'lucide-react';
+import { Clock3, DoorClosed, PauseCircle } from 'lucide-react';
 import { holdMessageOrGeneric, PHARMACY_ACCOUNT_STATE_COPY, type HoldMessageView, type PharmacyAccountState } from '../onboarding/branchOnboarding';
 import { OnboardingHoldBody } from '../onboarding/OnboardingHold';
 
@@ -8,6 +8,7 @@ const ICONS: Record<PharmacyAccountState, ReactNode> = {
   being_set_up: <Clock3 size={18} aria-hidden="true" />,
   on_hold: <PauseCircle size={18} aria-hidden="true" />,
   suspended: <PauseCircle size={18} aria-hidden="true" />,
+  offboarded: <DoorClosed size={18} aria-hidden="true" />,
 };
 
 /**

@@ -916,7 +916,7 @@ export interface GoLiveReadiness {
   intakeReady: boolean;
   ready: boolean;
   curaleafTestAcknowledgementRequired?: boolean;
-  status: 'onboarding' | 'intake_live' | 'live' | 'paused' | 'on_hold';
+  status: 'onboarding' | 'intake_live' | 'live' | 'paused' | 'on_hold' | 'offboarded';
   gates: {
     gdprEvidence: {
       passed: boolean;
@@ -1305,7 +1305,7 @@ export interface PharmacyOverview {
     /** The pharmacy's own name. `tradingName` is the owning company. */
     name: string;
     tradingName: string;
-    status: 'onboarding' | 'intake_live' | 'live' | 'paused' | 'on_hold';
+    status: 'onboarding' | 'intake_live' | 'live' | 'paused' | 'on_hold' | 'offboarded';
     trainingMode: boolean;
     allocationHoldingMode: boolean;
   };
@@ -1613,7 +1613,7 @@ export interface PortalOrganisation {
   postcode?: string;
   websiteDomains?: string[];
   primaryColour: string;
-  status: 'onboarding' | 'intake_live' | 'live' | 'paused' | 'on_hold';
+  status: 'onboarding' | 'intake_live' | 'live' | 'paused' | 'on_hold' | 'offboarded';
   referralToken?: string;
   portalName?: string;
   worldpayEnabled?: boolean;

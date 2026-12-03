@@ -206,10 +206,10 @@ describe('pharmacy request actions', () => {
     });
   }
 
-  for (const status of ['LIVE', 'PAUSED'] as const) {
+  for (const [status, code] of [['LIVE', 'ONBOARDING_BRANCH_LIVE'], ['PAUSED', 'ONBOARDING_BRANCH_LIVE'], ['OFFBOARDED', 'ONBOARDING_BRANCH_OFFBOARDED']] as const) {
     it(`refuses to hold a branch that is ${status}`, async () => {
       const h = harness('ACTIVATED', { status });
-      await assert.rejects(() => h.actions.hold({ id, reason: 'CURALEAF_DECLINED', actorUid: 'admin-1' }), refusedWith('ONBOARDING_BRANCH_LIVE'));
+      await assert.rejects(() => h.actions.hold({ id, reason: 'CURALEAF_DECLINED', actorUid: 'admin-1' }), refusedWith(code));
       assert.deepEqual(h.writes, []);
       assert.deepEqual(h.revoked, []);
       assert.deepEqual(h.sent, []);

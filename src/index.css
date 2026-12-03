@@ -14685,6 +14685,26 @@ a.eligibility-brand__identity:focus-visible strong{ color: var(--green); }
 .admin-request-decline p{ margin: 0; color: var(--text-secondary); font-size: 12px; }
 .admin-request-decline textarea{ resize: vertical; min-height: 76px; }
 
+/* Exit (Partner Terms 6.3): the Offboard confirmation and the exit card. */
+.admin-exit__field{ display: grid; gap: 4px; font-size: 12px; color: var(--text-secondary); }
+.admin-exit__field span{ font-weight: 600; color: #991b1b; }
+.admin-exit__export{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface-muted, #f8fafc);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.admin-exit__export > span:first-child{ display: inline-flex; align-items: center; gap: 6px; flex: 1 1 240px; }
+.admin-exit__confirm{ display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border, #e2e8f0); border-radius: 8px; }
+.admin-exit__confirm p{ margin: 0; font-size: 12px; color: var(--text-secondary); }
+.admin-exit__loading{ margin: 0; font-size: 12px; color: var(--text-secondary); }
+
 .admin-request-decline__actions{
   display: flex;
   flex-wrap: wrap;

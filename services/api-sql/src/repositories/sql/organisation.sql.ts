@@ -55,6 +55,12 @@ const GET_ORGANISATION_BY_ID_GQL = `
       autoPlacementEnabled
       gdprComplianceFlag
       odsCode
+      offboardedAt
+      offboardedByUid
+      offboardReason
+      exitExportPath
+      exitExportCreatedAt
+      recordsDeletedAt
       pausedReason
       pausedAt
       version
@@ -110,6 +116,12 @@ const LIST_ORGANISATIONS_GQL = `
       autoPlacementEnabled
       gdprComplianceFlag
       odsCode
+      offboardedAt
+      offboardedByUid
+      offboardReason
+      exitExportPath
+      exitExportCreatedAt
+      recordsDeletedAt
       pausedReason
       pausedAt
       version

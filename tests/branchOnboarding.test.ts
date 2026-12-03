@@ -26,18 +26,21 @@ const queue = (overrides: Partial<Parameters<typeof onboardingQueueItems>[0]> = 
   ...overrides,
 });
 
-test('the status card has three states, and Live has none', () => {
+test('the status card has four states, and Live has none', () => {
   assert.equal(pharmacyAccountState('onboarding'), 'being_set_up');
   assert.equal(pharmacyAccountState('intake_live'), 'being_set_up');
   assert.equal(pharmacyAccountState('on_hold'), 'on_hold');
   assert.equal(pharmacyAccountState('paused'), 'suspended');
+  assert.equal(pharmacyAccountState('offboarded'), 'offboarded');
   assert.equal(pharmacyAccountState('live'), null);
   assert.equal(pharmacyAccountState(undefined), null);
 });
 
-test('the refusal codes map to on hold and suspended', () => {
+test('the refusal codes map to on hold, suspended and offboarded', () => {
   assert.equal(pharmacyAccountStateFromCode('PHARMACY_ON_HOLD'), 'on_hold');
   assert.equal(pharmacyAccountStateFromCode('PHARMACY_SUSPENDED'), 'suspended');
+  assert.equal(pharmacyAccountStateFromCode('PHARMACY_OFFBOARDED'), 'offboarded');
+  assert.match(PHARMACY_ACCOUNT_STATE_COPY.offboarded.body, /copy of its records/);
   assert.equal(pharmacyAccountStateFromCode('SESSION_IDLE_EXPIRED'), null);
   assert.equal(pharmacyAccountStateFromCode(null), null);
   assert.equal(PHARMACY_ACCOUNT_STATE_COPY.on_hold.title, 'Your application is on hold');
@@ -46,6 +49,7 @@ test('the refusal codes map to on hold and suspended', () => {
 test('a pharmacy on hold is signed out wherever it is, like a suspended one', () => {
   assert.equal(shouldDispatchSessionEnded(403, 'PHARMACY_ON_HOLD', '/patients'), true);
   assert.equal(shouldDispatchSessionEnded(403, 'PHARMACY_SUSPENDED', '/orders'), true);
+  assert.equal(shouldDispatchSessionEnded(403, 'PHARMACY_OFFBOARDED', '/orders'), true);
   assert.equal(shouldDispatchSessionEnded(403, 'PHARMACY_ON_HOLD', '/login'), false);
   assert.equal(shouldDispatchSessionEnded(403, 'FORBIDDEN', '/patients'), false);
 });

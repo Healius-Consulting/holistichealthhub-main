@@ -63,6 +63,9 @@ export function resolveOrganisationStatusChange(
   requested: NonNullable<UpdateOrganisationInput['status']>,
 ): OrganisationRecord['status'] | null {
   // A hold is set and lifted only on the branch's onboarding request (audited, emailed).
+  if (current === 'OFFBOARDED') {
+    throw new HttpError(409, 'This pharmacy has been offboarded. Reinstate it from its record first.', 'OFFBOARDED_ACTION_REQUIRED');
+  }
   if (current === 'ON_HOLD') {
     throw new HttpError(409, 'This pharmacy\'s onboarding is on hold. Lift the hold on its request first.', 'ON_HOLD_ACTION_REQUIRED');
   }

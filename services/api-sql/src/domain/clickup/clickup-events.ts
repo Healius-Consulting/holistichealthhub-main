@@ -20,6 +20,8 @@ export const CLICKUP_EVENTS = [
   'terms_skipped',
   'terms_overdue',
   'terms_version_published',
+  'offboarded',
+  'reinstated',
 ] as const;
 
 export type ClickupEvent = typeof CLICKUP_EVENTS[number];
@@ -148,7 +150,9 @@ export function clickupStageFor(
     case 'terms_skipped':
     case 'terms_overdue':
     case 'terms_version_published':
-      // A comment on the card; the column never moves for the Terms.
+    case 'offboarded':
+    case 'reinstated':
+      // A comment on the card; the column never moves for the Terms or an exit.
       return card.exists ? null : 'awaiting_curaleaf';
   }
 }

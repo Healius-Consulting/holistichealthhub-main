@@ -60,6 +60,8 @@ import { OnboardingHoldCard, OnboardingHoldPanel } from './admin/OnboardingHold'
 import { holdAvailability, isHeldOrganisationStatus, partnerTermsOn, sendableEmailKinds } from './admin/onboardingAdmin';
 import { formatRequestDate } from './admin/requestFormat';
 import { ActivationChecklist, SuspendPharmacyPanel } from './admin/PharmacyActivation';
+import { OffboardPharmacyPanel, PharmacyExitCard } from './admin/PharmacyExit';
+import type { PharmacyExitView } from '../shared/api';
 import { PharmacySummary } from './admin/PharmacySummary';
 import { GoLiveChecklistCard } from './admin/GoLiveChecklistCard';
 import { performancePeriodStart, type PerformancePeriod } from '../utils/performancePeriod';
@@ -1004,6 +1006,9 @@ export default function AdminPortal() {
   const [overviewFilter, setOverviewFilter] = useState<OverviewFilter>(overviewFilterFromPath);
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
   const [suspendOpen, setSuspendOpen] = useState(false);
+  const [offboardOpen, setOffboardOpen] = useState(false);
+  // The exit view returned by Offboard, so the exit card needs no second fetch.
+  const [exitAfterOffboard, setExitAfterOffboard] = useState<{ organisationId: string; view: PharmacyExitView } | null>(null);
   const [holdOpen, setHoldOpen] = useState(false);
   // Bumped after a branch's hold changes so its send log shows the new Hold email.
   const [branchEmailsVersion, setBranchEmailsVersion] = useState(0);
@@ -1661,7 +1666,7 @@ export default function AdminPortal() {
     [heldOrganisationIds],
   );
   const awaitingCuraleaf = useCallback(
-    (org: PharmacyTenant) => !isTrainingDirectoryPharmacy(org) && org.status !== 'live' && org.status !== 'paused' && !isHeldPharmacy(org) && org.curaleafEnvironment !== 'production',
+    (org: PharmacyTenant) => !isTrainingDirectoryPharmacy(org) && org.status !== 'live' && org.status !== 'paused' && org.status !== 'offboarded' && !isHeldPharmacy(org) && org.curaleafEnvironment !== 'production',
     [isHeldPharmacy],
   );
   const overviewPharmacies = state.organisations.filter(org => {
@@ -1694,9 +1699,10 @@ export default function AdminPortal() {
   const selectedRequest = pharmacyRequests.records.find(request => request.id === selectedRequestId && request.status !== 'activated') ?? null;
   const overviewResultCount = overviewPharmacies.length + overviewRequests.length + heldRequests.length;
   const awaitingPharmacies = overviewPharmacies.filter(awaitingCuraleaf);
-  const closedToPharmacy = (org: PharmacyTenant) => org.status === 'paused' || isHeldPharmacy(org);
+  const closedToPharmacy = (org: PharmacyTenant) => org.status === 'paused' || org.status === 'offboarded' || isHeldPharmacy(org);
   const registeredPharmacies = overviewPharmacies.filter(org => !isTrainingDirectoryPharmacy(org) && !awaitingCuraleaf(org) && !closedToPharmacy(org));
   const suspendedPharmacies = overviewPharmacies.filter(org => !isTrainingDirectoryPharmacy(org) && org.status === 'paused' && !isHeldPharmacy(org));
+  const offboardedPharmacies = overviewPharmacies.filter(org => !isTrainingDirectoryPharmacy(org) && org.status === 'offboarded');
   const heldPharmacies = overviewPharmacies.filter(org => !isTrainingDirectoryPharmacy(org) && isHeldPharmacy(org));
   const onHoldCount = heldRequestsAll.length + state.organisations.filter(org => !isTrainingDirectoryPharmacy(org) && isHeldPharmacy(org)).length;
   const trainingPharmacies = overviewPharmacies.filter(org => isTrainingDirectoryPharmacy(org));
@@ -1730,10 +1736,11 @@ export default function AdminPortal() {
   const statusLabel = (status: PharmacyTenant['status']) => {
     if (status === 'live') return 'Live';
     if (status === 'paused') return 'Suspended';
+    if (status === 'offboarded') return 'Offboarded';
     if (isHeldOrganisationStatus(status)) return 'On hold';
     return 'Awaiting Curaleaf';
   };
-  const pharmacyTone = (organisation: PharmacyTenant) => organisation.status === 'live' ? 'paid' : organisation.status === 'paused' || isHeldPharmacy(organisation) ? 'danger' : 'warning';
+  const pharmacyTone = (organisation: PharmacyTenant) => organisation.status === 'live' ? 'paid' : organisation.status === 'paused' || organisation.status === 'offboarded' || isHeldPharmacy(organisation) ? 'danger' : 'warning';
   /** A pharmacy is Test, Awaiting Curaleaf or Live; rejected ones leave the directory. */
   const pharmacyStageLabel = (organisation: PharmacyTenant) => {
     if (isTrainingDirectoryPharmacy(organisation)) return 'Test';
@@ -1741,7 +1748,7 @@ export default function AdminPortal() {
     return awaitingCuraleaf(organisation) ? 'Awaiting Curaleaf' : statusLabel(organisation.status);
   };
   const intakeIsLive = (organisation: PharmacyTenant) => {
-    if (organisation.status === 'paused' || isHeldPharmacy(organisation)) return false;
+    if (organisation.status === 'paused' || organisation.status === 'offboarded' || isHeldPharmacy(organisation)) return false;
     if (organisation.intakeEnabled === false) return false;
     return true;
   };
@@ -1861,6 +1868,8 @@ export default function AdminPortal() {
           ? 'Live'
           : selectedPharmacy?.status === 'paused'
             ? 'Suspended'
+            : selectedPharmacy?.status === 'offboarded'
+              ? 'Offboarded'
             : selectedPharmacy && isHeldPharmacy(selectedPharmacy)
               ? 'On hold'
               : 'Awaiting Curaleaf';
@@ -1883,6 +1892,7 @@ export default function AdminPortal() {
                       }
             setSelectedRequestId(null);
             setSuspendOpen(false);
+            setOffboardOpen(false);
             setHoldOpen(false);
             setOverviewPharmacyId(organisation.id);
             setOverviewManageOpen(false);
@@ -1929,6 +1939,10 @@ export default function AdminPortal() {
     const selectedAwaiting = Boolean(selectedPharmacy && awaitingCuraleaf(selectedPharmacy));
     const selectedCanSuspend = Boolean(selectedPharmacy && !isTrainingDirectoryPharmacy(selectedPharmacy) && selectedPharmacy.status === 'live');
     const selectedSuspended = Boolean(selectedPharmacy && selectedPharmacy.status === 'paused');
+    const selectedOffboarded = Boolean(selectedPharmacy && selectedPharmacy.status === 'offboarded');
+    // Offboarding is for a real branch that has started with HHH; test and training
+    // pharmacies, rejected requests and branches on hold have their own routes out.
+    const selectedCanOffboard = Boolean(selectedPharmacy && !selectedOffboarded && !isTrainingDirectoryPharmacy(selectedPharmacy) && !isPlatformTestPharmacy(selectedPharmacy) && !isHeldPharmacy(selectedPharmacy));
     // On hold (one hold with a fixed reason) works on the branch's onboarding request,
     // so it needs one: a pharmacy added by hand or a test pharmacy cannot be held.
     const selectedHeld = Boolean(selectedPharmacy && isHeldPharmacy(selectedPharmacy));
@@ -2118,6 +2132,18 @@ export default function AdminPortal() {
                         {suspendedPharmacies.map(organisation => renderPharmacyRow(organisation))}
                       </section>
                     ) : null}
+                    {offboardedPharmacies.length ? (
+                      <section className="order-crm-list-group" aria-label="Offboarded pharmacies">
+                        <header>
+                          <span>
+                            <strong>Offboarded</strong>
+                            <small>Left HHH, records deleted after 60 days</small>
+                          </span>
+                          <b>{offboardedPharmacies.length}</b>
+                        </header>
+                        {offboardedPharmacies.map(organisation => renderPharmacyRow(organisation))}
+                      </section>
+                    ) : null}
                     {trainingPharmacies.length ? (
                       <section className="order-crm-list-group" aria-label="Testing pharmacies">
                         <header>
@@ -2208,6 +2234,9 @@ export default function AdminPortal() {
                           {selectedSuspended ? 'Lift suspension' : 'Suspend'}
                         </button>
                       ) : null}
+                      {selectedCanOffboard ? (
+                        <button type="button" className="btn btn-sm admin-decline-button" aria-expanded={offboardOpen} onClick={() => { setOffboardOpen(open => !open); setSuspendOpen(false); }}>Offboard</button>
+                      ) : null}
                       {selectedAwaiting || selectedHeld ? null : <button type="button" className="btn btn-sm" onClick={() => { setFinanceOrganisationId(selectedPharmacy.id); setView('finance'); }}>Open ledger</button>}
                       <button type="button" className="btn btn-primary btn-sm" onClick={() => goToSection('identity')}><Pencil size={13} /> Edit details</button>
                     </div>
@@ -2228,6 +2257,34 @@ export default function AdminPortal() {
                   ))}
                 </nav>
                 <div className="patient-crm-detail__body pharmacy-dashboard">
+                  {offboardOpen && selectedCanOffboard ? (
+                    <OffboardPharmacyPanel
+                      key={selectedPharmacy.id}
+                      organisationId={selectedPharmacy.id}
+                      pharmacyName={selectedPharmacy.name}
+                      onCancel={() => setOffboardOpen(false)}
+                      onDone={view => {
+                        dispatch({ type: 'UPDATE_ORGANISATION', organisationId: selectedPharmacy.id, updates: { status: 'offboarded', intakeEnabled: false } });
+                        setExitAfterOffboard({ organisationId: selectedPharmacy.id, view });
+                        setOffboardOpen(false);
+                        dispatch({ type: 'ADD_TOAST', toastType: 'success', message: `${selectedPharmacy.name} is offboarded. Its staff are signed out and its eligibility link is off. Make its exit export next.` });
+                      }}
+                    />
+                  ) : null}
+                  {selectedOffboarded ? (
+                    <PharmacyExitCard
+                      key={selectedPharmacy.id}
+                      organisationId={selectedPharmacy.id}
+                      pharmacyName={selectedPharmacy.name}
+                      initial={exitAfterOffboard?.organisationId === selectedPharmacy.id ? exitAfterOffboard.view : null}
+                      onError={message => dispatch({ type: 'ADD_TOAST', toastType: 'warning', message })}
+                      onReinstated={() => {
+                        dispatch({ type: 'UPDATE_ORGANISATION', organisationId: selectedPharmacy.id, updates: { status: 'paused' } });
+                        setExitAfterOffboard(null);
+                        dispatch({ type: 'ADD_TOAST', toastType: 'success', message: `${selectedPharmacy.name} is reinstated and suspended. Lift the suspension when it should take patients again.` });
+                      }}
+                    />
+                  ) : null}
                   {suspendOpen && (selectedCanSuspend || selectedSuspended) ? (
                     <SuspendPharmacyPanel
                       key={`${selectedPharmacy.id}-${selectedPharmacy.status}`}

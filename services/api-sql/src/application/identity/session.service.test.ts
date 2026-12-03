@@ -38,6 +38,10 @@ describe('password sign-in for a pharmacy that is not open', () => {
       () => assertPharmacyOpenForSession({ organisationId: 'org-1', organisation: { status: 'PAUSED' } }, async () => hold),
       (error: unknown) => error instanceof HttpError && error.code === 'PHARMACY_SUSPENDED',
     );
+    await assert.rejects(
+      () => assertPharmacyOpenForSession({ organisationId: 'org-1', organisation: { status: 'OFFBOARDED' } }, async () => hold),
+      (error: unknown) => error instanceof HttpError && error.statusCode === 403 && error.code === 'PHARMACY_OFFBOARDED',
+    );
     for (const status of ['ONBOARDING', 'INTAKE_LIVE', 'LIVE']) {
       await assertPharmacyOpenForSession({ organisationId: 'org-1', organisation: { status } }, async () => hold);
     }

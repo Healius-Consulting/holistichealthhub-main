@@ -33,6 +33,7 @@ declare global {
 const identityRepo = new SqlIdentityRepository();
 
 export const PHARMACY_SUSPENDED_MESSAGE = 'This pharmacy\'s account is suspended. Contact Holistic Health Hub to restore access.';
+export const PHARMACY_OFFBOARDED_MESSAGE = 'This pharmacy no longer uses Holistic Health Hub. Contact Holistic Health Hub for a copy of its records.';
 
 /**
  * The refusal for a branch on hold: 403 PHARMACY_ON_HOLD with `details.hold`, the hold
@@ -92,6 +93,8 @@ export function requireStaff(expectedSurface: ProtectedSurface | 'any' = 'any', 
         // plain "your role cannot do this" that it actually is.
         const message = failure.code === 'PHARMACY_SUSPENDED'
           ? PHARMACY_SUSPENDED_MESSAGE
+          : failure.code === 'PHARMACY_OFFBOARDED'
+            ? PHARMACY_OFFBOARDED_MESSAGE
           : failure.status === 403
             ? 'Your staff role is not permitted to perform this action.'
             : 'Session admission failed.';

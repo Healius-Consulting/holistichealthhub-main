@@ -11,6 +11,7 @@ import {
   type PharmsmartSetupGap,
   type PharmsmartStaffCandidate,
 } from '../../domain/identity/pharmsmart-sso.js';
+import { PHARMACY_OFFBOARDED_MESSAGE } from '../../security/require-staff.js';
 import { compactGphcNumber, PHARMACY_ON_HOLD_MESSAGE, type PharmacyOnboardingStatus } from '../../domain/pharmacy-onboarding/request.js';
 import { issuePharmsmartNamesTicket } from '../../domain/pharmacy-onboarding/terms.js';
 import type { AppendAuditInput } from '../../repositories/ports/identity.port.js';
@@ -190,6 +191,10 @@ export class PharmsmartSsoService {
 
     // A branch on hold: no account and no session, only its hold message.
     const branch = pharmacies.find(pharmacy => pharmacy.id === matched.organisationId);
+    if (branch?.status === 'OFFBOARDED') {
+      await this.refuse(branch.id, 'OFFBOARDED', context);
+      throw new HttpError(403, PHARMACY_OFFBOARDED_MESSAGE, 'PHARMACY_OFFBOARDED');
+    }
     if (branch?.status === 'ON_HOLD') {
       await this.refuse(branch.id, 'ON_HOLD', context);
       return {
@@ -231,6 +236,10 @@ export class PharmsmartSsoService {
     if (!branch) {
       await this.refuse(null, 'NOT_FOUND', context);
       throw new HttpError(403, 'This pharmacy is not on Holistic Health Hub yet. Sign in with the pharmacy account if it has already been invited.', 'PHARMACY_NOT_LINKED');
+    }
+    if (branch.status === 'OFFBOARDED') {
+      await this.refuse(branch.id, 'OFFBOARDED', context);
+      throw new HttpError(403, PHARMACY_OFFBOARDED_MESSAGE, 'PHARMACY_OFFBOARDED');
     }
     // Put on hold since the PharmSmart link was opened: refused like a password sign-in.
     if (branch.status === 'ON_HOLD') {

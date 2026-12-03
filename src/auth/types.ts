@@ -94,7 +94,7 @@ export interface AuthState {
   pharmsmartSetup?: PharmsmartSetup | null;
   pharmsmartWelcome?: PharmsmartWelcome | null;
   /** Set when sign-in was refused because the pharmacy is suspended or on hold. */
-  accountState?: 'on_hold' | 'suspended' | null;
+  accountState?: 'on_hold' | 'suspended' | 'offboarded' | null;
   /** With `accountState: 'on_hold'`: the hold message for its reason, when the API sent it. */
   accountHold?: OnboardingHoldMessage | null;
 }

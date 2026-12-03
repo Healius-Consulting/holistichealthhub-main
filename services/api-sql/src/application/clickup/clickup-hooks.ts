@@ -82,6 +82,10 @@ export interface ClickupHooks {
   }): Promise<void>;
   /** The branch's Worldpay credentials validated: ticks Worldpay validated. */
   worldpayValidated(input: { gphcNumber: string; organisationId: string }): Promise<void>;
+  /** Partner Terms 6.3: the branch left. A comment with the date its patient records go. */
+  offboarded(input: { organisation: Pick<BranchForClickup, 'id' | 'gphcNumber' | 'classification'>; offboardedAt: string; recordsDueAt: string }): Promise<void>;
+  /** An offboarding was undone before the records went: the branch is back, suspended. */
+  reinstated(input: { organisation: Pick<BranchForClickup, 'id' | 'gphcNumber' | 'classification'>; reinstatedAt: string }): Promise<void>;
 }
 
 export type BranchForClickup = {
@@ -231,6 +235,24 @@ export function clickupHooks(deps: ClickupHooksDeps): ClickupHooks {
         termsVersion: input.version,
         termsSigner: input.signerName,
         comment: `Partner Terms ${input.version} signed by ${input.signerName}, ${londonDay(input.acceptedAt)}`,
+      },
+    )),
+    offboarded: input => bestEffort('offboarded', async () => isRealPharmacy(input.organisation) && enqueue(
+      'offboarded',
+      `${input.organisation.id}:${input.offboardedAt}`,
+      {
+        gphcNumber: input.organisation.gphcNumber,
+        branchId: input.organisation.id,
+        comment: `Offboarded ${londonDay(input.offboardedAt)}. Patient records are deleted on ${londonDay(input.recordsDueAt)} once the exit export is made.`,
+      },
+    )),
+    reinstated: input => bestEffort('reinstated', async () => isRealPharmacy(input.organisation) && enqueue(
+      'reinstated',
+      `${input.organisation.id}:${input.reinstatedAt}`,
+      {
+        gphcNumber: input.organisation.gphcNumber,
+        branchId: input.organisation.id,
+        comment: `Offboarding undone ${londonDay(input.reinstatedAt)}. The branch is suspended until HHH lifts it.`,
       },
     )),
     termsOverdue: input => bestEffort('Terms overdue', async () => isRealPharmacy(input.organisation) && enqueue(

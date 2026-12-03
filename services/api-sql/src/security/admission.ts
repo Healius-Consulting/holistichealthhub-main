@@ -13,6 +13,7 @@ export interface AdmissionValidationInput {
 export type AdmissionFailureCode =
   | 'PHARMACY_SUSPENDED'
   | 'PHARMACY_ON_HOLD'
+  | 'PHARMACY_OFFBOARDED'
   | 'SESSION_NOT_FOUND'
   | 'STAFF_NOT_FOUND'
   | 'ACCOUNT_DISABLED'
@@ -99,6 +100,10 @@ export function validatePortalAdmission(input: AdmissionValidationInput): Admiss
   // A suspended pharmacy's staff are locked out until HHH lifts the suspension.
   if (staffRole === 'PHARMACY_STAFF' && staff.organisation?.status === 'PAUSED') {
     return { status: 403, code: 'PHARMACY_SUSPENDED', event: 'auth.pharmacy_suspended' };
+  }
+  // A branch that has left the platform (Partner Terms 6.3) has no access at all.
+  if (staffRole === 'PHARMACY_STAFF' && staff.organisation?.status === 'OFFBOARDED') {
+    return { status: 403, code: 'PHARMACY_OFFBOARDED', event: 'auth.pharmacy_offboarded' };
   }
   // A branch whose onboarding HHH put on hold has no access either: its staff see the hold message.
   if (staffRole === 'PHARMACY_STAFF' && staff.organisation?.status === 'ON_HOLD') {

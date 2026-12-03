@@ -8,11 +8,12 @@ function isTrainingGphc(organisation: Pick<OrganisationRecord, 'gphcNumber'>): b
 }
 
 /**
- * Suspended (PAUSED) pharmacies, and branches whose onboarding is on hold (ON_HOLD),
- * get no access at all: staff are refused at sign-in and admission, intake is off.
+ * Suspended (PAUSED) pharmacies, branches whose onboarding is on hold (ON_HOLD) and
+ * branches that have left (OFFBOARDED) get no access at all: staff are refused at
+ * sign-in and admission, intake is off.
  */
 export function isClosedToPharmacy(organisation: Pick<OrganisationRecord, 'status'>): boolean {
-  return organisation.status === 'PAUSED' || organisation.status === 'ON_HOLD';
+  return organisation.status === 'PAUSED' || organisation.status === 'ON_HOLD' || organisation.status === 'OFFBOARDED';
 }
 
 /** Public eligibility token and HHH intake queue — independent of pharmacy operational access. */

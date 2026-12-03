@@ -9,6 +9,10 @@ import {
 import { refreshAllCuraleafQuoteBanks } from './application/integrations/curaleaf-quote-bank.service.js';
 import { reconcilePendingWorldpayPayments } from './application/payments/worldpay-reconciliation.js';
 import { applyRetention } from './application/retention/apply-retention.js';
+import { applyExitRetention } from './application/organisation/offboarding.service.js';
+import { SqlExitRepository } from './repositories/sql/exit.sql.js';
+import { StorageProvider } from './providers/storage/storage.provider.js';
+import { auth } from './bootstrap/firebase.js';
 import { runEvery } from './application/workers/cadence.js';
 import { cleanupAbandonedPrescriptionFiles } from './application/workers/cleanup-files.js';
 import { sqlWorkerDeps } from './application/workers/deps.js';
@@ -128,6 +132,40 @@ export const applyDataRetentionLondon = onSchedule({
   } catch (error) {
     console.error('Worldpay application retention failed', error instanceof Error ? error.message : 'unknown');
   }
+});
+
+/**
+ * Partner Terms 6.3 (Release C). For each offboarded branch: 60 days on, its patient
+ * records are scrubbed in place (once admin has made the exit export; until then it
+ * logs an error every night); six years on, the branch and the rest of it is deleted.
+ */
+export const applyExitRetentionLondon = onSchedule({
+  schedule: '15 4 * * *',
+  timeZone: 'Europe/London',
+  region: 'europe-west2',
+  timeoutSeconds: 540,
+  memory: '512MiB',
+  maxInstances: 1,
+  retryCount: 1,
+}, async () => {
+  const identityRepo = new SqlIdentityRepository();
+  const run = await applyExitRetention({
+    repo: new SqlExitRepository(),
+    storage: new StorageProvider(),
+    audit: entry => identityRepo.appendAudit(entry),
+    deleteAuthUsers: async uids => {
+      const result = await auth.deleteUsers(uids);
+      if (result.failureCount) console.error('Exit purge: some sign-in accounts were not deleted', { failed: result.failureCount });
+    },
+  });
+  console.log('Exit retention run complete', {
+    examined: run.examined,
+    scrubbed: run.scrubbed.length,
+    purged: run.purged.length,
+    blocked: run.blocked.length,
+    failed: run.failed.length,
+  });
+  for (const failure of run.failed) console.error('Exit retention failed for a branch', failure);
 });
 
 export const refreshCuraleafQuoteBankLondon = onSchedule({

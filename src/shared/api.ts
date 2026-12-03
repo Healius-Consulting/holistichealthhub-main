@@ -1068,6 +1068,49 @@ export function suspendPharmacy(organisationId: string, reason?: string) {
   );
 }
 
+// ---- Release C: exit (Partner Terms 6.3) --------------------------------------------
+
+export type PharmacyExitStage = 'active' | 'awaiting_export' | 'awaiting_deletion' | 'deletion_blocked' | 'records_deleted';
+
+export type PharmacyExitView = {
+  status: string;
+  stage: PharmacyExitStage;
+  offboardedAt: string | null;
+  offboardReason: string | null;
+  /** When the 60-day scrub of the patient records is due. */
+  recordsDueAt?: string;
+  recordsDeletedAt?: string;
+  /** Six years after offboarding: the branch itself goes. */
+  purgeDueAt?: string;
+  exitExport: { createdAt: string | null } | null;
+  made?: { counts: Record<string, number>; copies: number; missingCopies: number };
+};
+
+const exitPath = (organisationId: string, action: string) => `/v1/portal/admin/organisations/${encodeURIComponent(organisationId)}/${action}`;
+
+export function getPharmacyExit(organisationId: string) {
+  return apiRequest<PharmacyExitView>(exitPath(organisationId, 'exit'), { skipGetCache: true });
+}
+
+/** Closes the branch for good: no sign-in, intake off, records scrubbed 60 days on. */
+export function offboardPharmacy(organisationId: string, input: { confirmName: string; reason?: string }) {
+  return apiRequest<PharmacyExitView>(exitPath(organisationId, 'offboard'), { method: 'POST', body: JSON.stringify(input) });
+}
+
+/** Undoes an offboarding before the records are scrubbed. The branch comes back suspended. */
+export function reinstatePharmacy(organisationId: string) {
+  return apiRequest<PharmacyExitView>(exitPath(organisationId, 'reinstate'), { method: 'POST', body: '{}' });
+}
+
+export function makeExitExport(organisationId: string) {
+  return apiRequest<PharmacyExitView>(exitPath(organisationId, 'exit-export'), { method: 'POST', body: '{}' });
+}
+
+/** A five-minute link to the exit ZIP. */
+export function getExitExportLink(organisationId: string) {
+  return apiRequest<{ url: string }>(exitPath(organisationId, 'exit-export'), { skipGetCache: true });
+}
+
 /** Lifts a suspension: back to live on live Curaleaf credentials, otherwise awaiting Curaleaf. */
 export function liftPharmacySuspension(organisationId: string) {
   return apiRequest<{ status: 'live' | 'onboarding' | 'paused' }>(

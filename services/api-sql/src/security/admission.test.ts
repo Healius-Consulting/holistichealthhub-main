@@ -48,7 +48,7 @@ describe('validatePortalAdmission', () => {
 
   it('locks out staff of a suspended or held pharmacy, each with its own code', () => {
     const session = createSyntheticSession('test-cookie-closed', SYNTHETIC_STAFF_PHARMACY_A);
-    for (const [status, code] of [['PAUSED', 'PHARMACY_SUSPENDED'], ['ON_HOLD', 'PHARMACY_ON_HOLD']] as const) {
+    for (const [status, code] of [['PAUSED', 'PHARMACY_SUSPENDED'], ['ON_HOLD', 'PHARMACY_ON_HOLD'], ['OFFBOARDED', 'PHARMACY_OFFBOARDED']] as const) {
       const failure = validatePortalAdmission({
         claims: dummyClaims,
         admission: { session, staff: { ...SYNTHETIC_STAFF_PHARMACY_A, organisation: { status } } },

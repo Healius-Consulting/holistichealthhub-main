@@ -29,6 +29,9 @@ enum OrganisationStatus {
   # The branch's onboarding request is on hold (see PharmacyOnboardingRequest.holdReason):
   # no access except the hold message, intake off. Lifting the hold returns it to ONBOARDING.
   ON_HOLD
+  # Partner Terms 6.3: the pharmacy has left. No access, intake off. Its patient records
+  # are scrubbed 60 days after Organisation.offboardedAt; the rest goes after six years.
+  OFFBOARDED
 }
 
 enum WorkspaceClassification {
@@ -388,6 +391,17 @@ type Organisation @table {
   odsCode: String
   pausedReason: String
   pausedAt: Timestamp
+  # Exit (Partner Terms 6.3, Release C). offboardedAt starts both clocks: patient
+  # records are scrubbed 60 days later (recordsDeletedAt), and the branch itself,
+  # with its staff, audit trail and signed documents, is deleted after six years.
+  offboardedAt: Timestamp
+  offboardedByUid: String
+  offboardReason: String
+  # The ZIP of the branch's records admin sends the pharmacy on request. The scrub
+  # waits for it and deletes it with the records.
+  exitExportPath: String
+  exitExportCreatedAt: Timestamp
+  recordsDeletedAt: Timestamp
   version: Int! @default(value: 1)
   createdAt: Timestamp! @default(expr: "request.time")
   updatedAt: Timestamp! @default(expr: "request.time")

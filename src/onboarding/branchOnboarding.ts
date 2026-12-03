@@ -16,13 +16,14 @@ export function formatOnboardingDate(value: string | null | undefined): string {
 // ---------------------------------------------------------------------------
 // Account status: one card, three states.
 
-export type PharmacyAccountState = 'being_set_up' | 'on_hold' | 'suspended';
+export type PharmacyAccountState = 'being_set_up' | 'on_hold' | 'suspended' | 'offboarded';
 
 /** The card for a branch's status. Live has none. */
 export function pharmacyAccountState(status: string | null | undefined): PharmacyAccountState | null {
   if (status === 'onboarding' || status === 'intake_live') return 'being_set_up';
   if (status === 'on_hold') return 'on_hold';
   if (status === 'paused') return 'suspended';
+  if (status === 'offboarded') return 'offboarded';
   return null;
 }
 
@@ -30,6 +31,7 @@ export function pharmacyAccountState(status: string | null | undefined): Pharmac
 export function pharmacyAccountStateFromCode(code: string | null | undefined): Exclude<PharmacyAccountState, 'being_set_up'> | null {
   if (code === 'PHARMACY_ON_HOLD') return 'on_hold';
   if (code === 'PHARMACY_SUSPENDED') return 'suspended';
+  if (code === 'PHARMACY_OFFBOARDED') return 'offboarded';
   return null;
 }
 
@@ -47,6 +49,10 @@ export const PHARMACY_ACCOUNT_STATE_COPY: Record<PharmacyAccountState, { title: 
   suspended: {
     title: 'Account suspended',
     body: 'This pharmacy\'s account is suspended. Contact Holistic Health Hub to restore access.',
+  },
+  offboarded: {
+    title: 'This pharmacy has left Holistic Health Hub',
+    body: 'Sign-in is closed for this pharmacy. For a copy of its records, contact Holistic Health Hub.',
   },
 };
 

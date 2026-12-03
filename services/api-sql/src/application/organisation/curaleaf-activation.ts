@@ -20,7 +20,7 @@ export function curaleafActivationChange(
   // Rejected pharmacies are archived. A suspended (PAUSED) pharmacy stays suspended
   // whatever credentials are saved: only HHH lifting the suspension brings it back.
   // Likewise a branch on hold stays so until HHH lifts the hold on its request.
-  if (organisation.archivedAt || organisation.status === 'PAUSED' || organisation.status === 'ON_HOLD') return null;
+  if (organisation.archivedAt || organisation.status === 'PAUSED' || organisation.status === 'ON_HOLD' || organisation.status === 'OFFBOARDED') return null;
   if (isPlatformTestOrganisation(organisation) || /^TRAINING-/i.test(organisation.gphcNumber ?? '')) return null;
   if (environment === 'PRODUCTION') return organisation.status === 'LIVE' ? null : 'went_live';
   return organisation.status === 'LIVE' ? 'left_live' : null;

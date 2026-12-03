@@ -57,6 +57,9 @@ describe('pharmacy intake access', () => {
     assert.equal(pharmacyOperationalAccess({ ...organisation, status: 'PAUSED' }), false);
     assert.equal(canActivateReferredPatient(organisation), true);
     assert.equal(canActivateReferredPatient({ ...organisation, status: 'PAUSED' }), false);
+    assert.equal(pharmacyOperationalAccess({ ...organisation, status: 'OFFBOARDED' }), false);
+    assert.equal(canActivateReferredPatient({ ...organisation, status: 'OFFBOARDED' }), false);
+    assert.equal(canReceiveReferral({ ...organisation, status: 'OFFBOARDED' }), false);
     assert.equal(canActivateReferredPatient({ ...organisation, status: 'ONBOARDING' }), true);
     assert.equal(canActivateReferredPatient({ ...organisation, status: 'INTAKE_LIVE' }), true);
     assert.equal(canActivateReferredPatient({ ...organisation, classification: 'TRAINING' }), true);
@@ -103,5 +106,7 @@ describe('pharmacy intake access', () => {
     assert.deepEqual(platformTest, { patients: true, orders: true, pendingEnquiries: true });
     const paused = pharmacyPortalRecordAccess({ ...organisation, status: 'PAUSED' });
     assert.deepEqual(paused, { patients: false, orders: false, pendingEnquiries: false });
+    const offboarded = pharmacyPortalRecordAccess({ ...organisation, status: 'OFFBOARDED' });
+    assert.deepEqual(offboarded, { patients: false, orders: false, pendingEnquiries: false });
   });
 });

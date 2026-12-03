@@ -372,7 +372,7 @@ export interface PharmacyTenant {
   county?: string;
   postcode?: string;
   websiteDomains: string[];
-  status: 'live' | 'intake_live' | 'onboarding' | 'paused' | 'on_hold';
+  status: 'live' | 'intake_live' | 'onboarding' | 'paused' | 'on_hold' | 'offboarded';
   testAccount?: boolean;
   gdprExempt?: boolean;
   workspaceClassification?: 'standard' | 'training' | 'allocation_holding';
@@ -2389,7 +2389,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const intakeDirectorySync = Boolean(
     currentOrganisation
     && currentOrganisation.intakeEnabled !== false
-    && currentOrganisation.status !== 'paused' && currentOrganisation.status !== 'on_hold'
+    && currentOrganisation.status !== 'paused' && currentOrganisation.status !== 'on_hold' && currentOrganisation.status !== 'offboarded'
     && !sandboxPharmacy
   );
   // HHH admin works from its own admin routes. The pharmacy catalogue and patient directory are

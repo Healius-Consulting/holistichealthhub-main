@@ -21,7 +21,7 @@ export interface OrganisationRecord {
   longitude: number | null;
   primaryColour: string;
   logoText: string;
-  status: 'ONBOARDING' | 'INTAKE_LIVE' | 'LIVE' | 'PAUSED' | 'ON_HOLD';
+  status: 'ONBOARDING' | 'INTAKE_LIVE' | 'LIVE' | 'PAUSED' | 'ON_HOLD' | 'OFFBOARDED';
   classification: 'STANDARD' | 'TRAINING' | 'ALLOCATION_HOLDING';
   portalName: string;
   intakeEnabled: boolean;
@@ -41,6 +41,15 @@ export interface OrganisationRecord {
   odsCode?: string | null;
   pausedReason: string | null;
   pausedAt: string | null;
+  /** Exit (Partner Terms 6.3): when the pharmacy left. Starts the 60-day and six-year clocks. */
+  offboardedAt?: string | null;
+  offboardedByUid?: string | null;
+  offboardReason?: string | null;
+  /** The exit ZIP admin sends the pharmacy on request; deleted with the records. */
+  exitExportPath?: string | null;
+  exitExportCreatedAt?: string | null;
+  /** When the 60-day scrub ran. */
+  recordsDeletedAt?: string | null;
   primaryContactUid?: string | null;
   version: number;
   archivedAt?: string | null;

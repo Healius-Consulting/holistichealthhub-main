@@ -459,6 +459,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       'ACCOUNT_DISABLED',
       'PHARMACY_SUSPENDED',
       'PHARMACY_ON_HOLD',
+      'PHARMACY_OFFBOARDED',
       'EMAIL_NOT_VERIFIED',
       'ACCOUNT_INACTIVE',
     ].includes(error.code);

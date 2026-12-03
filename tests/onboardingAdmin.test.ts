@@ -76,6 +76,7 @@ test('a hold can be set on a new request or a branch that is not live, never a l
   assert.equal(live.allowed, false);
   assert.match(live.allowed ? '' : live.why, /live branch cannot be put on hold/);
   assert.equal(holdAvailability({ requestStatus: 'activated', organisationStatus: 'paused' }).allowed, false);
+  assert.equal(holdAvailability({ requestStatus: 'activated', organisationStatus: 'offboarded' }).allowed, false);
   assert.equal(holdAvailability({ requestStatus: 'on_hold' }).allowed, false);
 });
 

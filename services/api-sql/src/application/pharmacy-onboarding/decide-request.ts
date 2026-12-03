@@ -136,6 +136,9 @@ export async function holdPharmacyOnboardingRequest(
     if (!organisation || organisation.archivedAt) {
       throw new HttpError(409, 'This pharmacy request\'s branch could not be found.', 'ONBOARDING_BRANCH_MISSING');
     }
+    if (organisation.status === 'OFFBOARDED') {
+      throw new HttpError(409, 'This pharmacy has been offboarded, so it cannot be put on hold.', 'ONBOARDING_BRANCH_OFFBOARDED');
+    }
     if (!HOLDABLE_BRANCH.has(organisation.status)) {
       throw new HttpError(
         409,
