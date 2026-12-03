@@ -1197,6 +1197,8 @@ export interface UpdateOrganisationInput {
   name?: string;
   tradingName?: string;
   gphcNumber?: string;
+  /** NHS ODS code: Summary Care Record checks are made and logged under it. Empty clears it. */
+  odsCode?: string;
   superintendent?: string;
   companyNumber?: string;
   mainContactName?: string;
@@ -1593,6 +1595,7 @@ export interface PortalOrganisation {
   gphcNumber: string;
   superintendent: string;
   companyNumber?: string;
+  odsCode?: string;
   mainContactName?: string;
   mainContactPhone?: string;
   mainContactEmail?: string;

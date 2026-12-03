@@ -355,6 +355,8 @@ export interface PharmacyTenant {
   gphcNumber: string;
   superintendent: string;
   companyNumber?: string;
+  /** NHS ODS code, set by HHH admin. Summary Care Record checks are logged under it. */
+  odsCode?: string;
   mainContactName?: string;
   mainContactPhone?: string;
   mainContactEmail?: string;

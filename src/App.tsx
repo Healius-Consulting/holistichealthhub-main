@@ -58,6 +58,7 @@ function toPharmacyTenant(record: PortalOrganisation): PharmacyTenant {
     gphcNumber: record.gphcNumber,
     superintendent: record.superintendent,
     companyNumber: record.companyNumber,
+    odsCode: record.odsCode,
     mainContactName: record.mainContactName,
     mainContactPhone: record.mainContactPhone,
     mainContactEmail: record.mainContactEmail,

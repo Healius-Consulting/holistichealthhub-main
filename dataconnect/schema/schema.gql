@@ -383,6 +383,9 @@ type Organisation @table {
   showEmailToPatients: Boolean! @default(value: false)
   autoPlacementEnabled: Boolean! @default(value: false)
   gdprComplianceFlag: Boolean! @default(value: true)
+  # NHS ODS code for the premises. Summary Care Record checks (Partner Terms 2.3)
+  # are made under it, so none can be logged until it is set.
+  odsCode: String
   pausedReason: String
   pausedAt: Timestamp
   version: Int! @default(value: 1)
@@ -1613,4 +1616,46 @@ type PlatformContent @table(key: "key") {
   value: Any!
   updatedAt: Timestamp! @default(expr: "request.time")
   updatedByUid: String
+}
+
+# Partner Terms 2.3: a Summary Care Record check made by a pharmacist HHH engages,
+# under the pharmacy's ODS code, before a patient is referred. Who checked, when the
+# patient gave permission, when the record was viewed, and the outcome. Nothing from
+# the record itself is ever stored. Exported for the pharmacy on request.
+type ScrAccessRecord @table {
+  id: UUID! @default(expr: "uuidV4()")
+  organisationId: UUID! @index
+  eligibilitySubmissionId: UUID! @index
+  # The ODS code the record was viewed under, as it was at the time.
+  odsCode: String!
+  accessedByUid: String!
+  accessedByName: String!
+  # Null when the patient declined.
+  permissionGivenAt: Timestamp
+  # Null when the record was not viewed (permission declined).
+  accessedAt: Timestamp
+  # VIEWED | NO_RECORD_FOUND | PERMISSION_DECLINED
+  outcome: String!
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# Partner Terms 5.3: every call or email HHH staff make to or receive from a patient
+# on a pharmacy's behalf. Administrative only: the note must carry no clinical detail.
+# Automatic emails are in the outbox, not here. Exported for the pharmacy on request.
+type PatientContactEvent @table {
+  id: UUID! @default(expr: "uuidV4()")
+  # The pharmacy the patient was with at the time; null before one was assigned.
+  organisationId: UUID @index
+  eligibilitySubmissionId: UUID! @index
+  # PHONE | EMAIL
+  channel: String!
+  # OUTBOUND | INBOUND
+  direction: String!
+  # REACHED | NO_ANSWER | VOICEMAIL | EMAIL_SENT | REPLY_RECEIVED | WRONG_DETAILS
+  outcome: String!
+  note: String
+  staffUid: String!
+  staffName: String!
+  occurredAt: Timestamp!
+  createdAt: Timestamp! @default(expr: "request.time")
 }

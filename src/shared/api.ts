@@ -235,8 +235,79 @@ export function reassignIntake(caseId: string, input: {
   return apiRequest<Record<string, unknown>>(`/v2/portal/admin/intake/${encodeURIComponent(caseId)}/reassign`, { method: 'POST', body: JSON.stringify(input) });
 }
 
-export function updateIntakeFollowUp(caseId: string, input: Record<string, unknown>) {
+export function updateIntakeFollowUp(caseId: string, input: { expectedVersion: number; followUpStatus: string; contact?: PatientContactInput }) {
   return apiRequest<Record<string, unknown>>(`/v2/portal/admin/intake/${encodeURIComponent(caseId)}/follow-up`, { method: 'PATCH', body: JSON.stringify(input) });
+}
+
+// ---- Release B: patient-contact log (Partner Terms 5.3) and SCR access log (2.3) -------
+
+export type PatientContactChannel = 'PHONE' | 'EMAIL';
+export type PatientContactDirection = 'OUTBOUND' | 'INBOUND';
+export type PatientContactOutcome = 'REACHED' | 'NO_ANSWER' | 'VOICEMAIL' | 'EMAIL_SENT' | 'REPLY_RECEIVED' | 'WRONG_DETAILS';
+export type ScrCheckOutcome = 'VIEWED' | 'NO_RECORD_FOUND' | 'PERMISSION_DECLINED';
+
+export type PatientContactInput = {
+  channel: PatientContactChannel;
+  direction: PatientContactDirection;
+  outcome: PatientContactOutcome;
+  /** No clinical detail: at most 500 characters. */
+  note: string;
+  occurredAt?: string;
+};
+
+export type PatientContactEntry = Omit<PatientContactInput, 'note' | 'occurredAt'> & {
+  id: string;
+  organisationId: string | null;
+  eligibilitySubmissionId: string;
+  note: string | null;
+  staffUid: string;
+  staffName: string;
+  occurredAt: string;
+  createdAt: string;
+};
+
+export type ScrCheckInput = { outcome: ScrCheckOutcome; permissionGivenAt?: string | null; accessedAt?: string | null };
+
+export type ScrCheckEntry = {
+  id: string;
+  organisationId: string;
+  eligibilitySubmissionId: string;
+  odsCode: string;
+  accessedByUid: string;
+  accessedByName: string;
+  permissionGivenAt: string | null;
+  accessedAt: string | null;
+  outcome: ScrCheckOutcome;
+  createdAt: string;
+};
+
+export type IntakeContactLog = {
+  organisation: { id: string; name: string; odsCode: string | null } | null;
+  contacts: PatientContactEntry[];
+  scrChecks: ScrCheckEntry[];
+};
+
+export function getIntakeContactLog(caseId: string) {
+  return apiRequest<IntakeContactLog>(`/v1/portal/admin/intake/${encodeURIComponent(caseId)}/contact-log`, { skipGetCache: true });
+}
+
+export function logPatientContact(caseId: string, input: PatientContactInput) {
+  return apiRequest<{ contact: PatientContactEntry }>(`/v1/portal/admin/intake/${encodeURIComponent(caseId)}/contacts`, { method: 'POST', body: JSON.stringify(input) });
+}
+
+export function logScrCheck(caseId: string, input: ScrCheckInput) {
+  return apiRequest<{ check: ScrCheckEntry }>(`/v1/portal/admin/intake/${encodeURIComponent(caseId)}/scr-checks`, { method: 'POST', body: JSON.stringify(input) });
+}
+
+/** The pharmacy's SCR access or contact log as a CSV file, saved by the browser. Admin sends it on request. */
+export async function downloadPharmacyLog(organisationId: string, kind: 'scr-access' | 'patient-contacts', filename: string) {
+  const blob = await fetchFileBlob(`/v1/portal/admin/organisations/${encodeURIComponent(organisationId)}/${kind}.csv`, 'The log could not be downloaded.');
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export const DECLINE_REASONS = [

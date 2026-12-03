@@ -8,6 +8,7 @@ import { useApp } from '../context/AppContext';
 import { conditionLabel } from '@hhh/domain';
 import { CopyButton, CopyFact, Fact, RecordCard, RecordSectionNav, useRecordSections } from './admin/RecordParts';
 import { PatientDetailsForm } from '../pages/admin/PatientDetailsForm';
+import { ContactFields, IntakeContactLog, REVIEW_STATUSES_NEEDING_CONTACT, contactDraftInput, emptyContactDraft, type ContactDraft } from './admin/IntakeContactLog';
 import ConditionEditor from './ConditionEditor';
 import { onboardingStatusLabel, onboardingStatusPillClass } from '../utils/onboardingStatus';
 import { compactPatientName } from '../utils/patientName';
@@ -184,6 +185,10 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
   const [existingClinicAccount, setExistingClinicAccount] = useState(false);
   const [referralOutcome, setReferralOutcome] = useState<ReferralOutcome>('complete');
   const [reviewStatus, setReviewStatus] = useState<ReviewStatus>('not_started');
+  // Brief v5 / Terms 5.3: Contact attempted and Unable to contact are saved with the call or email behind them.
+  const [reviewContact, setReviewContact] = useState<ContactDraft>(emptyContactDraft);
+  const [reviewContactError, setReviewContactError] = useState<string | null>(null);
+  const [contactLogVersion, setContactLogVersion] = useState(0);
   const [queueQuery, setQueueQuery] = useState('');
   const [queueFilter, setQueueFilter] = useState<QueueFilter>('all');
   const [loading, setLoading] = useState(true);
@@ -230,6 +235,8 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
       ? currentReason as (typeof assignmentReasons)[number]
       : 'patient_preference');
     setReviewStatus(String(next.followUpStatus ?? 'not_started').toLowerCase() as ReviewStatus);
+    setReviewContact(emptyContactDraft());
+    setReviewContactError(null);
     setDeclineReason('');
     setReferralOutcome('complete');
   };
@@ -325,6 +332,10 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
 
   const saveReview = async () => {
     if (!selected || !detail) return;
+    const contactNeeded = REVIEW_STATUSES_NEEDING_CONTACT.has(reviewStatus);
+    const contact = contactNeeded ? contactDraftInput(reviewContact) : null;
+    if (typeof contact === 'string') { setReviewContactError(contact); return; }
+    setReviewContactError(null);
     setBusy(true);
     setMessage('');
     try {
@@ -332,8 +343,10 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
         await updateIntakeFollowUp(selected.id, {
           expectedVersion: Number(detail.assignmentVersion ?? selected.version),
           followUpStatus: reviewStatus,
+          ...(contact ? { contact } : {}),
         });
         await refreshDetail();
+        if (contact) setContactLogVersion(version => version + 1);
       } else {
         applyDetail({ ...detail, followUpStatus: reviewStatus, assignmentVersion: Number(detail.assignmentVersion ?? 0) + 1 });
       }
@@ -921,7 +934,20 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
                         ) : null}
                       </div>
                     </div>
+                    {reviewStatus !== detail.followUpStatus && REVIEW_STATUSES_NEEDING_CONTACT.has(reviewStatus) ? (
+                      <div className="admin-intake-review__contact">
+                        <p>Log the call or email behind this status. It goes in the contact history below.</p>
+                        <ContactFields draft={reviewContact} onChange={draft => { setReviewContact(draft); setReviewContactError(null); }} idPrefix="intake-review-contact" />
+                        {reviewContactError ? <p className="admin-field-error" role="alert">{reviewContactError}</p> : null}
+                      </div>
+                    ) : null}
                   </RecordCard>
+                  <IntakeContactLog
+                    caseId={selected.id}
+                    pharmacyName={hasDestination ? destinationName : null}
+                    refreshKey={contactLogVersion}
+                    onToast={setMessage}
+                  />
                 </section>
 
                 <section id="intake-section-referral" className="pharmacy-dashboard__section" aria-labelledby="intake-heading-referral">

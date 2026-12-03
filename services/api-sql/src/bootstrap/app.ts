@@ -27,6 +27,7 @@ import { createPublicPostcodeSearchRouter } from '../transport/public/postcode-s
 import { createPublicIntakeV2Router } from '../transport/public/intake-v2.router.js';
 import { createPublicUnsubscribeRouter } from '../transport/public/unsubscribe.router.js';
 import { createPortalIntakeV2Router } from '../transport/portal/intake-v2.router.js';
+import { createContactLogRouter } from '../transport/portal/contact-log.router.js';
 import { createAdminStaffRouter } from '../transport/portal/admin-staff.router.js';
 import { createAdminPatientRouter } from '../transport/portal/admin-patient.router.js';
 import { createPortalIntegrationRouter } from '../transport/portal/integration.router.js';
@@ -118,6 +119,7 @@ export function createApp(): Express {
   app.use('/v1', createPortalPharmacyOnboardingRouter());
   app.use('/v1', createPortalGoLiveChecklistRouter());
   app.use('/v1', createPortalContentPacksRouter());
+  app.use('/v1', createContactLogRouter());
   app.use('/v2', createPublicIntakeV2Router());
   app.use('/v2', createPublicPostcodeSearchRouter());
   app.use('/v2', createPortalIntakeV2Router());

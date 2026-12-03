@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
-import { Building2, Copy, ExternalLink, FileArchive, Globe2, ImagePlus, Link2, Palette, Pencil, Phone, RefreshCw, Trash2 } from 'lucide-react';
+import { Building2, Copy, Download, ExternalLink, FileArchive, Globe2, ImagePlus, Link2, Palette, Pencil, Phone, RefreshCw, ScrollText, Trash2 } from 'lucide-react';
 import type { PharmacyTenant } from '../../context/AppContext';
 import type { UpdateOrganisationInput } from '../../shared/contracts';
-import { ApiRequestError, describeApiError, removeOrganisationLogo, updateOrganisation, uploadOrganisationLogo } from '../../shared/api';
+import { ApiRequestError, describeApiError, downloadPharmacyLog, removeOrganisationLogo, updateOrganisation, uploadOrganisationLogo } from '../../shared/api';
 import { isLocalPortalPreview } from '../../dev/localPortalPreview';
 import { pharmacyFieldErrors, pharmacyLogoText, type PharmacyFieldErrors, type PharmacyFormField } from '../../utils/pharmacyFormErrors';
 import { EMAIL_LOGO_SPEC, normalisePharmacyLogo } from '../../utils/pharmacyLogo';
@@ -132,7 +132,7 @@ function useCardForm(save: Save, onDone: () => void) {
 }
 
 function PharmacyCard({ organisation, editing, setEditing, save }: CardProps) {
-  const empty = { name: '', tradingName: '', companyNumber: '', gphcNumber: '', superintendent: '', addressLine1: '', addressLine2: '', locality: '', postcode: '' };
+  const empty = { name: '', tradingName: '', companyNumber: '', odsCode: '', gphcNumber: '', superintendent: '', addressLine1: '', addressLine2: '', locality: '', postcode: '' };
   const [form, setForm] = useState(empty);
   const { busy, error, errors, run } = useCardForm(save, () => setEditing(null));
   const open = editing === 'pharmacy';
@@ -141,21 +141,23 @@ function PharmacyCard({ organisation, editing, setEditing, save }: CardProps) {
       name: organisation.name,
       tradingName: organisation.tradingName,
       companyNumber: organisation.companyNumber ?? '',
+      odsCode: organisation.odsCode ?? '',
       gphcNumber: organisation.gphcNumber,
       superintendent: organisation.superintendent,
       ...splitPharmacyAddress(organisation),
     });
   }, [open, organisation]);
-  const set = (key: keyof typeof form) => (value: string) => setForm(current => ({ ...current, [key]: key === 'postcode' ? value.toUpperCase() : value }));
+  const set = (key: keyof typeof form) => (value: string) => setForm(current => ({ ...current, [key]: key === 'postcode' || key === 'odsCode' ? value.toUpperCase() : value }));
   const submit = () => {
     const name = form.name.trim();
     const logoText = pharmacyLogoText(name, organisation.logoText).toUpperCase();
     const lines = { addressLine1: form.addressLine1.trim(), addressLine2: form.addressLine2.trim(), locality: form.locality.trim(), postcode: form.postcode.trim().toUpperCase() };
     const address = [lines.addressLine1, lines.addressLine2, lines.locality, lines.postcode].filter(Boolean).join(', ');
     const fields = { name, tradingName: form.tradingName.trim(), gphcNumber: form.gphcNumber.trim(), superintendent: form.superintendent.trim() };
+    const odsCode = form.odsCode.replace(/\s+/g, '').toUpperCase();
     void run(
-      { ...fields, companyNumber: form.companyNumber.trim(), portalName: name, logoText, address, ...lines },
-      { ...fields, companyNumber: form.companyNumber.trim() || undefined, logoText, brand: { ...organisation.brand, portalName: name }, address, ...lines },
+      { ...fields, companyNumber: form.companyNumber.trim(), odsCode, portalName: name, logoText, address, ...lines },
+      { ...fields, companyNumber: form.companyNumber.trim() || undefined, odsCode: odsCode || undefined, logoText, brand: { ...organisation.brand, portalName: name }, address, ...lines },
     );
   };
   const lines = splitPharmacyAddress(organisation);
@@ -166,6 +168,7 @@ function PharmacyCard({ organisation, editing, setEditing, save }: CardProps) {
           <Field label="Pharmacy name" name="name" value={form.name} onChange={set('name')} errors={errors} required hint="Also the name staff see in their portal." wide />
           <Field label="Company name" name="tradingName" value={form.tradingName} onChange={set('tradingName')} errors={errors} required />
           <Field label="Company number" name="companyNumber" value={form.companyNumber} onChange={set('companyNumber')} errors={errors} />
+          <Field label="ODS code" name="odsCode" value={form.odsCode} onChange={set('odsCode')} errors={errors} hint="NHS ODS code, for example FA123. Needed before HHH logs a Summary Care Record check for this pharmacy." />
           <Field label="GPhC premises number" name="gphcNumber" value={form.gphcNumber} onChange={set('gphcNumber')} errors={errors} required />
           <Field label="Superintendent pharmacist" name="superintendent" value={form.superintendent} onChange={set('superintendent')} errors={errors} required />
           <p className="pharmacy-details__group is-wide">Registered premises</p>
@@ -179,6 +182,7 @@ function PharmacyCard({ organisation, editing, setEditing, save }: CardProps) {
           <Row label="Pharmacy name" value={organisation.name} />
           <Row label="Company" value={organisation.tradingName} hint={organisation.companyNumber ? `Company number ${organisation.companyNumber}` : undefined} />
           <Row label="GPhC number" value={organisation.gphcNumber} />
+          <Row label="ODS code" value={organisation.odsCode} hint={organisation.odsCode ? undefined : 'Needed for Summary Care Record checks'} />
           <Row label="Superintendent" value={organisation.superintendent} />
           <Row label="Premises" value={[lines.addressLine1, lines.addressLine2, lines.locality, lines.postcode].filter(Boolean).join(', ')} />
         </dl>
@@ -388,6 +392,41 @@ function EligibilityCard({ organisation, link, loading, error, onRetry, onCopied
   );
 }
 
+function LogsCard({ organisation }: { organisation: PharmacyTenant }) {
+  const [busy, setBusy] = useState<'scr-access' | 'patient-contacts' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const download = async (kind: 'scr-access' | 'patient-contacts') => {
+    if (isLocalPortalPreview) return;
+    setBusy(kind);
+    setError(null);
+    try {
+      const slug = organisation.name.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'pharmacy';
+      const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+      await downloadPharmacyLog(organisation.id, kind, `${kind === 'scr-access' ? 'SCR-access-log' : 'Patient-contact-log'}-${slug}-${day}.csv`);
+    } catch (cause) {
+      setError(describeApiError(cause, 'The log could not be downloaded.'));
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <section className="pharmacy-details__card" aria-labelledby="pharmacy-details-logs">
+      <header>
+        <span className="pharmacy-details__icon" aria-hidden="true"><ScrollText size={16} /></span>
+        <h4 id="pharmacy-details-logs">Records logs</h4>
+      </header>
+      <p className="pharmacy-details__note">
+        HHH&rsquo;s Summary Care Record checks{organisation.odsCode ? ` under ODS code ${organisation.odsCode}` : ''}, and the calls and emails HHH staff have had with this pharmacy&rsquo;s patients. Send them to the pharmacy when it asks. Each download is recorded.
+      </p>
+      {error ? <p className="pharmacy-details__error" role="alert">{error}</p> : null}
+      <div className="pharmacy-details__actions is-start">
+        <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => void download('scr-access')}><Download size={13} /> {busy === 'scr-access' ? 'Preparing…' : 'SCR access log'}</button>
+        <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => void download('patient-contacts')}><Download size={13} /> {busy === 'patient-contacts' ? 'Preparing…' : 'Patient contact log'}</button>
+      </div>
+    </section>
+  );
+}
+
 export function PharmacyDetails({
   organisation,
   onSaved,
@@ -424,6 +463,7 @@ export function PharmacyDetails({
       <EligibilityCard organisation={organisation} link={link.url} loading={link.loading} error={link.error} onRetry={link.retry} onCopied={() => onToast('Eligibility link copied.')} />
       {curaleaf}
       <WorldpayEmailCard organisationId={organisation.id} onToast={onToast} />
+      <LogsCard organisation={organisation} />
     </div>
   );
 }

@@ -1,0 +1,22 @@
+/* Release B: calls, emails and Summary Care Record checks on an enquiry. */
+.intake-contact__list{ display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.intake-contact__entry{ display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; padding: 9px 0; border-top: 1px solid var(--border); }
+.intake-contact__entry:first-child{ border-top: 0; padding-top: 2px; }
+.intake-contact__entry > span:last-child{ display: grid; gap: 2px; min-width: 0; }
+.intake-contact__entry strong{ color: var(--text-primary); font-size: 13px; }
+.intake-contact__entry small{ color: var(--text-secondary); font-size: 12px; line-height: 1.45; }
+.intake-contact__entry p{ margin: 3px 0 0; color: var(--text-primary); font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
+.intake-contact__icon{ display: inline-grid; place-items: center; width: 24px; height: 24px; color: var(--text-secondary); background: var(--bg-surface); border: 1px solid var(--border); border-radius: 999px; }
+.intake-contact__entry.is-scr .intake-contact__icon{ color: var(--color-primary, currentColor); }
+.intake-contact__form{ display: grid; gap: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.intake-contact__fields{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.intake-contact__fields > *{ min-width: 0; }
+.intake-contact__fields > .is-wide{ grid-column: 1 / -1; }
+.intake-contact__fields label{ display: grid; gap: 5px; align-content: start; color: var(--text-secondary); font-size: 12px; font-weight: 600; }
+.intake-contact__fields label em{ margin-left: 6px; font-style: normal; font-weight: 500; opacity: .75; }
+.intake-contact__fields label small{ font-weight: 500; line-height: 1.45; }
+.intake-contact__form .admin-field-error,
+.admin-intake-review__contact .admin-field-error{ margin: 0; color: var(--color-danger); font-size: 12px; font-weight: 650; }
+.admin-intake-review__contact{ display: grid; gap: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.admin-intake-review__contact > p{ margin: 0; color: var(--text-secondary); font-size: 12.5px; line-height: 1.5; }
+@container (max-width: 420px){ .intake-contact__fields{ grid-template-columns: minmax(0, 1fr); } }

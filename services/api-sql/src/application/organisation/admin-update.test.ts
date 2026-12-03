@@ -59,8 +59,10 @@ function createRepos(current: OrganisationRecord | null = organisation) {
   const createdDomains: string[] = [];
   const deletedDomains: string[] = [];
   const directoryUpserts: unknown[] = [];
+  const odsUpdates: Array<string | null> = [];
 
   return {
+    odsUpdates,
     profileUpdates,
     brandUpdates,
     statusUpdates,
@@ -90,6 +92,11 @@ function createRepos(current: OrganisationRecord | null = organisation) {
         if (!stored) return;
         stored = { ...stored, status };
         statusUpdates.push(status);
+      },
+      async updateOrganisationOdsCode(_id: string, odsCode: string | null) {
+        if (!stored) return;
+        stored = { ...stored, odsCode };
+        odsUpdates.push(odsCode);
       },
       async updateOrganisationShowEmailToPatients(_id: string, show: boolean) {
         if (!stored) return;
@@ -218,6 +225,18 @@ describe('updateAdminOrganisationDetails', () => {
     assert.deepEqual(deps.createdDomains, ['new.example']);
     assert.equal(deps.directoryUpserts.length, 1);
     assert.deepEqual(deps.statusUpdates, []);
+  });
+
+  it('sets the ODS code tidied up, clears it with an empty value, and refuses a malformed one', async () => {
+    const deps = createRepos();
+    const set = await updateAdminOrganisationDetails(organisation.id, { odsCode: ' fa 123 ' }, deps);
+    assert.equal(set.organisation.odsCode, 'FA123');
+    assert.deepEqual(set.changedFields, ['odsCode']);
+    await updateAdminOrganisationDetails(organisation.id, { odsCode: 'FA123' }, deps);
+    assert.deepEqual(deps.odsUpdates, ['FA123'], 'an unchanged code is not written again');
+    await updateAdminOrganisationDetails(organisation.id, { odsCode: '' }, deps);
+    assert.deepEqual(deps.odsUpdates, ['FA123', null]);
+    await assert.rejects(updateAdminOrganisationDetails(organisation.id, { odsCode: 'FA-12!' }, createRepos()), ZodError);
   });
 
   it('rejects flipping status to live', async () => {

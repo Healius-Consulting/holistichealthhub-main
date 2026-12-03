@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { normaliseOdsCode, ODS_CODE_PATTERN } from '../../domain/patient-contact/contact-log.js';
 import { HttpError } from '../../domain/common/errors.js';
 import type { DirectoryRepositoryPort } from '../../repositories/ports/directory.port.js';
 import type {
@@ -29,6 +30,8 @@ export const updateOrganisationInputSchema = z.object({
   websiteDomains: z.array(z.string().trim().min(1).max(300)).max(10).optional(),
   status: z.enum(['onboarding', 'intake_live', 'live', 'paused']).optional(),
   portalName: z.string().trim().min(1).max(200).optional(),
+  // Empty clears it. Partner Terms 2.3: Summary Care Record checks are made under this code.
+  odsCode: z.string().transform(normaliseOdsCode).refine(value => value === '' || ODS_CODE_PATTERN.test(value), 'Enter the ODS code, for example FA123.').optional(),
 }).strict().refine(value => Object.keys(value).length > 0, {
   message: 'At least one pharmacy detail must be supplied.',
 });
@@ -126,6 +129,7 @@ export async function updateAdminOrganisationDetails(
       | 'updateOrganisationProfile'
       | 'updateOrganisationBrand'
       | 'updateOrganisationStatus'
+      | 'updateOrganisationOdsCode'
       | 'listOrganisationDomains'
       | 'deleteOrganisationDomain'
       | 'createOrganisationDomain'
@@ -167,6 +171,10 @@ export async function updateAdminOrganisationDetails(
 
   if (nextStatus) {
     await deps.organisationRepo.updateOrganisationStatus(organisationId, nextStatus);
+  }
+
+  if (input.odsCode !== undefined && input.odsCode !== (current.odsCode ?? '')) {
+    await deps.organisationRepo.updateOrganisationOdsCode(organisationId, input.odsCode || null);
   }
 
   const updated = await deps.organisationRepo.findOrganisationById(organisationId);

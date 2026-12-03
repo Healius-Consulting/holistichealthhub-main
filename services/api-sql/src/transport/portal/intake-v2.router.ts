@@ -25,6 +25,9 @@ import { changedPatientFields, normalisePatientDetails, patientDetailsInputSchem
 import { conditionEditDiff, conditionEditFailureMessage, validateConditionEdit } from '../../domain/eligibility/condition-edit.js';
 import { formConditionRecords } from '../../domain/eligibility/form-conditions.js';
 import { sha256 } from '../../security/session-utils.js';
+import { FOLLOW_UP_NEEDS_CONTACT, assertPlausibleTimes, contactInputSchema } from '../../domain/patient-contact/contact-log.js';
+import { recordPatientContact } from '../../application/patient-contact/contact-log.service.js';
+import { SqlContactLogRepository } from '../../repositories/sql/contact-log.sql.js';
 
 export { canReceiveReferral };
 
@@ -66,6 +69,8 @@ const reviewRequestSchema = z.object({
 const followUpSchema = z.object({
   expectedVersion: z.number().int().nonnegative(),
   followUpStatus: followUpStatusSchema,
+  // Brief v5 / Partner Terms 5.3: the call or email behind the change, logged with it.
+  contact: contactInputSchema.optional(),
 }).strict();
 const declineReasonSchema = z.enum([
   'ELIGIBILITY_NOT_MET',
@@ -136,6 +141,7 @@ export function createPortalIntakeV2Router(): Router {
   const identityRepo = new SqlIdentityRepository();
   const notificationRepo = new SqlNotificationRepository();
   const patientRepo = new SqlPatientRepository();
+  const contactLogRepo = new SqlContactLogRepository();
 
   // Every patient and application, indexed once per request, so each queue
   // record can be tagged with the other records that look like the same person.
@@ -477,6 +483,16 @@ export function createPortalIntakeV2Router(): Router {
       if (record.assignmentVersion !== input.expectedVersion) {
         throw new HttpError(409, 'This intake changed. Refresh before saving the review status.', 'VERSION_CONFLICT');
       }
+      const nextStatus = input.followUpStatus.toUpperCase();
+      const statusChanged = String(record.followUpStatus ?? '').toUpperCase() !== nextStatus;
+      if (statusChanged && FOLLOW_UP_NEEDS_CONTACT.has(nextStatus) && !input.contact) {
+        throw new HttpError(400, 'Record the call or email that led to this status.', 'CONTACT_REQUIRED');
+      }
+      const now = new Date();
+      if (input.contact) {
+        const problem = assertPlausibleTimes([input.contact.occurredAt], now);
+        if (problem) throw new HttpError(400, problem, 'VALIDATION_FAILED');
+      }
       const newVersion = record.assignmentVersion + 1;
       await intakeRepo.updateSubmissionFollowUp({
         id: caseId,
@@ -493,10 +509,33 @@ export function createPortalIntakeV2Router(): Router {
         requestId: scope.requestId,
         sessionHashPrefix: scope.sessionHash.slice(0, 12),
         surface: 'admin',
-        details: { followUpStatus: input.followUpStatus },
+        details: { followUpStatus: input.followUpStatus, ...(input.contact ? { contactOutcome: input.contact.outcome } : {}) },
       });
+      let contact = null;
+      if (input.contact) {
+        const staff = await identityRepo.findStaffUser(scope.uid).catch(() => null);
+        contact = await recordPatientContact(
+          { repo: contactLogRepo },
+          { id: caseId, assignedOrganisationId: record.assignedOrganisationId ?? null },
+          { uid: scope.uid, name: staff?.displayName || scope.email || 'HHH staff' },
+          input.contact,
+          now,
+        );
+        await identityRepo.appendAudit({
+          ...(contact.organisationId ? { organisationId: contact.organisationId } : {}),
+          actorUid: scope.uid,
+          actorRole: scope.role,
+          event: 'patient_contact.logged',
+          recordType: 'EligibilitySubmission',
+          recordId: caseId,
+          requestId: scope.requestId,
+          sessionHashPrefix: scope.sessionHash.slice(0, 12),
+          surface: 'admin',
+          details: { channel: contact.channel, direction: contact.direction, outcome: contact.outcome },
+        }).catch(() => undefined);
+      }
       res.setHeader('Cache-Control', 'no-store');
-      res.status(200).json({ id: caseId, followUpStatus: input.followUpStatus, assignmentVersion: newVersion });
+      res.status(200).json({ id: caseId, followUpStatus: input.followUpStatus, assignmentVersion: newVersion, contact });
     } catch (error) {
       next(error);
     }

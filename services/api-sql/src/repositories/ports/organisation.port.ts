@@ -37,6 +37,8 @@ export interface OrganisationRecord {
   showEmailToPatients?: boolean;
   autoPlacementEnabled: boolean;
   gdprComplianceFlag: boolean;
+  /** NHS ODS code for the premises; Summary Care Record checks are made under it. */
+  odsCode?: string | null;
   pausedReason: string | null;
   pausedAt: string | null;
   primaryContactUid?: string | null;
@@ -158,6 +160,7 @@ export interface OrganisationRepositoryPort {
   updateOrganisationClassification(id: string, classification: OrganisationRecord['classification']): Promise<void>;
   updateOrganisationStatus(id: string, status: OrganisationRecord['status']): Promise<void>;
   updateOrganisationShowEmailToPatients(id: string, show: boolean): Promise<void>;
+  updateOrganisationOdsCode(id: string, odsCode: string | null): Promise<void>;
   updateOrganisationPaymentRoute(id: string, defaultPaymentRoute: OrganisationRecord['defaultPaymentRoute'], worldpayEnabled: boolean): Promise<void>;
   updateOrganisationPharmacyDelivery(id: string, enabled: boolean): Promise<void>;
   updateOrganisationIntakeEnabled(id: string, intakeEnabled: boolean): Promise<void>;

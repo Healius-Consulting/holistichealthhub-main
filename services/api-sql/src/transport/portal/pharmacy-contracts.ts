@@ -178,6 +178,7 @@ export function toPortalOrganisation(
     emailLogoHeight: extras?.emailLogoHeight ?? null,
     emailLogoUpdatedAt: extras?.emailLogoUpdatedAt ?? null,
     gphcNumber: organisation.gphcNumber,
+    odsCode: organisation.odsCode ?? undefined,
     superintendent: organisation.superintendentName,
     companyNumber: organisation.companyNumber ?? undefined,
     mainContactName: organisation.mainContactName ?? undefined,
