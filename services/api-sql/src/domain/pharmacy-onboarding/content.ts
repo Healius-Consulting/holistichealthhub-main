@@ -21,6 +21,7 @@ export const ONBOARDING_CONTENT_KEYS = {
   awaitingPage: 'onboarding.awaitingPage',
   addresses: 'onboarding.addresses',
   links: 'onboarding.links',
+  subprocessors: 'onboarding.subprocessors',
 } as const;
 export type OnboardingContentKey = keyof typeof ONBOARDING_CONTENT_KEYS;
 
@@ -76,6 +77,18 @@ const url = z.union([z.literal(''), z.string().trim().url().max(500)]);
 const linksSchema = z.object({
   /** Blank leaves the booking sentence out of the Activation email. */
   trainingBookingUrl: url,
+  /** The Privacy Notice address in the pharmacy portal footer; blank leaves the link out. */
+  privacyNoticeUrl: url.default(''),
+});
+/** The sub-processors list shown to pharmacies once published (brief 2.4). */
+const subprocessorsSchema = z.object({
+  published: z.boolean(),
+  updatedAt: z.string().trim().max(40).nullable(),
+  entries: z.array(z.object({
+    name: z.string().trim().min(1).max(120),
+    purpose: z.string().trim().min(1).max(300),
+    dataLocation: z.string().trim().min(1).max(120),
+  })).max(50),
 });
 
 export const ONBOARDING_CONTENT_SCHEMAS = {
@@ -88,6 +101,7 @@ export const ONBOARDING_CONTENT_SCHEMAS = {
   awaitingPage: awaitingPageSchema,
   addresses: addressesSchema,
   links: linksSchema,
+  subprocessors: subprocessorsSchema,
 } as const;
 
 export type OnboardingContent = { [K in OnboardingContentKey]: z.infer<(typeof ONBOARDING_CONTENT_SCHEMAS)[K]> };
@@ -143,7 +157,7 @@ export const ONBOARDING_CONTENT_DEFAULTS: OnboardingContent = {
       'Your Curaleaf Laboratories account is open and [Branch name] is now live on Holistic Health Hub.',
       'What has changed',
       '- The example data has been removed. Your account now holds your own patients and orders only.\n- Your eligibility link and QR code are active. You will find them in Settings > Assets.\n- You can place orders with Curaleaf Laboratories through the platform.\n- Your Curaleaf account number is [PHAR code]. Quote it if you contact Curaleaf Laboratories.',
-      '[If worldpay not validated]Payment is taken in the pharmacy. When the patient has paid, click Record payment on the order and the platform places it.[/If][If worldpay validated]Online card payments are set up. The platform sends each patient a payment link and places the order when they pay.[/If]',
+      '[If worldpay not validated]Payment is taken in the pharmacy. When the patient has paid, click Payment taken on the order and the platform places it.[/If][If worldpay validated]Online card payments are set up. The platform sends each patient a payment link and places the order when they pay.[/If]',
       '[If required outstanding]Before you dispense your first prescription\n\nThese items on your checklist are still open:\n[Outstanding required items]\n\nPlease complete them and tick them off in your account.[/If]',
       '[If optional outstanding]Also worth doing\n\n[Outstanding optional items][/If]',
       'Help',
@@ -196,6 +210,25 @@ export const ONBOARDING_CONTENT_DEFAULTS: OnboardingContent = {
   links: {
     // FB-15: one setting for the Ready to try email and the go-live checklist.
     trainingBookingUrl: 'https://calendly.com/spatel-72k/hhh-training',
+    privacyNoticeUrl: '',
+  },
+  // Draft list for Shay to approve; pharmacies see it only once published.
+  subprocessors: {
+    published: false,
+    updatedAt: null,
+    entries: [
+      { name: 'Google Cloud and Firebase', purpose: 'Hosting, database, file storage, sign-in and the reCAPTCHA security check', dataLocation: 'UK (London) for hosting, database and storage; sign-in and reCAPTCHA are global Google services' },
+      { name: 'Vercel', purpose: 'Hosting the website and the pharmacy portal', dataLocation: 'UK (London) functions, global edge network' },
+      { name: 'Resend', purpose: 'Sending emails', dataLocation: 'To be confirmed' },
+      { name: 'ClickUp', purpose: 'HHH’s onboarding tracker: the pharmacy’s business details and the name of the person who accepted the Terms', dataLocation: 'United States' },
+      { name: 'Calendly', purpose: 'Booking onboarding and training calls', dataLocation: 'United States' },
+      { name: 'Cloudflare', purpose: 'Handling web traffic for pharmacy QR code links', dataLocation: 'Global edge network' },
+      { name: 'Curaleaf Laboratories', purpose: 'Supplier ordering and prescription validation', dataLocation: 'To be confirmed' },
+      { name: 'Worldpay', purpose: 'Card payments, where the pharmacy turns them on', dataLocation: 'To be confirmed' },
+      { name: 'Companies House', purpose: 'Looking up company details', dataLocation: 'UK' },
+      { name: 'postcodes.io', purpose: 'Looking up postcodes', dataLocation: 'To be confirmed' },
+      { name: 'Healius Consulting', purpose: 'Platform development and support', dataLocation: 'UK' },
+    ],
   },
 };
 

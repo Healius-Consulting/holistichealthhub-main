@@ -1,0 +1,14 @@
+/* Brief 2.4: small, muted footer links (Privacy Notice, Sub-processors). */
+.workspace-footer-links { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.workspace-footer-links :is(a, button) { padding: 0; border: 0; background: none; font: inherit; font-size: 10px; line-height: 1.4; text-decoration: none; cursor: pointer; }
+.workspace-footer-links :is(a, button):hover,
+.workspace-footer-links :is(a, button):focus-visible { text-decoration: underline; }
+.workspace-footer-links--sidebar { margin-top: 10px; padding-inline: 2px; }
+.workspace-footer-links--sidebar :is(a, button) { color: #7e938b; }
+.workspace-footer-links--sidebar :is(a, button):hover,
+.workspace-footer-links--sidebar :is(a, button):focus-visible { color: #d9e6e1; }
+.workspace-footer-links--mobile :is(a, button) { color: var(--text-tertiary); }
+.sidebar.is-collapsed:not(:hover):not(:has(:focus-visible)) .workspace-footer-links--sidebar { display: none; }
+@media (max-width: 760px) {
+  .workspace-footer-links--sidebar { display: none; }
+}

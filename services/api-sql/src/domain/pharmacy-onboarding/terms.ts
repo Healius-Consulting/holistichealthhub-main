@@ -26,8 +26,14 @@ const signerFields = {
   signerRoleOther: z.string().trim().max(80).optional().or(z.literal('')),
   signerEmail: z.string().trim().toLowerCase().email().max(254),
   signerGphcNumber: z.string().trim().max(40).optional().or(z.literal('')),
-  /** "I confirm I am authorised to accept these terms on behalf of [registered company name]". */
-  authorised: z.literal(true, { message: 'Confirm you are authorised to accept the terms.' }),
+  /**
+   * "I confirm I am authorised to accept on behalf of [registered company name], and I
+   * accept the Holistic Health Hub Partner Terms." (brief v5, 2.2). Ticked only after the
+   * Terms were opened.
+   */
+  termsAccepted: z.literal(true, { message: 'Confirm you are authorised to accept, and that you accept the Partner Terms.' }),
+  /** "I have read the Privacy Notice for pharmacy users." Ticked only after it was opened. */
+  privacyRead: z.literal(true, { message: 'Confirm you have read the Privacy Notice.' }),
 };
 
 function requirePharmacistGphc(input: { signerRole: PartnerTermsSignerRole; signerGphcNumber?: string; signerRoleOther?: string }, context: z.RefinementCtx) {
@@ -76,6 +82,14 @@ export type PartnerTermsAcceptanceRecord = {
   documentId?: string | null;
   /** The stored signed copy (the Terms PDF plus a stamped signature page), once made. */
   signedCopyPath?: string | null;
+  /** The Privacy Notice version confirmed with the same signature. Absent before Release A. */
+  privacyDocumentId?: string | null;
+  privacyVersion?: string | null;
+  /** The signed-in user who signed, from the portal. Null at sign-up. */
+  signerUid?: string | null;
+  /** When the signer opened each document before signing. */
+  termsOpenedAt?: string | null;
+  privacyOpenedAt?: string | null;
 };
 
 function nameTokens(value: string) {

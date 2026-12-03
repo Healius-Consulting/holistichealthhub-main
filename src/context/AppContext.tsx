@@ -430,7 +430,7 @@ export interface PlatformIntegration {
   status: 'connected' | 'pending' | 'attention';
 }
 
-export type Screen = 'home' | 'formulary' | 'create' | 'orders' | 'patients' | 'finance' | 'settings' | 'contacts' | 'onboarding' | 'help';
+export type Screen = 'home' | 'formulary' | 'create' | 'orders' | 'patients' | 'finance' | 'settings' | 'contacts' | 'onboarding' | 'help' | 'subprocessors';
 
 /**
  * Which record a board should open. Opening an order from a patient — or a patient
@@ -609,9 +609,9 @@ function saveCachedCatalogue(
 
 export const RX_STATUS_LABELS: Record<RxStatus, string> = {
   draft: 'Draft',
-  'awaiting-approval': 'Awaiting supplier approval',
+  'awaiting-approval': 'Awaiting Curaleaf',
   processing: 'Processing — Curaleaf picking',
-  approved: 'Approved',
+  approved: 'Accepted by Curaleaf',
   dispatched: 'Dispatched to pharmacy',
   'partially-received': 'Partially received',
   received: 'Received — checks required',

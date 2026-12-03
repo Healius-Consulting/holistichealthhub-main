@@ -1,5 +1,5 @@
 import { StorageProvider } from '../../providers/storage/storage.provider.js';
-import type { PrescriptionRepositoryPort } from '../../repositories/ports/prescription.port.js';
+import type { PrescriptionFileRecord, PrescriptionRepositoryPort } from '../../repositories/ports/prescription.port.js';
 import { SqlPrescriptionRepository } from '../../repositories/sql/prescription.sql.js';
 
 const UUID_LIKE = /^(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
@@ -58,13 +58,20 @@ export function prescriptionFileIdsFromSnapshot(snapshot: unknown): string[] {
   return [...ids];
 }
 
+export interface PrescriptionFilePurgeDeps {
+  prescriptionRepo?: PrescriptionRepositoryPort;
+  storage?: StorageProvider;
+  /**
+   * Called once for each copy this purge deletes (not for one already deleted), for the
+   * audit log. A failure here never stops the purge.
+   */
+  onDeleted?: (record: PrescriptionFileRecord) => Promise<void> | void;
+}
+
 export async function purgePrescriptionFile(
   organisationId: string,
   fileId: string,
-  deps?: {
-    prescriptionRepo?: PrescriptionRepositoryPort;
-    storage?: StorageProvider;
-  },
+  deps?: PrescriptionFilePurgeDeps,
 ) {
   const prescriptionRepo = deps?.prescriptionRepo ?? new SqlPrescriptionRepository();
   const storage = deps?.storage ?? new StorageProvider();
@@ -76,16 +83,17 @@ export async function purgePrescriptionFile(
   }
   if (record.storagePath) await storage.deleteFile(record.storagePath);
   await prescriptionRepo.markFileDeleted(fileId, organisationId);
+  if (deps?.onDeleted) {
+    const onDeleted = deps.onDeleted;
+    await Promise.resolve().then(() => onDeleted(record)).catch(() => undefined);
+  }
   return { purged: true, reason: 'deleted' as const };
 }
 
 export async function purgeOrderPrescriptionFiles(
   organisationId: string,
   snapshot: unknown,
-  deps?: {
-    prescriptionRepo?: PrescriptionRepositoryPort;
-    storage?: StorageProvider;
-  },
+  deps?: PrescriptionFilePurgeDeps,
 ) {
   const fileIds = prescriptionFileIdsFromSnapshot(snapshot);
   const results = [];
@@ -106,10 +114,7 @@ export async function purgeOrderPrescriptionFiles(
 export async function purgeUnlinkedPrescriptionFileIds(
   organisationId: string,
   fileIds: string[],
-  deps?: {
-    prescriptionRepo?: PrescriptionRepositoryPort;
-    storage?: StorageProvider;
-  },
+  deps?: PrescriptionFilePurgeDeps,
 ) {
   const prescriptionRepo = deps?.prescriptionRepo ?? new SqlPrescriptionRepository();
   const linkedIds: string[] = [];

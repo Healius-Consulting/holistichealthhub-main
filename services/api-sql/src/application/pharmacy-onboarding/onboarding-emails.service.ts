@@ -29,6 +29,8 @@ import { queueSharedEmail } from '../notifications/email-outbox.js';
 import { loadGoLiveChecklist } from '../organisation/go-live-checklist.js';
 import { isDemoGphc } from './demo-pharmacies.js';
 import {
+  CBPM_DECLARATION_NAME_KEY,
+  CBPM_DECLARATION_PATH_KEY,
   FILLED_FORM_NAME_KEY,
   FILLED_FORM_PATH_KEY,
   LICENCE_NAME_KEY,
@@ -120,15 +122,36 @@ export function uniqueAddresses(addresses: Array<string | null | undefined>) {
  * the submission date in UK time, with characters unsafe in filenames taken out of the name.
  */
 export function curaleafFormFilename(gphcNumber: string, branchName: string, submittedAt: string | null | undefined) {
+  return datedAttachmentName('Curaleaf-new-account', gphcNumber, branchName, submittedAt);
+}
+
+/**
+ * The signed CBPM declaration, named like the account form:
+ * `Curaleaf-CBPM-declaration_[GPhC premises no.]_[Branch name]_[YYYY-MM-DD].pdf`.
+ */
+export function cbpmDeclarationFilename(gphcNumber: string, branchName: string, declaredAt: string | null | undefined) {
+  return datedAttachmentName('Curaleaf-CBPM-declaration', gphcNumber, branchName, declaredAt);
+}
+
+function datedAttachmentName(prefix: string, gphcNumber: string, branchName: string, at: string | null | undefined) {
   const safe = (value: string) => value
     .normalize('NFKC')
     .replace(/[\u0000-\u001f\u007f/\\:*?"<>|]/g, '')
     .replace(/\s+/g, ' ')
     .replace(/^[.\s]+|[.\s]+$/g, '')
     .slice(0, 80);
-  const at = submittedAt ? new Date(submittedAt) : null;
-  const date = londonCalendarDate(at && !Number.isNaN(at.getTime()) ? at : new Date());
-  return `Curaleaf-new-account_${safe(gphcNumber) || 'unknown'}_${safe(branchName) || 'Pharmacy'}_${date}.pdf`;
+  const when = at ? new Date(at) : null;
+  const date = londonCalendarDate(when && !Number.isNaN(when.getTime()) ? when : new Date());
+  return `${prefix}_${safe(gphcNumber) || 'unknown'}_${safe(branchName) || 'Pharmacy'}_${date}.pdf`;
+}
+
+/**
+ * A request made with the CBPM declaration (it has a position, or a declaration date)
+ * must have the declaration's PDF; the application to Curaleaf is never sent without it.
+ * Requests from before the declaration have neither and go as they always did.
+ */
+export function missingCbpmDeclaration(request: Pick<PharmacyOnboardingRequestRecord, 'signerPosition' | 'cbpmDeclaredAt' | 'cbpmDeclarationPath'>) {
+  return Boolean(request.signerPosition?.trim() || request.cbpmDeclaredAt) && !request.cbpmDeclarationPath?.trim();
 }
 
 function latestAcceptance(acceptances: PartnerTermsAcceptanceRecord[]) {
@@ -206,6 +229,9 @@ export function createOnboardingEmails(deps: OnboardingEmailsDeps): OnboardingEm
   }
 
   async function buildCuraleaf(request: PharmacyOnboardingRequestRecord, demo: boolean): Promise<Built> {
+    if (missingCbpmDeclaration(request)) {
+      throw new HttpError(409, 'This request has no signed CBPM declaration, so the application to Curaleaf cannot be sent.', 'CBPM_DECLARATION_MISSING');
+    }
     const content = await readOnboardingContent(deps.content);
     const submittedAt = request.createdAt || now().toISOString();
     const fields = {
@@ -231,6 +257,10 @@ export function createOnboardingEmails(deps: OnboardingEmailsDeps): OnboardingEm
         submittedAt,
         [FILLED_FORM_PATH_KEY]: request.filledFormStoragePath,
         [FILLED_FORM_NAME_KEY]: curaleafFormFilename(request.gphcNumber, request.pharmacyName, submittedAt),
+        ...(request.cbpmDeclarationPath ? {
+          [CBPM_DECLARATION_PATH_KEY]: request.cbpmDeclarationPath,
+          [CBPM_DECLARATION_NAME_KEY]: cbpmDeclarationFilename(request.gphcNumber, request.pharmacyName, request.cbpmDeclaredAt || submittedAt),
+        } : {}),
         ...(request.licenceStoragePath ? {
           [LICENCE_PATH_KEY]: request.licenceStoragePath,
           [LICENCE_TYPE_KEY]: request.licenceContentType,

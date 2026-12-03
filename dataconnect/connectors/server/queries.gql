@@ -404,6 +404,10 @@ query PharmacyOnboardingRequestByIdempotency($idempotencyKey: String!) @auth(lev
     licenceContentType
     licenceFilename
     filledFormStoragePath
+    signerPosition
+    cbpmDeclarationRevision
+    cbpmDeclaredAt
+    cbpmDeclarationPath
     organisationId
     holdReason
     heldAt
@@ -504,6 +508,10 @@ query GetPharmacyOnboardingRequest($id: UUID!) @auth(level: NO_ACCESS) {
     licenceContentType
     licenceFilename
     filledFormStoragePath
+    signerPosition
+    cbpmDeclarationRevision
+    cbpmDeclaredAt
+    cbpmDeclarationPath
     organisationId
     holdReason
     heldAt
@@ -535,6 +543,10 @@ query ListPharmacyOnboardingRequests($limit: Int!) @auth(level: NO_ACCESS) {
     licenceContentType
     licenceFilename
     filledFormStoragePath
+    signerPosition
+    cbpmDeclarationRevision
+    cbpmDeclaredAt
+    cbpmDeclarationPath
     organisationId
     holdReason
     heldAt

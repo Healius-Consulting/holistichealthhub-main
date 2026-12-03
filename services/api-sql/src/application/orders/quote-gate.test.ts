@@ -52,9 +52,9 @@ describe('quote gates', () => {
     assert.equal(check.status, 'OUT_OF_STOCK');
   });
 
-  it('requires review for increases, decreases and wholesale-only changes', () => {
+  const paidBaseline = () => {
     const baselineEvaluation = evaluateQuoteGate({ rawQuote: raw, basket: [{ packId: 'pack-a', quantity: 2 }] });
-    const baseline = {
+    return {
       id: 'quote-1', organisationId: 'org', orderId: 'order', phase: 'PRE_PAYMENT' as const, status: 'MATCHED' as const,
       basketFingerprint: quoteBasketFingerprint([{ packId: 'pack-a', quantity: 2 }]),
       quoteFingerprint: baselineEvaluation.quoteFingerprint,
@@ -62,12 +62,46 @@ describe('quote gates', () => {
       wholesaleTotalPence: baselineEvaluation.wholesaleTotalPence,
       shippingPence: 500, taxPence: 0, rawQuote: raw, createdAt: '2026-01-01T00:00:00Z',
     };
+  };
+  const recheck = (rawQuote: unknown) => evaluateQuoteGate({
+    rawQuote, basket: [{ packId: 'pack-a', quantity: 2 }], baseline: paidBaseline(),
+  });
+
+  it('places the order when the wholesale price is unchanged', () => {
+    const check = recheck(raw);
+    assert.equal(check.status, 'MATCHED');
+    assert.equal(check.comparison.reason, 'quote_unchanged');
+  });
+
+  it('places the order when the wholesale price drops', () => {
+    const check = recheck({ ...raw, items: [{ ...raw.items[0], wholesalePackPrice: '60.00' }] });
+    assert.equal(check.status, 'MATCHED');
+    assert.equal(check.comparison.reason, 'wholesale_decreased');
+    assert.equal(check.comparison.wholesaleDeltaPence, -1_600);
+    assert.equal(check.wholesaleTotalPence, 12_500);
+  });
+
+  it('holds the line when the wholesale price rises', () => {
+    const check = recheck({ ...raw, items: [{ ...raw.items[0], wholesalePackPrice: '70.00' }] });
+    assert.equal(check.status, 'REVIEW_REQUIRED');
+    assert.equal(check.comparison.type, 'supplier_cost_changed');
+  });
+
+  it('holds a stock change even when the wholesale price drops', () => {
+    const check = recheck({ ...raw, items: [{ ...raw.items[0], wholesalePackPrice: '60.00', stockStatus: 'low_stock' }] });
+    assert.equal(check.status, 'REVIEW_REQUIRED');
+    assert.equal(check.comparison.type, 'supplier_cost_changed');
+  });
+
+  it('holds a patient price change or a delivery change alongside a wholesale drop', () => {
     for (const changed of [
       { ...raw, items: [{ ...raw.items[0], patientPackPrice: '90.00' }] },
       { ...raw, items: [{ ...raw.items[0], patientPackPrice: '80.00' }] },
-      { ...raw, items: [{ ...raw.items[0], wholesalePackPrice: '70.00' }] },
+      { ...raw, items: [{ ...raw.items[0], patientPackPrice: '80.00', wholesalePackPrice: '60.00' }] },
+      { ...raw, shippingPrice: '6.00', items: [{ ...raw.items[0], wholesalePackPrice: '60.00' }] },
+      { ...raw, taxRate: '0.2', items: [{ ...raw.items[0], wholesalePackPrice: '60.00' }] },
     ]) {
-      assert.equal(evaluateQuoteGate({ rawQuote: changed, basket: [{ packId: 'pack-a', quantity: 2 }], baseline }).status, 'REVIEW_REQUIRED');
+      assert.equal(recheck(changed).status, 'REVIEW_REQUIRED');
     }
   });
 

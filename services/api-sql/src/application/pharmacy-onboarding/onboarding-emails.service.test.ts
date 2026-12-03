@@ -9,8 +9,9 @@ import type { NotificationOutboxRecord } from '../../repositories/ports/notifica
 import type { OrganisationRecord } from '../../repositories/ports/organisation.port.js';
 import type { WorldpayApplicationRecord, WorldpayApplicationStatus } from '../../repositories/ports/worldpay-application.port.js';
 import { renderEmailTemplate, senderFor } from '../notifications/email-catalog.js';
-import { FILLED_FORM_NAME_KEY, FILLED_FORM_PATH_KEY, LICENCE_PATH_KEY } from './emails.js';
+import { CBPM_DECLARATION_NAME_KEY, CBPM_DECLARATION_PATH_KEY, FILLED_FORM_NAME_KEY, FILLED_FORM_PATH_KEY, LICENCE_PATH_KEY } from './emails.js';
 import {
+  cbpmDeclarationFilename,
   createOnboardingEmails,
   curaleafFormFilename,
   onboardingEmailLog,
@@ -92,7 +93,7 @@ function checklist(open: Array<{ key: string; section: 'required' | 'optional'; 
   const items = [
     { key: 'platform_live', section: 'required' as const, label: 'Curaleaf PHAR code and API key entered, platform live' },
     { key: 'partner_terms_accepted', section: 'required' as const, label: 'Partner Terms accepted' },
-    { key: 'sops_approved', section: 'required' as const, label: 'SOPs approved by the superintendent' },
+    { key: 'sops_approved', section: 'required' as const, label: 'Superintendent has adopted the HHH governance procedures and risk assessments (or equivalents)' },
     { key: 'formulary_uploaded', section: 'required' as const, label: 'Formulary uploaded to PMR' },
     { key: 'staff_training', section: 'optional' as const, label: 'Staff training completed' },
     { key: 'posters_leaflets', section: 'optional' as const, label: 'Posters/leaflets created and printed' },
@@ -277,6 +278,48 @@ describe('onboarding emails: Sent and the application to Curaleaf', () => {
     assert.match(rendered.html, /Replies to this email go to spatel@healiusconsulting\.com/);
   });
 
+  it('attaches the CBPM declaration to the application, named like the form', async () => {
+    const declared = request({
+      signerPosition: 'Superintendent Pharmacist',
+      cbpmDeclarationRevision: 'ROK0337 rev 2',
+      cbpmDeclaredAt: '2026-12-03T10:00:00.000Z',
+      cbpmDeclarationPath: 'pharmacy-onboarding/6c1c/cbpm-declaration.pdf',
+      createdAt: '2026-12-03T10:00:00.000Z',
+    });
+    const h = harness({ request: declared });
+    await h.emails.applicationReceived({ request: declared, demo: false });
+    const payload = byTemplate(h.rows, 'curaleaf_new_account_application')[0]!.payload as Record<string, unknown>;
+    assert.equal(payload[CBPM_DECLARATION_PATH_KEY], 'pharmacy-onboarding/6c1c/cbpm-declaration.pdf');
+    assert.equal(payload[CBPM_DECLARATION_NAME_KEY], 'Curaleaf-CBPM-declaration_1234567_Shah Pharmacy Leeds_2026-12-03.pdf');
+    assert.equal(payload[FILLED_FORM_NAME_KEY], 'Curaleaf-new-account_1234567_Shah Pharmacy Leeds_2026-12-03.pdf');
+  });
+
+  it('a request from before the declaration still goes, without one', async () => {
+    const h = harness();
+    await h.emails.applicationReceived({ request: request(), demo: false });
+    const payload = byTemplate(h.rows, 'curaleaf_new_account_application')[0]!.payload as Record<string, unknown>;
+    assert.equal(CBPM_DECLARATION_PATH_KEY in payload, false);
+    assert.equal(h.warnings.length, 0);
+  });
+
+  it('never sends or resends the application when a declared request has lost its declaration PDF', async () => {
+    for (const broken of [
+      request({ signerPosition: 'Superintendent Pharmacist', cbpmDeclarationPath: null }),
+      request({ cbpmDeclaredAt: '2026-12-03T10:00:00.000Z', cbpmDeclarationPath: '' }),
+    ]) {
+      const h = harness({ request: broken });
+      await h.emails.applicationReceived({ request: broken, demo: false });
+      assert.equal(byTemplate(h.rows, 'curaleaf_new_account_application').length, 0, 'not queued');
+      assert.equal(byTemplate(h.rows, 'pharmacy_onboarding_submitted').length, 1, 'the pharmacy\'s Sent email is unaffected');
+      assert.ok(h.warnings.length > 0, 'the refusal is logged');
+      await assert.rejects(
+        h.emails.resend({ requestId: REQUEST_ID, kind: 'curaleafApplication', actorUid: 'admin-1' }),
+        { statusCode: 409, code: 'CBPM_DECLARATION_MISSING' },
+      );
+      assert.equal(byTemplate(h.rows, 'curaleaf_new_account_application').length, 0);
+    }
+  });
+
   it('sends a demo pharmacy\'s application to the CC list only, marked DEMO', async () => {
     const h = harness();
     await h.emails.applicationReceived({ request: request(), demo: true });
@@ -348,7 +391,7 @@ describe('onboarding emails: Live', () => {
     const h = harness({
       request: request({ organisationId: ORG_ID, status: 'ACTIVATED' }),
       checklist: checklist([
-        { key: 'sops_approved', section: 'required', label: 'SOPs approved by the superintendent' },
+        { key: 'sops_approved', section: 'required', label: 'Superintendent has adopted the HHH governance procedures and risk assessments (or equivalents)' },
         { key: 'staff_training', section: 'optional', label: 'Staff training completed' },
       ]),
     });
@@ -359,7 +402,7 @@ describe('onboarding emails: Live', () => {
     assert.equal(row.onboardingRequestId, REQUEST_ID);
     const body = text(row);
     assert.match(body, /Your Curaleaf account number is PHAR01234\./);
-    assert.match(body, /These items on your checklist are still open:\n- SOPs approved by the superintendent\n\nPlease complete/);
+    assert.match(body, /These items on your checklist are still open:\n- Superintendent has adopted the HHH governance procedures and risk assessments \(or equivalents\)\n\nPlease complete/);
     assert.match(body, /Also worth doing\n\n- Staff training completed$/m);
     assert.doesNotMatch(body, /platform live/, 'going live is the news, not an open item');
     assert.doesNotMatch(body, /Formulary/);
@@ -472,5 +515,9 @@ describe('curaleafFormFilename', () => {
     // 23:30 UTC on 30 June is 00:30 on 1 July in London.
     assert.equal(curaleafFormFilename('1234567', 'Shah', '2026-06-30T23:30:00Z'), 'Curaleaf-new-account_1234567_Shah_2026-07-01.pdf');
     assert.equal(curaleafFormFilename('1234567', '...', '2026-11-19T14:05:00Z'), 'Curaleaf-new-account_1234567_Pharmacy_2026-11-19.pdf');
+  });
+
+  it('names the CBPM declaration the same way', () => {
+    assert.equal(cbpmDeclarationFilename('1234567', 'Boots: "Leeds" <Central>/2?', '2026-12-03T23:30:00Z'), 'Curaleaf-CBPM-declaration_1234567_Boots Leeds Central2_2026-12-03.pdf');
   });
 });

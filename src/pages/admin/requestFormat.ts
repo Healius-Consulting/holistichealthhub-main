@@ -22,3 +22,17 @@ export function requestStatusLabel(status: PharmacyOnboardingRequestView['status
   if (status === 'activated') return 'Activated';
   return 'New request';
 }
+
+/**
+ * The CBPM declaration (Curaleaf ROK0337) made with the form:
+ * "Declared 3 Dec 2026 by Amina Khan, Superintendent Pharmacist (ROK0337 rev 2)".
+ * Null for requests from before December 2026, which made none.
+ */
+export function cbpmDeclarationSummary(request: PharmacyOnboardingRequestView) {
+  if (!request.cbpmDeclaredAt) return null;
+  const position = request.signerPosition?.trim();
+  const revision = request.cbpmDeclarationRevision?.trim();
+  return `Declared ${formatRequestDate(request.cbpmDeclaredAt)} by ${request.signatureName || request.pharmacistName}${position ? `, ${position}` : ''}${revision ? ` (${revision})` : ''}`;
+}
+
+export const CBPM_NOT_REQUIRED = 'Not required (before Dec 2026)';

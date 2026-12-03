@@ -1,6 +1,7 @@
 import { MoreHorizontal, Pin, PinOff, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useModalFocus } from '../accessibility/useModalFocus';
+import './WorkspaceNavigation.css';
 
 export interface WorkspaceNavItem<Key extends string = string> {
   key: Key;
@@ -17,6 +18,13 @@ export interface WorkspaceNavGroup<Key extends string = string> {
   items: WorkspaceNavItem<Key>[];
   /** Pinned to the bottom of the desktop rail, just above the signed-in person. */
   placement?: 'top' | 'bottom';
+}
+
+/** A small, muted footer link (Privacy Notice, Sub-processors). An href opens in a new tab. */
+export interface WorkspaceFooterLink {
+  label: string;
+  href?: string;
+  onClick?: () => void;
 }
 
 const COLLAPSE_STORAGE_KEY = 'hhh_workspace_sidebar_collapsed';
@@ -44,6 +52,7 @@ interface WorkspaceNavigationProps<Key extends string> {
   user: { initials: string; name: string; role: string };
   exitAction: { label: string; icon: ReactNode; onClick: () => void };
   footerAction?: { label: string; icon: ReactNode; onClick: () => void };
+  links?: WorkspaceFooterLink[];
   moreTitle?: string;
 }
 
@@ -57,6 +66,7 @@ export default function WorkspaceNavigation<Key extends string>({
   user,
   exitAction,
   footerAction,
+  links,
   moreTitle = 'More workspace tools',
 }: WorkspaceNavigationProps<Key>) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -92,6 +102,16 @@ export default function WorkspaceNavigation<Key extends string>({
     onNavigate(key);
     setMobileMenuOpen(false);
   };
+
+  const renderFooterLinks = (className: string) => (links?.length ? (
+    <div className={`workspace-footer-links ${className}`}>
+      {links.map(link => (link.href ? (
+        <a key={link.label} href={link.href} target="_blank" rel="noopener noreferrer" onClick={() => setMobileMenuOpen(false)}>{link.label}</a>
+      ) : (
+        <button key={link.label} type="button" onClick={() => { setMobileMenuOpen(false); link.onClick?.(); }}>{link.label}</button>
+      )))}
+    </div>
+  ) : null);
 
   const renderDesktopItem = (item: WorkspaceNavItem<Key>) => (
     <button
@@ -178,6 +198,7 @@ export default function WorkspaceNavigation<Key extends string>({
             <div className="user-profile-info"><span className="user-profile-name">{user.name}</span><span className="user-profile-role">{user.role}</span></div>
           </div>
           <button type="button" className="btn btn-sm sidebar-exit" title={exitAction.label} aria-label={exitAction.label} onClick={exitAction.onClick}>{exitAction.icon}<span>{exitAction.label}</span></button>
+          {renderFooterLinks('workspace-footer-links--sidebar')}
         </div>
       </aside>
 
@@ -214,6 +235,7 @@ export default function WorkspaceNavigation<Key extends string>({
                 <span><strong>{user.name}</strong><small>{user.role}</small></span>
                 <button type="button" className="btn btn-sm" onClick={() => { setMobileMenuOpen(false); exitAction.onClick(); }}>{exitAction.icon}{exitAction.label}</button>
               </div>
+              {renderFooterLinks('workspace-footer-links--mobile')}
             </footer>
           </section>
         </div>

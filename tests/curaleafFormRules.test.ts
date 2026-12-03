@@ -10,6 +10,7 @@ import {
 
 const valid = {
   pharmacistName: 'Amina Khan',
+  signerPosition: 'Superintendent Pharmacist',
   pharmacyName: 'Eastwood Health',
   registeredCompanyName: 'Eastwood Health Ltd',
   invoiceAddress: '1 High Street, Leeds, LS1 1AA',
@@ -33,6 +34,13 @@ test('the browser-accepted values the server refuses are caught before sending',
     describeCuraleafProblems(problems),
     'Check these fields: Invoice address needs at least 5 characters; Pharmacy email isn\'t a full email address (for example name@pharmacy.co.uk); Accounts telephone needs at least 8 characters.',
   );
+});
+
+test('the Position is required and at most 80 characters, as on the server', () => {
+  assert.deepEqual(curaleafFormProblems({ ...valid, signerPosition: '   ' }), [{ field: 'signerPosition', problem: 'is missing' }]);
+  assert.deepEqual(curaleafFormProblems({ ...valid, signerPosition: 'x'.repeat(81) }), [{ field: 'signerPosition', problem: 'must be 80 characters or fewer' }]);
+  assert.deepEqual(curaleafFormProblems({ ...valid, signerPosition: 'x'.repeat(80) }), []);
+  assert.equal(describeCuraleafProblems([{ field: 'signerPosition', problem: 'is missing' }]), 'Check this field: Position is missing.');
 });
 
 test('values are checked trimmed, as the server trims them', () => {

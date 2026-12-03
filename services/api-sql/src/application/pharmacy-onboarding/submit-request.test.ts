@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { HttpError } from '../../domain/common/errors.js';
-import type { PharmacyOnboardingFields, PharmacyOnboardingRequestRecord } from '../../domain/pharmacy-onboarding/request.js';
+import { pharmacyOnboardingFieldsSchema, type PharmacyOnboardingFields, type PharmacyOnboardingRequestRecord } from '../../domain/pharmacy-onboarding/request.js';
 import { submitPharmacyOnboardingRequest } from './submit-request.js';
 
 const fields: PharmacyOnboardingFields = {
@@ -17,6 +17,8 @@ const fields: PharmacyOnboardingFields = {
   accountsPhone: '0113 000 0001',
   faxNumber: '',
   signatureName: 'Amina Khan',
+  signerPosition: 'Superintendent Pharmacist',
+  cbpmDeclaration: true,
   idempotencyKey: 'idempotency-key-1',
 };
 
@@ -108,7 +110,7 @@ describe('submitPharmacyOnboardingRequest', () => {
     assert.equal(store.saved.length, 2);
   });
 
-  it('stores a compact GPhC and both files', async () => {
+  it('stores a compact GPhC, the account form and the CBPM declaration', async () => {
     const paths: string[] = [];
     const store = repo();
     const record = await submitPharmacyOnboardingRequest(store, {
@@ -125,7 +127,109 @@ describe('submitPharmacyOnboardingRequest', () => {
     assert.equal(record.licenceStoragePath, '');
     assert.deepEqual(paths, [
       `pharmacy-onboarding/${record.id}/curaleaf-account.pdf`,
+      `pharmacy-onboarding/${record.id}/cbpm-declaration.pdf`,
     ]);
     assert.equal(store.saved.length, 1);
+  });
+
+  it('refuses a form without the CBPM tick or the Position, on the schema and on submit', async () => {
+    const { cbpmDeclaration: _tick, ...noTick } = fields;
+    assert.equal(pharmacyOnboardingFieldsSchema.safeParse(fields).success, true);
+    const refused = (input: unknown) => {
+      const result = pharmacyOnboardingFieldsSchema.safeParse(input);
+      return result.success ? [] : result.error.issues.map(issue => issue.path.join('.'));
+    };
+    assert.deepEqual(refused(noTick), ['cbpmDeclaration']);
+    assert.deepEqual(refused({ ...fields, cbpmDeclaration: false }), ['cbpmDeclaration']);
+    assert.deepEqual(refused({ ...fields, cbpmDeclaration: 'true' }), ['cbpmDeclaration']);
+    assert.deepEqual(refused({ ...fields, signerPosition: '   ' }), ['signerPosition']);
+    assert.deepEqual(refused({ ...fields, signerPosition: 'x'.repeat(81) }), ['signerPosition']);
+    const { signerPosition: _position, ...noPosition } = fields;
+    assert.deepEqual(refused(noPosition), ['signerPosition']);
+
+    for (const [input, path] of [[{ ...fields, cbpmDeclaration: false }, 'cbpmDeclaration'], [{ ...fields, signerPosition: ' ' }, 'signerPosition']] as const) {
+      const paths: string[] = [];
+      const store = repo();
+      await assert.rejects(
+        () => submitPharmacyOnboardingRequest(store, { saveObject: async at => { paths.push(at); }, deleteFile: async () => {} }, { fields: input as unknown as PharmacyOnboardingFields }),
+        (error: unknown) => error instanceof HttpError && error.statusCode === 400 && JSON.stringify(error.details).includes(path),
+      );
+      assert.deepEqual(paths, []);
+      assert.equal(store.saved.length, 0);
+    }
+  });
+
+  it('stores three files with a licence and records the declaration on the request', async () => {
+    const paths: string[] = [];
+    const bytes = new Map<string, Buffer>();
+    const store = repo();
+    const now = new Date('2026-12-03T10:00:00.000Z');
+    const record = await submitPharmacyOnboardingRequest(store, {
+      saveObject: async (path, data) => { paths.push(path); bytes.set(path, data); },
+      deleteFile: async () => {},
+    }, {
+      fields: { ...fields, signerPosition: '  Superintendent Pharmacist  ' },
+      licence: { filename: 'licence.pdf', declaredType: 'application/pdf', bytes: licence },
+      now,
+    });
+    assert.deepEqual(paths, [
+      `pharmacy-onboarding/${record.id}/controlled-drug-licence.pdf`,
+      `pharmacy-onboarding/${record.id}/curaleaf-account.pdf`,
+      `pharmacy-onboarding/${record.id}/cbpm-declaration.pdf`,
+    ]);
+    assert.equal(bytes.get(record.cbpmDeclarationPath!)?.subarray(0, 5).toString(), '%PDF-');
+    assert.equal(record.signerPosition, 'Superintendent Pharmacist');
+    assert.equal(record.cbpmDeclarationRevision, 'ROK0337 rev 2');
+    assert.equal(record.cbpmDeclaredAt, now.toISOString());
+    assert.equal(record.cbpmDeclarationPath, `pharmacy-onboarding/${record.id}/cbpm-declaration.pdf`);
+    const inserted = store.saved[0] as Record<string, unknown>;
+    assert.equal(inserted.signerPosition, 'Superintendent Pharmacist');
+    assert.equal(inserted.cbpmDeclarationRevision, 'ROK0337 rev 2');
+    assert.equal(inserted.cbpmDeclaredAt, now.toISOString());
+    assert.equal(inserted.cbpmDeclarationPath, record.cbpmDeclarationPath);
+  });
+
+  it('stores and inserts nothing when either PDF cannot be made', async () => {
+    const real = { curaleafForm: async () => Buffer.from('%PDF-form'), cbpmDeclaration: async () => Buffer.from('%PDF-declaration') };
+    for (const broken of ['curaleafForm', 'cbpmDeclaration'] as const) {
+      const paths: string[] = [];
+      const store = repo();
+      await assert.rejects(
+        () => submitPharmacyOnboardingRequest(
+          store,
+          { saveObject: async path => { paths.push(path); }, deleteFile: async () => {} },
+          { fields, licence: { filename: 'licence.pdf', declaredType: 'application/pdf', bytes: licence } },
+          { ...real, [broken]: async () => { throw new Error('template unreadable'); } },
+        ),
+        /template unreadable/,
+      );
+      assert.deepEqual(paths, [], `${broken}: nothing stored`);
+      assert.equal(store.saved.length, 0, `${broken}: nothing inserted`);
+    }
+  });
+
+  it('deletes the files already stored when the declaration cannot be saved or the insert fails', async () => {
+    const pdfs = { curaleafForm: async () => Buffer.from('%PDF-form'), cbpmDeclaration: async () => Buffer.from('%PDF-declaration') };
+    const deleted: string[] = [];
+    const saved: string[] = [];
+    await assert.rejects(() => submitPharmacyOnboardingRequest(repo(), {
+      saveObject: async path => {
+        if (path.endsWith('cbpm-declaration.pdf')) throw new Error('storage down');
+        saved.push(path);
+      },
+      deleteFile: async path => { deleted.push(path); },
+    }, { fields, licence: { filename: 'licence.pdf', declaredType: 'application/pdf', bytes: licence } }, pdfs), /storage down/);
+    assert.deepEqual(deleted, saved);
+    assert.equal(deleted.length, 2);
+
+    const removed: string[] = [];
+    const failing = { ...repo(), insert: async () => { throw new Error('insert failed'); } };
+    await assert.rejects(() => submitPharmacyOnboardingRequest(failing, {
+      saveObject: async () => {},
+      deleteFile: async path => { removed.push(path); },
+    }, { fields }, pdfs), /insert failed/);
+    assert.equal(removed.length, 2);
+    assert.ok(removed.some(path => path.endsWith('/curaleaf-account.pdf')));
+    assert.ok(removed.some(path => path.endsWith('/cbpm-declaration.pdf')));
   });
 });

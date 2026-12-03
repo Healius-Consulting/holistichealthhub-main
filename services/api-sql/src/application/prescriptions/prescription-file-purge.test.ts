@@ -99,3 +99,28 @@ test('purgeUnlinkedPrescriptionFileIds does not delete a copy still on a live pr
 
   assert.deepEqual(purged, [draftOnly]);
 });
+
+test('a purge reports each copy it deletes for the audit log, and a failing hook does not stop it', async () => {
+  const fresh = '7e1c0c6a-4b1f-4d2a-9f3c-2a8b6d4e1c90';
+  const gone = 'c2a91f0b-8e34-4a17-b6d1-9f0c5a7e2b14';
+  const reported: string[] = [];
+  const marked: string[] = [];
+  const results = await purgeUnlinkedPrescriptionFileIds('org-1', [fresh, gone], {
+    prescriptionRepo: {
+      listPrescriptionIdsByFileId: async () => [],
+      findFileById: async (id: string) => ({
+        id, organisationId: 'org-1', patientId: null, storagePath: `rx/${id}`, originalFilename: `${id}.pdf`,
+        contentType: 'application/pdf', sizeBytes: 12, status: id === gone ? 'DELETED' : 'UPLOADED', verifiedAt: null, deletedAt: null,
+      }),
+      markFileDeleted: async (id: string) => { marked.push(id); return true; },
+    } as never,
+    storage: { deleteFile: async () => undefined } as never,
+    onDeleted: async record => {
+      reported.push(record.originalFilename);
+      throw new Error('audit log unavailable');
+    },
+  });
+  assert.deepEqual(reported, [`${fresh}.pdf`], 'a copy already deleted is not reported again');
+  assert.deepEqual(marked, [fresh]);
+  assert.deepEqual(results.map(result => result.reason).sort(), ['already_deleted', 'deleted']);
+});

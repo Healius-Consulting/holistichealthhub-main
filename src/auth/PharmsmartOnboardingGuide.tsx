@@ -27,7 +27,7 @@ import {
   pharmsmartOnboardingBookingUrl,
   type PharmacyOnboardingChoice,
 } from './pharmsmart-login';
-import { getPartnerTermsRequirement, loadWorldpayApplication, partnerTermsSignupFileUrl, recordPharmacyOnboardingDeferral } from '../shared/api';
+import { getPartnerTermsRequirement, loadWorldpayApplication, openSignupPartnerDocument, recordPharmacyOnboardingDeferral } from '../shared/api';
 import type { PharmsmartWelcome as PharmsmartWelcomeDetails } from './types';
 import { OnboardingHoldPage } from '../onboarding/OnboardingHold';
 import { OnboardingAwaitingPage } from '../onboarding/OnboardingAwaiting';
@@ -79,14 +79,14 @@ export function PharmsmartWelcome({
   // Curaleaf form, then Partner Terms, then Worldpay (skippable). A pharmacy that left
   // before the Terms comes back straight to them.
   const [setup, setSetup] = useState(() => initialSetupState(welcome));
-  const [termsVersion, setTermsVersion] = useState<string | null>(null);
+  const [termsVersion, setTermsVersion] = useState<{ terms: string | null; privacy: string | null }>({ terms: null, privacy: null });
   // The public page has no PharmSmart welcome to say whether the Terms are on, so it asks.
   useEffect(() => {
     let active = true;
     void getPartnerTermsRequirement()
       .then(result => {
         if (!active) return;
-        setTermsVersion(result.version);
+        setTermsVersion({ terms: result.version, privacy: result.privacyVersion ?? null });
         if (welcome.termsRequired === undefined) setSetup(current => (current.termsRequest ? current : { ...current, termsRequired: result.required }));
       })
       .catch(() => undefined);
@@ -435,8 +435,11 @@ export function PharmsmartWelcome({
               superintendent: personFromPrefill(welcome.prefill?.superintendentFirstName, welcome.prefill?.superintendentLastName, welcome.prefill?.superintendentEmail),
               manager: personFromPrefill(welcome.prefill?.managerFirstName, welcome.prefill?.managerLastName, welcome.prefill?.managerEmail),
             }}
-            termsFile={async () => partnerTermsSignupFileUrl(setup.termsRequest!.id)}
-            termsVersion={termsVersion}
+            documents={{
+              termsVersion: termsVersion.terms,
+              privacyVersion: termsVersion.privacy,
+              open: kind => openSignupPartnerDocument(setup.termsRequest!.id, kind),
+            }}
             onClose={() => setTermsOpen(false)}
             onAccepted={() => {
               setTermsOpen(false);

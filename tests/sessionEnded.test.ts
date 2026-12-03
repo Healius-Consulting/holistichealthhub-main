@@ -21,3 +21,8 @@ test('a suspended pharmacy ends the session with its own code, but not on the lo
   assert.equal(shouldDispatchSessionEnded(403, 'PHARMACY_SUSPENDED', '/login'), false);
   assert.equal(shouldDispatchSessionEnded(403, 'SURFACE_DENIED', '/pharmacy/orders'), false);
 });
+
+test('the Partner Terms gate never signs anyone out: a 403 for unsigned Terms reopens the gate instead', () => {
+  assert.equal(shouldDispatchSessionEnded(403, 'TERMS_ACCEPTANCE_REQUIRED', '/pharmacy/orders'), false);
+  assert.equal(shouldDispatchSessionEnded(503, 'TERMS_CHECK_UNAVAILABLE', '/pharmacy/orders'), false);
+});

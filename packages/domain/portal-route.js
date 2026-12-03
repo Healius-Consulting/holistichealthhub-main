@@ -22,6 +22,7 @@ export const PHARMACY_VIEW_PATHS = Object.freeze([
   '/contacts',
   '/onboarding',
   '/help',
+  '/subprocessors',
 ]);
 
 const adminPaths = new Map(Object.entries(ADMIN_VIEW_PATHS).map(([view, path]) => [path, view]));

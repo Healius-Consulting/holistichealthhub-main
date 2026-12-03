@@ -8,14 +8,14 @@ import {
   type PharmacyOnboardingRequestView,
 } from '../../shared/api';
 import { isLocalPortalPreview } from '../../dev/localPortalPreview';
-import { formatRequestDate } from './requestFormat';
+import { CBPM_NOT_REQUIRED, cbpmDeclarationSummary, formatRequestDate } from './requestFormat';
 
 /**
  * Every pharmacy is created as soon as its Curaleaf form arrives. The one step
  * left to activate it is entering the PHAR code and API key Curaleaf send HHH.
  */
 
-type FileKind = 'filled-form' | 'licence';
+type FileKind = 'filled-form' | 'licence' | 'cbpm-declaration';
 
 function Step({ done, title, detail, children }: { done: boolean; title: string; detail: string; children?: React.ReactNode }) {
   return (
@@ -78,6 +78,7 @@ export function ActivationChecklist({
   };
 
   const licenceIsPdf = request?.licenceFilename.toLowerCase().endsWith('.pdf') ?? false;
+  const declaration = request ? cbpmDeclarationSummary(request) : null;
 
   return (
     <section className="admin-activation" aria-labelledby="admin-activation-title">
@@ -108,6 +109,16 @@ export function ActivationChecklist({
             </>
           ) : null}
         </Step>
+        {request ? (
+          // Nothing waits on it: made with the form since December 2026, not needed before.
+          <Step done title="CBPM declaration" detail={declaration ?? CBPM_NOT_REQUIRED}>
+            {declaration ? (
+              <button type="button" className="btn btn-sm" aria-pressed={preview?.kind === 'cbpm-declaration'} disabled={busy !== null} onClick={() => void showFile('cbpm-declaration')}>
+                <FileText size={13} /> {preview?.kind === 'cbpm-declaration' ? 'Hide declaration' : 'View'}
+              </button>
+            ) : null}
+          </Step>
+        ) : null}
         <Step
           done={Boolean(worldpaySubmittedAt)}
           title="Worldpay form"
@@ -122,8 +133,8 @@ export function ActivationChecklist({
         />
       </ol>
       {error ? <p className="admin-activation__error" role="alert">{error}</p> : null}
-      {preview && (preview.kind === 'filled-form' || licenceIsPdf) ? (
-        <iframe className="admin-request-preview" title={preview.kind === 'licence' ? 'Controlled drugs licence' : 'Filled Curaleaf account form'} src={preview.url} />
+      {preview && (preview.kind !== 'licence' || licenceIsPdf) ? (
+        <iframe className="admin-request-preview" title={preview.kind === 'licence' ? 'Controlled drugs licence' : preview.kind === 'cbpm-declaration' ? 'Signed CBPM declaration' : 'Filled Curaleaf account form'} src={preview.url} />
       ) : null}
       {preview?.kind === 'licence' && !licenceIsPdf ? <img className="admin-request-preview" alt="Controlled drugs licence" src={preview.url} /> : null}
     </section>

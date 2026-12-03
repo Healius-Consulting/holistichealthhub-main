@@ -867,7 +867,7 @@ export default function CreateOrderPage() {
       if (file.size > MAX_PRESCRIPTION_FILE_BYTES) throw new Error('Prescription files must be 16 MB or smaller.');
       const contentType = await resolvePrescriptionContentType(file);
       const draftId = await ensureDurableDraft(activeOrder, durableDraftPayload ?? {});
-      const uploaded = await uploadPrescriptionFile({ organisationId: state.currentOrganisationId, filename: file.name, contentType, sizeBytes: file.size }, file);
+      const uploaded = await uploadPrescriptionFile({ organisationId: state.currentOrganisationId, filename: file.name, contentType, sizeBytes: file.size, redactionConfirmed: true }, file);
       const prescriptions = activeOrder.prescriptions.map(candidate => candidate.id === rxId
         ? { ...candidate, copyFileName: file.name, fileId: uploaded.id }
         : candidate);

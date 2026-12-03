@@ -101,12 +101,6 @@ export function organisationId(claims: SessionClaims | StaffRecord) {
   return null;
 }
 
-function secondFactor(claims: SessionClaims) {
-  if (!claims.firebase || typeof claims.firebase !== 'object') return null;
-  const factor = (claims.firebase as Record<string, unknown>).sign_in_second_factor;
-  return typeof factor === 'string' ? factor : null;
-}
-
 function validDate(value: unknown) {
   if (typeof value !== 'string') return null;
   const milliseconds = Date.parse(value);
@@ -120,51 +114,6 @@ export function normalizeRole(role: unknown): 'hhh_admin' | 'pharmacy_staff' | n
   if (lower === 'pharmacy_staff' || lower === 'pharmacy' || lower === 'pharmacystaff') return 'pharmacy_staff';
   return null;
 }
-
-export function validateGateSession(input: {
-  claims: SessionClaims;
-  record: SessionRecord | null;
-  staff: StaffRecord | null;
-  sessionHash: string;
-  surface: ProtectedSurface;
-  now: number;
-}): GateFailure | null {
-  const { claims, record, staff, sessionHash, surface, now } = input;
-  const expectedRole = surface === 'pharmacy' ? 'pharmacy_staff' : 'hhh_admin';
-  const claimsOrganisationId = organisationId(claims);
-  const staffOrganisationId = staff ? organisationId(staff) : null;
-  const idleExpiry = validDate(record?.idleExpiresAt);
-  const absoluteExpiry = validDate(record?.absoluteExpiresAt);
-
-  if (claims.email_verified !== true) return { status: 403, event: 'auth.role_denied', code: 'EMAIL_NOT_VERIFIED' };
-  if (secondFactor(claims) !== 'totp') return { status: 403, event: 'auth.role_denied', code: 'MFA_TOTP_REQUIRED' };
-  if (normalizeRole(claims.role) !== expectedRole) return { status: 403, event: 'auth.role_denied', code: 'SURFACE_FORBIDDEN' };
-  if (surface === 'pharmacy' && !claimsOrganisationId) return { status: 403, event: 'auth.tenant_mismatch', code: 'TENANT_REQUIRED' };
-  if (!record || record.sessionHash !== sessionHash || record.uid !== claims.uid) {
-    return { status: 401, event: 'auth.session_rejected', code: 'SESSION_RECORD_INVALID' };
-  }
-  if (record.surface !== surface || normalizeRole(record.role) !== expectedRole) {
-    return { status: 403, event: 'auth.role_denied', code: 'SESSION_SURFACE_FORBIDDEN' };
-  }
-  if (record.organisationId !== claimsOrganisationId) {
-    return { status: 403, event: 'auth.tenant_mismatch', code: 'SESSION_TENANT_MISMATCH' };
-  }
-  if (record.revokedAt) return { status: 401, event: 'auth.session_rejected', code: 'SESSION_REVOKED' };
-  if (absoluteExpiry === null || absoluteExpiry <= now) {
-    return { status: 401, event: 'auth.session_expired_absolute', code: 'SESSION_EXPIRED' };
-  }
-  if (idleExpiry === null || idleExpiry <= now) {
-    return { status: 401, event: 'auth.session_expired_idle', code: 'SESSION_IDLE_EXPIRED' };
-  }
-  if (!staff || staff.disabled === true || (typeof staff.status === 'string' && staff.status.toLowerCase() !== 'active')) {
-    return { status: 401, event: 'auth.session_rejected', code: 'ACCOUNT_DISABLED' };
-  }
-  if (normalizeRole(staff.role) !== expectedRole || staffOrganisationId !== claimsOrganisationId) {
-    return { status: 403, event: 'auth.tenant_mismatch', code: 'STAFF_SCOPE_INVALID' };
-  }
-  return null;
-}
-
 
 export function shouldTouchSession(lastActivityAt: unknown, now: number) {
   const activity = validDate(lastActivityAt);

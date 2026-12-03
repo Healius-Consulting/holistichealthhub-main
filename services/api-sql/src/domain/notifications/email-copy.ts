@@ -165,7 +165,7 @@ export const EMAIL_COPY_SPECS = {
   patient_payment_request: {
     name: 'Payment needed',
     group: 'patient',
-    when: 'When a card payment link is created or resent, and once more 72 hours later if it is still unpaid.',
+    when: 'When a card payment link is created or resent, and again 24 and 72 hours later if it is still unpaid.',
     fields: ['First name', 'Order number', 'Amount', 'Pharmacy name'],
     defaults: {
       subject: 'Payment needed for your order',

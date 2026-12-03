@@ -7,6 +7,7 @@
 
 export type CuraleafFieldKey =
   | 'pharmacistName'
+  | 'signerPosition'
   | 'pharmacyName'
   | 'registeredCompanyName'
   | 'invoiceAddress'
@@ -20,6 +21,7 @@ export type CuraleafFieldKey =
 
 export const CURALEAF_FIELD_LABELS: Record<CuraleafFieldKey, string> = {
   pharmacistName: 'Pharmacist / contact name',
+  signerPosition: 'Position',
   pharmacyName: 'Pharmacy name',
   registeredCompanyName: 'Registered company name',
   invoiceAddress: 'Invoice address',
@@ -36,6 +38,7 @@ type Rule = { min: number; max: number; email?: boolean; optional?: boolean };
 
 export const CURALEAF_FIELD_RULES: Record<CuraleafFieldKey, Rule> = {
   pharmacistName: { min: 2, max: 160 },
+  signerPosition: { min: 1, max: 80 },
   pharmacyName: { min: 2, max: 160 },
   registeredCompanyName: { min: 2, max: 160 },
   invoiceAddress: { min: 5, max: 500 },

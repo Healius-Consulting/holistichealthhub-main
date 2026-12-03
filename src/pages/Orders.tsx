@@ -156,7 +156,7 @@ const STAGE_META: Record<OrderStage, { label: string; description: string; tone:
   'awaiting-payment': { label: 'Awaiting Payment', description: 'Payment link active with patient', tone: 'warning', icon: Clock3 },
   paid: { label: 'Awaiting Placement', description: 'Payment cleared; ready for Curaleaf placement', tone: 'paid', icon: CreditCard },
   'curaleaf-pending': { label: 'Curaleaf Review', description: 'Prescription in pharmacist validation queue', tone: 'curaleaf-review', icon: CircleDot },
-  'curaleaf-approved': { label: 'Dispensed by Clinic', description: 'Order approved; clinic allocating packs', tone: 'curaleaf-picking', icon: Package },
+  'curaleaf-approved': { label: 'Dispensed by Clinic', description: 'Order accepted by Curaleaf; clinic allocating packs', tone: 'curaleaf-picking', icon: Package },
   dispatched: { label: 'In Transit', description: 'Dispatched with courier to the pharmacy', tone: 'dispatched', icon: Truck },
   delivered: { label: 'Arrived at Pharmacy', description: 'Arrived at pharmacy; not yet ready to collect', tone: 'delivered', icon: PackageCheck },
   ready: { label: 'Ready to Collect', description: 'Verified by pharmacy; patient notified', tone: 'ready', icon: Package },
@@ -1818,7 +1818,7 @@ function OrderDetail({ record, selectedPrescriptionId, onSelectPrescription, now
               </div>
               <label><span>Note (Optional)</span><textarea className="input" value={manualForm.notes} onChange={event => onManualFormChange({ notes: event.target.value })} /></label>
               <label className="payment-confirmation"><input type="checkbox" checked={manualForm.confirmed} onChange={event => onManualFormChange({ confirmed: event.target.checked })} /><span><strong>I confirm {money(order.payment.amount)} has been received</strong><small>This creates the pharmacy payment record.</small></span></label>
-              <button type="button" className="btn btn-primary btn-sm" disabled={!manualForm.confirmed || busy} onClick={onRecordManual}><CheckCircle2 size={13} /> {busy ? 'Recording…' : 'Record payment'}</button>
+              <button type="button" className="btn btn-primary btn-sm" disabled={!manualForm.confirmed || busy} onClick={onRecordManual}><CheckCircle2 size={13} /> {busy ? 'Saving…' : 'Payment taken'}</button>
             </section>
           ) : null}
 
@@ -2259,7 +2259,7 @@ function PlacementStatusPanel({ order }: { order: PatientOrder }) {
     : placement.stage === 'AWAITING_PRESCRIBER_VERIFICATION'
       ? { title: 'Awaiting Curaleaf prescriber verification', detail: 'No prescription or purchase order will be sent until Curaleaf marks the prescriber as verified. We check with Curaleaf automatically and send the order as soon as they do.' }
       : placement.stage === 'AWAITING_PRESCRIPTION_ACTIVATION'
-        ? { title: 'Awaiting Curaleaf prescription approval', detail: 'This is a normal waiting state. The paid order remains open and will continue when the prescription becomes active.' }        : placement.stage === 'CORRECTION_REQUIRED'
+        ? { title: 'Awaiting Curaleaf: prescription not yet active', detail: 'This is a normal waiting state. The paid order remains open and will continue when the prescription becomes active.' }        : placement.stage === 'CORRECTION_REQUIRED'
           ? { title: 'Supplier details need correction', detail: 'Placement is paused. Review the recorded pharmacy task before retrying; no automatic refund has been started.' }
           : placement.stage === 'TERMINAL'
             ? { title: 'Supplier resolution required', detail: 'Placement cannot continue automatically. Review replacement and refund gates before resolving the order.' }

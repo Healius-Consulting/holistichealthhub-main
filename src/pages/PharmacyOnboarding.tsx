@@ -8,7 +8,7 @@ import { useDemoMode } from '../components/useDemoMode';
 import { PartnerTermsForm } from '../auth/PartnerTermsForm';
 import { WorldpayApplicationForm } from '../worldpay/WorldpayApplicationForm';
 import { PORTAL_ONBOARDING_QUEUE_UTM, pharmsmartOnboardingBookingUrl } from '../auth/pharmsmart-login';
-import { acceptBranchPartnerTerms, getPartnerTermsHistory, openPharmacyPartnerTerms, openSignedPartnerTerms, type SignedPartnerTerms } from '../shared/api';
+import { acceptBranchPartnerTerms, getBranchOnboardingDocuments, getPartnerTermsHistory, openBranchOnboardingDocument, openPharmacyPartnerTerms, openSignedPartnerTerms, type BranchOnboardingDocument, type BranchOnboardingDocumentKind, type SignedPartnerTerms } from '../shared/api';
 import { isLocalPortalPreview } from '../dev/localPortalPreview';
 import { formatOnboardingDate, onboardingQueueItems, pharmacyAccountState, type OnboardingQueueItem } from '../onboarding/branchOnboarding';
 import { useBranchOnboarding } from '../onboarding/useBranchOnboarding';
@@ -33,6 +33,21 @@ export default function PharmacyOnboarding() {
     void getPartnerTermsHistory().then(result => { if (active) setSignedTerms(result.signed); }).catch(() => undefined);
     return () => { active = false; };
   }, [pharmacyStaff, historyVersion]);
+  // The Curaleaf account form and CBPM declaration this branch signed.
+  const [documents, setDocuments] = useState<BranchOnboardingDocument[]>([]);
+  useEffect(() => {
+    if (!pharmacyStaff || isLocalPortalPreview) return;
+    let active = true;
+    void getBranchOnboardingDocuments().then(result => { if (active) setDocuments(result.documents); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [pharmacyStaff]);
+  const openDocument = async (kind: BranchOnboardingDocumentKind) => {
+    try {
+      window.open(await openBranchOnboardingDocument(kind), '_blank', 'noopener');
+    } catch {
+      dispatch({ type: 'ADD_TOAST', toastType: 'error', message: 'The document could not be opened. Try again.' });
+    }
+  };
   const openSigned = async (id: string) => {
     try {
       window.open(await openSignedPartnerTerms(id), '_blank', 'noopener');
@@ -131,19 +146,19 @@ export default function PharmacyOnboarding() {
       {view?.termsRequired || signedTerms.length ? (
         <section className="card pharmacy-onboarding__terms" aria-labelledby="pharmacy-onboarding-terms-title">
           <header>
-            <h2 id="pharmacy-onboarding-terms-title">Partner Terms</h2>
+            <h2 id="pharmacy-onboarding-terms-title">Partner Terms and Privacy Notice</h2>
             <p>{view?.termsRequired && !view.termsAccepted
-              ? `Version ${view.currentTerms?.version ?? ''} is waiting to be signed by the superintendent pharmacist or someone authorised to sign for the company.`
-              : 'The versions your pharmacy has signed. Each signed copy includes a signature page.'}</p>
+              ? `Partner Terms ${view.currentTerms?.version ?? ''}${view.currentPrivacy ? ` and Privacy Notice ${view.currentPrivacy.version}` : ''} are waiting to be signed by the superintendent pharmacist or someone authorised to sign for the company.`
+              : 'The versions your pharmacy has signed. Each signed copy includes a signature page recording both.'}</p>
           </header>
           {view?.termsRequired && !view.termsAccepted ? (
-            <button type="button" className="btn btn-primary btn-sm" disabled={formsBlocked} onClick={() => setTermsOpen(true)}>Read and sign version {view.currentTerms?.version}</button>
+            <button type="button" className="btn btn-primary btn-sm" disabled={formsBlocked} onClick={() => setTermsOpen(true)}>Read and sign</button>
           ) : null}
           {signedTerms.length ? (
             <ul className="pharmacy-onboarding__signed">
               {signedTerms.map(row => (
                 <li key={row.id}>
-                  <span><strong>Version {row.version}</strong><small>Signed by {row.signerName}, {formatOnboardingDate(row.signedAt)}</small></span>
+                  <span><strong>Partner Terms {row.version}{row.privacyVersion ? ` · Privacy Notice ${row.privacyVersion}` : ''}</strong><small>Signed by {row.signerName}, {formatOnboardingDate(row.signedAt)}</small></span>
                   {row.hasCopy ? <button type="button" className="btn btn-sm" onClick={() => void openSigned(row.id)}>Download signed copy</button> : <small>Signed copy being prepared</small>}
                 </li>
               ))}
@@ -152,14 +167,37 @@ export default function PharmacyOnboarding() {
         </section>
       ) : null}
 
+      {documents.length ? (
+        <section className="card pharmacy-onboarding__terms pharmacy-onboarding__documents" aria-labelledby="pharmacy-onboarding-documents-title">
+          <header>
+            <h2 id="pharmacy-onboarding-documents-title">Documents</h2>
+            <p>What your pharmacy signed with its Curaleaf account application.</p>
+          </header>
+          <ul className="pharmacy-onboarding__signed">
+            {documents.map(item => (
+              <li key={item.kind}>
+                <span>
+                  <strong>{item.title}</strong>
+                  <small>{documentDetail(item)}</small>
+                </span>
+                {item.available ? <button type="button" className="btn btn-sm" onClick={() => void openDocument(item.kind)}>View</button> : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       <PartnerTermsForm
         open={termsOpen}
         request={{ id: organisation.id, pharmacyName: organisation.name, registeredCompanyName: view?.registeredCompanyName ?? organisation.tradingName }}
         signer={{ name: staff?.name ?? '', email: staff?.email ?? '' }}
-        intro={`Sign${view?.currentTerms ? ` version ${view.currentTerms.version} of` : ''} the Partner Terms for your pharmacy. The Worldpay form opens straight after.`}
-        termsFile={() => openPharmacyPartnerTerms()}
-        termsVersion={view?.currentTerms?.version ?? null}
-        acceptNote="Accepting signs the Partner Terms for the pharmacy. A signed copy is emailed to you."
+        intro={`Sign${view?.currentTerms ? ` version ${view.currentTerms.version} of` : ''} the Partner Terms, and confirm the Privacy Notice, for your pharmacy. The Worldpay form opens straight after.`}
+        documents={{
+          termsVersion: view?.currentTerms?.version ?? null,
+          privacyVersion: view?.currentPrivacy?.version ?? null,
+          open: kind => openPharmacyPartnerTerms(kind),
+        }}
+        acceptNote="Accepting signs both for the pharmacy. A signed copy is emailed to you."
         send={async input => {
           if (isLocalPortalPreview) return;
           await acceptBranchPartnerTerms(input);
@@ -190,4 +228,13 @@ export default function PharmacyOnboarding() {
       />
     </div>
   );
+}
+
+function documentDetail(item: BranchOnboardingDocument) {
+  if (item.kind === 'cbpm-declaration') {
+    if (!item.available) return 'Not required: your application was made before December 2026.';
+    const parts = ['Declared', formatOnboardingDate(item.declaredAt), item.revision ? `(${item.revision})` : ''];
+    return parts.filter(Boolean).join(' ');
+  }
+  return item.signedOn ? `Signed ${formatOnboardingDate(item.signedOn)}` : 'Signed with your application';
 }

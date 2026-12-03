@@ -229,18 +229,11 @@ export type PharmsmartAccountChoice =
   | { action: 'setup'; missing: PharmsmartSetupGap[] }
   | { action: 'blocked'; reason: 'EMAIL_IN_USE' | 'ACCOUNT_DISABLED' };
 
-function usablePharmacyStaff(member: PharmsmartStaffCandidate, organisationId: string) {
-  return member.organisationId === organisationId
-    && member.role === 'PHARMACY_STAFF'
-    && !member.disabled
-    && member.status !== 'REMOVED'
-    && member.status !== 'DISABLED';
-}
-
 /**
  * A PharmSmart person signs into their own account on the GPhC pharmacy.
- * The same email is the same person. A unique display name reuses that staff
- * record. Anyone else gets a new SSO account. The pharmacy inbox is not involved.
+ * The same email is the same person. A matching name alone never reuses an
+ * account (Terms 4.3): anyone else gets a new SSO account. The pharmacy inbox
+ * is not involved.
  */
 export function choosePharmsmartAccount(input: {
   organisationId: string;
@@ -258,14 +251,6 @@ export function choosePharmsmartAccount(input: {
       return { action: 'blocked', reason: 'EMAIL_IN_USE' };
     }
     return { action: 'use', uid: input.emailOwner.uid };
-  }
-
-  const nameKey = personNameKey(pharmsmartDisplayName(input.person));
-  if (nameKey) {
-    const named = input.staff.filter(member =>
-      usablePharmacyStaff(member, input.organisationId) && personNameKey(member.displayName) === nameKey,
-    );
-    if (named.length === 1 && named[0]) return { action: 'use', uid: named[0].uid };
   }
 
   const missing = pharmsmartSetupGaps({ ...input.person, email });

@@ -718,6 +718,10 @@ type PrescriptionFile @table {
   uploadedBy: StaffUser @ref(fields: "uploadedByUid", references: "uid")
   uploadedByUid: String @index
   uploadedAt: Timestamp
+  # The uploader confirmed the copy is redacted (Partner Terms 3.3). Null on copies
+  # uploaded before the confirmation existed.
+  redactionConfirmedAt: Timestamp
+  redactionConfirmedByUid: String
   verifiedAt: Timestamp
   retentionUntil: Date
   deletedAt: Timestamp
@@ -1315,6 +1319,13 @@ type PharmacyOnboardingRequest @table {
   licenceContentType: String!
   licenceFilename: String!
   filledFormStoragePath: String!
+  # The signer's position at the pharmacy, for Curaleaf's CBPM declaration.
+  signerPosition: String
+  # Curaleaf's Customer CBPM Order Declaration, made with the form. Null on requests
+  # from before the declaration was required.
+  cbpmDeclarationRevision: String
+  cbpmDeclaredAt: Timestamp
+  cbpmDeclarationPath: String
   organisation: Organisation @ref(fields: "organisationId")
   organisationId: UUID @index
   # Set while ON_HOLD (and kept after the hold is lifted, as history). Shown to the pharmacy.
@@ -1357,12 +1368,23 @@ type PartnerTermsAcceptance @table {
   documentId: UUID @index
   # The signed copy: the Terms PDF with a stamped signature page. Null until it is made.
   signedCopyPath: String
+  # The Privacy Notice version confirmed with the same signature. Null on acceptances
+  # from before the Privacy Notice was part of signing.
+  privacyDocumentId: UUID @index
+  privacyVersion: String
+  # The signed-in user who signed, when signed from the portal.
+  signerUid: String
+  # When the signer opened each document before signing.
+  termsOpenedAt: Timestamp
+  privacyOpenedAt: Timestamp
 }
 
 # A version of the Partner Terms, uploaded by HHH admin as a PDF. A draft until
 # published; never edited after that. Withdrawn only while nobody has signed it.
 type PartnerTermsDocument @table {
   id: UUID! @default(expr: "uuidV4()")
+  # PARTNER_TERMS | PRIVACY_NOTICE. Both are versioned, published and signed the same way.
+  kind: String! @default(value: "PARTNER_TERMS")
   version: String!
   storagePath: String!
   filename: String!
@@ -1391,6 +1413,42 @@ type PartnerTermsPrompt @table @unique(fields: ["organisationId", "documentId"])
   lastSkippedByUid: String
   reminderSentAt: Timestamp
   signedAt: Timestamp
+}
+
+# One branch's progress on one pair of documents (Partner Terms + Privacy Notice) at
+# login: views, the 7-day reminder, the signature, and who holds the gate right now.
+# Replaces PartnerTermsPrompt, whose key cannot express a Privacy Notice-only change.
+type PartnerTermsGate @table @unique(fields: ["organisationId", "termsDocumentId", "privacyDocumentId"]) {
+  id: UUID! @default(expr: "uuidV4()")
+  organisationId: UUID! @index
+  termsDocumentId: UUID! @index
+  privacyDocumentId: UUID! @index
+  firstViewedAt: Timestamp
+  firstViewedByUid: String
+  firstViewedByEmail: String
+  lastViewedAt: Timestamp
+  viewCount: Int! @default(value: 0)
+  reminderSentAt: Timestamp
+  signedAt: Timestamp
+  # The user reviewing the documents now. Others at the branch wait until they sign,
+  # log out, or go 5 minutes without a heartbeat.
+  holderUid: String
+  holderName: String
+  holderSessionHash: String
+  holderSeenAt: Timestamp
+}
+
+# Every time a Partner Terms or Privacy Notice file was served for signing. Append-only.
+type PartnerTermsDocumentOpen @table {
+  id: UUID! @default(expr: "uuidV4()")
+  documentId: UUID! @index
+  # PARTNER_TERMS | PRIVACY_NOTICE
+  kind: String!
+  organisationId: UUID @index
+  onboardingRequestId: UUID @index
+  uid: String @index
+  email: String
+  openedAt: Timestamp!
 }
 
 # A note that a pharmacy sent the Worldpay card processing form from the onboarding

@@ -15,6 +15,8 @@ const submission = {
   accountsPhone: '0113 000 0001',
   faxNumber: '',
   signatureName: 'Amina Khan',
+  signerPosition: 'Superintendent Pharmacist',
+  cbpmDeclaration: true,
   idempotencyKey: 'idempotency-key-1',
 };
 

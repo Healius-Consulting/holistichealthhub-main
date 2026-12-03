@@ -29,3 +29,31 @@ test('the Partner Terms step only shows in sign-up while HHH has the Terms switc
   assert.match(guide, /\{setup\.termsRequired \? \(\s*<li/);
   assert.match(guide, /of \{setup\.termsRequired \? 3 : 2\} done/);
 });
+
+test('the login gate has no way round it: no skip, close, Escape or backdrop, only Log out', () => {
+  const gate = read('../src/components/PartnerTermsPrompt.tsx');
+  assert.doesNotMatch(gate, /skipPartnerTerms|Skip for now|recordPartnerTermsViewed/);
+  assert.doesNotMatch(gate, /key === 'Escape'|keydown/);
+  assert.doesNotMatch(gate, /onClose=/, 'the gate form has no close');
+  assert.match(gate, /<PartnerTermsForm[\s\S]*?\blocked\b[\s\S]*?onLogOut=\{logOut\}/);
+  assert.match(gate, /Log out/);
+  assert.match(gate, /has these open at the moment/);
+  assert.match(gate, /holdPartnerTermsGate/);
+  assert.match(gate, /'hhh:terms-required'/);
+  const api = read('../src/shared/api.ts');
+  assert.doesNotMatch(api, /partner-terms\/skip|partner-terms\/viewed/);
+  assert.match(api, /code === 'TERMS_ACCEPTANCE_REQUIRED'[\s\S]{0,120}hhh:terms-required/);
+});
+
+test('each document opens in a new tab, Terms first, and its tick stays locked until it has been opened', () => {
+  const form = read('../src/auth/PartnerTermsForm.tsx');
+  assert.match(form, /openInNewTab\(\(\) => documents\.open\(kind\)\)/);
+  assert.match(form, /const waiting = !terms && !opened\.terms;/, 'the Privacy Notice waits for the Terms');
+  assert.match(form, /name="termsAccepted" checked=\{termsAccepted\} disabled=\{!opened\.terms\}/);
+  assert.match(form, /name="privacyRead" checked=\{privacyRead\} disabled=\{!opened\.privacy\}/);
+  assert.match(form, /I confirm I am authorised to accept on behalf of <strong>\{company\}<\/strong>, and I accept the Holistic Health Hub Partner Terms/);
+  assert.match(form, /onClose=\{locked \? undefined : onClose\}/);
+  assert.doesNotMatch(form, /authorised: true/);
+  const tab = read('../src/auth/openInNewTab.ts');
+  assert.match(tab, /const tab = typeof window === 'undefined' \? null : window\.open\('', '_blank'\);\s*if \(tab\)/, 'the tab opens before anything is awaited');
+});

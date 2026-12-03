@@ -1,10 +1,17 @@
 import { dataConnect } from '../../bootstrap/firebase.js';
 import { asUuid } from '../../domain/common/uuid.js';
-import { partnerTermsPromptId, type PartnerTermsDocumentRecord, type PartnerTermsPromptRecord } from '../../domain/pharmacy-onboarding/partner-terms.js';
+import {
+  partnerTermsGateId,
+  type PartnerTermsDocumentKind,
+  type PartnerTermsDocumentOpenRecord,
+  type PartnerTermsDocumentRecord,
+  type PartnerTermsGateRecord,
+} from '../../domain/pharmacy-onboarding/partner-terms.js';
 import type { PartnerTermsRepository } from '../ports/partner-terms.port.js';
 
 const DOCUMENT_FIELDS = `
   id
+  kind
   version
   storagePath
   filename
@@ -17,25 +24,39 @@ const DOCUMENT_FIELDS = `
   withdrawnByUid
 `;
 
-const PROMPT_FIELDS = `
+const GATE_FIELDS = `
   id
   organisationId
-  documentId
+  termsDocumentId
+  privacyDocumentId
   firstViewedAt
   firstViewedByUid
   firstViewedByEmail
   lastViewedAt
   viewCount
-  skipCount
-  lastSkippedAt
-  lastSkippedByUid
   reminderSentAt
   signedAt
+  holderUid
+  holderName
+  holderSessionHash
+  holderSeenAt
+`;
+
+const OPEN_FIELDS = `
+  id
+  documentId
+  kind
+  organisationId
+  onboardingRequestId
+  uid
+  email
+  openedAt
 `;
 
 const INSERT_DOCUMENT_GQL = `
   mutation CreatePartnerTermsDocument(
     $id: UUID!
+    $kind: String!
     $version: String!
     $storagePath: String!
     $filename: String!
@@ -45,6 +66,7 @@ const INSERT_DOCUMENT_GQL = `
   ) {
     partnerTermsDocument_insert(data: {
       id: $id
+      kind: $kind
       version: $version
       storagePath: $storagePath
       filename: $filename
@@ -85,68 +107,114 @@ const WITHDRAW_DOCUMENT_GQL = `
 
 const ACCEPTANCES_FOR_DOCUMENT_GQL = `
   query PartnerTermsAcceptedForDocument($documentId: UUID!) {
-    partnerTermsAcceptances(where: { documentId: { eq: $documentId } }, limit: 1) {
+    partnerTermsAcceptances(where: { _or: [{ documentId: { eq: $documentId } }, { privacyDocumentId: { eq: $documentId } }] }, limit: 1) {
       id
     }
   }
 `;
 
-const FIND_PROMPT_GQL = `
-  query FindPartnerTermsPrompt($id: UUID!) {
-    partnerTermsPrompt(key: { id: $id }) {
-      ${PROMPT_FIELDS}
+const FIND_GATE_GQL = `
+  query FindPartnerTermsGate($id: UUID!) {
+    partnerTermsGate(key: { id: $id }) {
+      ${GATE_FIELDS}
     }
   }
 `;
 
-/** One row per branch and version (unique on both); the upsert matches on the row's fixed id. */
-const SAVE_PROMPT_GQL = `
-  mutation SavePartnerTermsPrompt(
+/** One row per branch and pair (unique on all three); the upsert matches on the row's fixed id. */
+const SAVE_GATE_GQL = `
+  mutation SavePartnerTermsGate(
     $id: UUID!
     $organisationId: UUID!
-    $documentId: UUID!
+    $termsDocumentId: UUID!
+    $privacyDocumentId: UUID!
     $firstViewedAt: Timestamp
     $firstViewedByUid: String
     $firstViewedByEmail: String
     $lastViewedAt: Timestamp
     $viewCount: Int!
-    $skipCount: Int!
-    $lastSkippedAt: Timestamp
-    $lastSkippedByUid: String
     $reminderSentAt: Timestamp
     $signedAt: Timestamp
+    $holderUid: String
+    $holderName: String
+    $holderSessionHash: String
+    $holderSeenAt: Timestamp
   ) {
-    partnerTermsPrompt_upsert(data: {
+    partnerTermsGate_upsert(data: {
       id: $id
       organisationId: $organisationId
-      documentId: $documentId
+      termsDocumentId: $termsDocumentId
+      privacyDocumentId: $privacyDocumentId
       firstViewedAt: $firstViewedAt
       firstViewedByUid: $firstViewedByUid
       firstViewedByEmail: $firstViewedByEmail
       lastViewedAt: $lastViewedAt
       viewCount: $viewCount
-      skipCount: $skipCount
-      lastSkippedAt: $lastSkippedAt
-      lastSkippedByUid: $lastSkippedByUid
       reminderSentAt: $reminderSentAt
       signedAt: $signedAt
+      holderUid: $holderUid
+      holderName: $holderName
+      holderSessionHash: $holderSessionHash
+      holderSeenAt: $holderSeenAt
     })
   }
 `;
 
-const LIST_PROMPTS_GQL = `
-  query ListPartnerTermsPrompts($documentId: UUID!) {
-    partnerTermsPrompts(where: { documentId: { eq: $documentId } }, limit: 2000) {
-      ${PROMPT_FIELDS}
+const LIST_GATES_GQL = `
+  query ListPartnerTermsGates($termsDocumentId: UUID!, $privacyDocumentId: UUID!) {
+    partnerTermsGates(where: { termsDocumentId: { eq: $termsDocumentId }, privacyDocumentId: { eq: $privacyDocumentId } }, limit: 2000) {
+      ${GATE_FIELDS}
     }
   }
 `;
 
-type RawDocument = Omit<PartnerTermsDocumentRecord, 'uploadedByUid' | 'publishedAt' | 'publishedByUid' | 'withdrawnAt' | 'withdrawnByUid'> & Partial<Record<'uploadedByUid' | 'publishedAt' | 'publishedByUid' | 'withdrawnAt' | 'withdrawnByUid', string | null>>;
+const INSERT_OPEN_GQL = `
+  mutation CreatePartnerTermsDocumentOpen(
+    $id: UUID!
+    $documentId: UUID!
+    $kind: String!
+    $organisationId: UUID
+    $onboardingRequestId: UUID
+    $uid: String
+    $email: String
+    $openedAt: Timestamp!
+  ) {
+    partnerTermsDocumentOpen_insert(data: {
+      id: $id
+      documentId: $documentId
+      kind: $kind
+      organisationId: $organisationId
+      onboardingRequestId: $onboardingRequestId
+      uid: $uid
+      email: $email
+      openedAt: $openedAt
+    })
+  }
+`;
+
+const LIST_OPENS_BY_UID_GQL = `
+  query ListPartnerTermsOpensByUid($documentIds: [UUID!]!, $uid: String!) {
+    partnerTermsDocumentOpens(where: { documentId: { in: $documentIds }, uid: { eq: $uid } }, orderBy: [{ openedAt: ASC }], limit: 200) {
+      ${OPEN_FIELDS}
+    }
+  }
+`;
+
+const LIST_OPENS_BY_REQUEST_GQL = `
+  query ListPartnerTermsOpensByRequest($documentIds: [UUID!]!, $onboardingRequestId: UUID!) {
+    partnerTermsDocumentOpens(where: { documentId: { in: $documentIds }, onboardingRequestId: { eq: $onboardingRequestId } }, orderBy: [{ openedAt: ASC }], limit: 200) {
+      ${OPEN_FIELDS}
+    }
+  }
+`;
+
+type RawDocument = Omit<PartnerTermsDocumentRecord, 'kind' | 'uploadedByUid' | 'publishedAt' | 'publishedByUid' | 'withdrawnAt' | 'withdrawnByUid'> & Partial<Record<'uploadedByUid' | 'publishedAt' | 'publishedByUid' | 'withdrawnAt' | 'withdrawnByUid', string | null>> & { kind?: string | null };
 
 function toDocument(row: RawDocument): PartnerTermsDocumentRecord {
   return {
     ...row,
+    // Rows from before the Privacy Notice was a document kind are Partner Terms.
+    kind: (row.kind === 'PRIVACY_NOTICE' ? 'PRIVACY_NOTICE' : 'PARTNER_TERMS') as PartnerTermsDocumentKind,
     sizeBytes: Number(row.sizeBytes ?? 0),
     uploadedByUid: row.uploadedByUid ?? null,
     publishedAt: row.publishedAt ?? null,
@@ -156,21 +224,36 @@ function toDocument(row: RawDocument): PartnerTermsDocumentRecord {
   };
 }
 
-function toPrompt(row: Partial<PartnerTermsPromptRecord> & Pick<PartnerTermsPromptRecord, 'id' | 'organisationId' | 'documentId'>): PartnerTermsPromptRecord {
+function toGate(row: Partial<PartnerTermsGateRecord> & Pick<PartnerTermsGateRecord, 'id' | 'organisationId' | 'termsDocumentId' | 'privacyDocumentId'>): PartnerTermsGateRecord {
   return {
     id: row.id,
     organisationId: row.organisationId,
-    documentId: row.documentId,
+    termsDocumentId: row.termsDocumentId,
+    privacyDocumentId: row.privacyDocumentId,
     firstViewedAt: row.firstViewedAt ?? null,
     firstViewedByUid: row.firstViewedByUid ?? null,
     firstViewedByEmail: row.firstViewedByEmail ?? null,
     lastViewedAt: row.lastViewedAt ?? null,
     viewCount: Number(row.viewCount ?? 0),
-    skipCount: Number(row.skipCount ?? 0),
-    lastSkippedAt: row.lastSkippedAt ?? null,
-    lastSkippedByUid: row.lastSkippedByUid ?? null,
     reminderSentAt: row.reminderSentAt ?? null,
     signedAt: row.signedAt ?? null,
+    holderUid: row.holderUid ?? null,
+    holderName: row.holderName ?? null,
+    holderSessionHash: row.holderSessionHash ?? null,
+    holderSeenAt: row.holderSeenAt ?? null,
+  };
+}
+
+function toOpen(row: Partial<PartnerTermsDocumentOpenRecord> & Pick<PartnerTermsDocumentOpenRecord, 'id' | 'documentId' | 'openedAt'>): PartnerTermsDocumentOpenRecord {
+  return {
+    id: row.id,
+    documentId: row.documentId,
+    kind: row.kind === 'PRIVACY_NOTICE' ? 'PRIVACY_NOTICE' : 'PARTNER_TERMS',
+    organisationId: row.organisationId ?? null,
+    onboardingRequestId: row.onboardingRequestId ?? null,
+    uid: row.uid ?? null,
+    email: row.email ?? null,
+    openedAt: row.openedAt,
   };
 }
 
@@ -179,6 +262,7 @@ export class SqlPartnerTermsRepository implements PartnerTermsRepository {
     await dataConnect.executeGraphql<unknown, Record<string, unknown>>(INSERT_DOCUMENT_GQL, {
       variables: {
         id: asUuid(record.id),
+        kind: record.kind,
         version: record.version,
         storagePath: record.storagePath,
         filename: record.filename,
@@ -214,28 +298,55 @@ export class SqlPartnerTermsRepository implements PartnerTermsRepository {
     return (result.data.partnerTermsAcceptances ?? []).length > 0;
   }
 
-  async findPrompt(organisationId: string, documentId: string): Promise<PartnerTermsPromptRecord | null> {
-    const result = await dataConnect.executeGraphql<{ partnerTermsPrompt: PartnerTermsPromptRecord | null }, { id: string }>(FIND_PROMPT_GQL, {
-      variables: { id: partnerTermsPromptId(organisationId, documentId) },
+  async findGate(organisationId: string, termsDocumentId: string, privacyDocumentId: string): Promise<PartnerTermsGateRecord | null> {
+    const result = await dataConnect.executeGraphql<{ partnerTermsGate: PartnerTermsGateRecord | null }, { id: string }>(FIND_GATE_GQL, {
+      variables: { id: partnerTermsGateId(organisationId, termsDocumentId, privacyDocumentId) },
     });
-    return result.data.partnerTermsPrompt ? toPrompt(result.data.partnerTermsPrompt) : null;
+    return result.data.partnerTermsGate ? toGate(result.data.partnerTermsGate) : null;
   }
 
-  async savePrompt(record: PartnerTermsPromptRecord): Promise<void> {
-    await dataConnect.executeGraphql<unknown, Record<string, unknown>>(SAVE_PROMPT_GQL, {
+  async saveGate(record: PartnerTermsGateRecord): Promise<void> {
+    await dataConnect.executeGraphql<unknown, Record<string, unknown>>(SAVE_GATE_GQL, {
       variables: {
         ...record,
         id: asUuid(record.id),
         organisationId: asUuid(record.organisationId),
-        documentId: asUuid(record.documentId),
+        termsDocumentId: asUuid(record.termsDocumentId),
+        privacyDocumentId: asUuid(record.privacyDocumentId),
       },
     });
   }
 
-  async listPrompts(documentId: string): Promise<PartnerTermsPromptRecord[]> {
-    const result = await dataConnect.executeGraphql<{ partnerTermsPrompts: PartnerTermsPromptRecord[] }, { documentId: string }>(LIST_PROMPTS_GQL, {
-      variables: { documentId: asUuid(documentId) },
+  async listGates(termsDocumentId: string, privacyDocumentId: string): Promise<PartnerTermsGateRecord[]> {
+    const result = await dataConnect.executeGraphql<{ partnerTermsGates: PartnerTermsGateRecord[] }, { termsDocumentId: string; privacyDocumentId: string }>(LIST_GATES_GQL, {
+      variables: { termsDocumentId: asUuid(termsDocumentId), privacyDocumentId: asUuid(privacyDocumentId) },
     });
-    return (result.data.partnerTermsPrompts ?? []).map(toPrompt);
+    return (result.data.partnerTermsGates ?? []).map(toGate);
+  }
+
+  async insertOpen(record: PartnerTermsDocumentOpenRecord): Promise<void> {
+    await dataConnect.executeGraphql<unknown, Record<string, unknown>>(INSERT_OPEN_GQL, {
+      variables: {
+        ...record,
+        id: asUuid(record.id),
+        documentId: asUuid(record.documentId),
+        organisationId: record.organisationId ? asUuid(record.organisationId) : null,
+        onboardingRequestId: record.onboardingRequestId ? asUuid(record.onboardingRequestId) : null,
+      },
+    });
+  }
+
+  async listOpens(documentIds: string[], by: { uid: string } | { onboardingRequestId: string }): Promise<PartnerTermsDocumentOpenRecord[]> {
+    const ids = documentIds.map(asUuid);
+    if ('uid' in by) {
+      const result = await dataConnect.executeGraphql<{ partnerTermsDocumentOpens: PartnerTermsDocumentOpenRecord[] }, { documentIds: string[]; uid: string }>(LIST_OPENS_BY_UID_GQL, {
+        variables: { documentIds: ids, uid: by.uid },
+      });
+      return (result.data.partnerTermsDocumentOpens ?? []).map(toOpen);
+    }
+    const result = await dataConnect.executeGraphql<{ partnerTermsDocumentOpens: PartnerTermsDocumentOpenRecord[] }, { documentIds: string[]; onboardingRequestId: string }>(LIST_OPENS_BY_REQUEST_GQL, {
+      variables: { documentIds: ids, onboardingRequestId: asUuid(by.onboardingRequestId) },
+    });
+    return (result.data.partnerTermsDocumentOpens ?? []).map(toOpen);
   }
 }

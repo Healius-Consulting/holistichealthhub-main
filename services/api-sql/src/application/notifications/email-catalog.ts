@@ -847,7 +847,7 @@ export const EMAILS = {
     audience: 'patient',
     events: ['payment.link_created', 'payment.reminder'],
     schedule: 'payment_reminder',
-    summary: 'Sent when a Worldpay payment link is created or resent, and once more 72 hours later if it is still unpaid.',
+    summary: 'Sent when a Worldpay payment link is created or resent, and again 24 and 72 hours later if it is still unpaid.',
     render: (payload) => {
       const { firstName, orderNumber, amount, paymentUrl, pharmacyDetails } = fields(payload);
       return render({

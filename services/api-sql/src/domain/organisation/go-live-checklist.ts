@@ -70,7 +70,7 @@ export const GO_LIVE_CHECKLIST = [
     key: 'sops_approved',
     section: 'required',
     group: 'service_live',
-    label: 'SOPs approved by the superintendent',
+    label: 'Superintendent has adopted the HHH governance procedures and risk assessments (or equivalents)',
     detail: 'Find the SOPs in [Pack A, Compliance, in Settings > Assets](pack:A.1).',
     owners: ['Pharmacy'],
     kind: 'self',

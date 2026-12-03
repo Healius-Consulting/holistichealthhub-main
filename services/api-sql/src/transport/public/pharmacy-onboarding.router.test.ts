@@ -37,3 +37,24 @@ test('admin decides a request with activate, hold and unhold; the request declin
     assert.ok(line?.includes("requireCsrf, requireStaff('admin')"), `${route} is admin-only and CSRF-protected`);
   }
 });
+
+test('the CBPM declaration is served publicly, read-only, from the server\'s own copy', () => {
+  const handler = publicSource.match(/router\.get\('\/public\/pharmacy-onboarding\/cbpm-declaration',[\s\S]*?\n  \}\);/)?.[0];
+  assert.ok(handler, 'declaration route is present');
+  assert.match(handler, /res\.json\(CBPM_DECLARATION\)/);
+  assert.match(publicSource, /from '\.\.\/\.\.\/domain\/pharmacy-onboarding\/cbpm-declaration\.js'/);
+});
+
+test('a branch reads only its own Curaleaf form and CBPM declaration; admin can open the declaration', () => {
+  for (const route of ["'/portal/pharmacy/onboarding/documents'", "'/portal/pharmacy/onboarding/documents/:kind/file'"]) {
+    const line = portalSource.split('\n').find(text => text.includes(`router.get(${route},`));
+    assert.ok(line?.includes("requireStaff('pharmacy')"), `${route} is for pharmacy staff`);
+  }
+  const fileHandler = portalSource.match(/router\.get\('\/portal\/pharmacy\/onboarding\/documents\/:kind\/file',[\s\S]*?\n  \}\);/)?.[0];
+  assert.ok(fileHandler);
+  assert.match(fileHandler, /branchFor\(req\.context!\)/);
+  assert.match(fileHandler, /findByOrganisationId\(organisation\.id\)/);
+  assert.doesNotMatch(fileHandler, /req\.params\.id|findById\(/, 'never by a request id the browser chooses');
+  const admin = portalSource.split('\n').find(text => text.includes("'/portal/admin/pharmacy-onboarding-requests/:id/cbpm-declaration'"));
+  assert.ok(admin?.includes("requireStaff('admin')"));
+});

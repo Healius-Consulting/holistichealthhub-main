@@ -150,6 +150,15 @@ export function quoteFingerprint(quote: ParsedQuote) {
   return createHash('sha256').update(JSON.stringify(normalised)).digest('hex');
 }
 
+/** Same fingerprint with every wholesale pack price zeroed, so two quotes that
+ * differ only in what Curaleaf charges the pharmacy compare equal. */
+export function quoteFingerprintIgnoringWholesale(quote: ParsedQuote) {
+  return quoteFingerprint({
+    ...quote,
+    items: quote.items.map(item => ({ ...item, wholesalePence: 0 })),
+  });
+}
+
 export function compareQuotes(baseline: ParsedQuote, latest: ParsedQuote): QuoteDifference[] {
   const differences: QuoteDifference[] = [];
   const priorItems = new Map(baseline.items.map(item => [item.packId, item]));
@@ -199,10 +208,24 @@ export function patientQuoteTotalPence(quote: ParsedQuote) {
   return quote.items.reduce((total, item) => total + item.patientPence * item.quantity, 0);
 }
 
+/** A lower wholesale pack price than the paid quote. The pharmacy pays less and
+ * the patient pays the same, so it is recorded but never holds the order. */
+export function isWholesaleDecrease(difference: QuoteDifference) {
+  return difference.category === 'supplier_cost'
+    && difference.field === 'wholesalePackPrice'
+    && Number(difference.latest) < Number(difference.previous);
+}
+
+/** Differences that need a staff decision: a wholesale rise holds, a drop does not. */
+export function reviewableQuoteDifferences(differences: QuoteDifference[]) {
+  return differences.filter(difference => !isWholesaleDecrease(difference));
+}
+
 export function quoteReviewType(latest: ParsedQuote, differences: QuoteDifference[]): QuoteReviewType | null {
   if (latest.items.some(item => !item.inStock || item.stockStatus === 'out_of_stock')) return 'out_of_stock';
-  if (differences.some(item => item.category === 'patient_price')) return 'patient_price_changed';
-  if (differences.some(item => item.category === 'supplier_cost' || item.category === 'stock')) return 'supplier_cost_changed';
+  const reviewable = reviewableQuoteDifferences(differences);
+  if (reviewable.some(item => item.category === 'patient_price')) return 'patient_price_changed';
+  if (reviewable.some(item => item.category === 'supplier_cost' || item.category === 'stock')) return 'supplier_cost_changed';
   return null;
 }
 

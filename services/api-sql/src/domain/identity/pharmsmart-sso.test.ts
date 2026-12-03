@@ -189,20 +189,22 @@ describe('PharmSmart person account', () => {
   };
   const person = { email: 'new.person@pharmacy.test', firstName: 'Amina', lastName: 'Khan' };
 
-  it('reuses the same email and a unique matching name', () => {
+  it('reuses the account with the same email', () => {
     assert.deepEqual(choosePharmsmartAccount({
       organisationId,
       person: { email: 'Sylvia@pharmacy.test', firstName: 'Other', lastName: 'Name' },
       staff: [sylvia],
       emailOwner: sylvia,
     }), { action: 'use', uid: sylvia.uid });
+  });
 
+  it('does not reuse an account on a matching name alone (Terms 4.3)', () => {
     assert.deepEqual(choosePharmsmartAccount({
       organisationId,
       person: { email: 'someone.else@pharmacy.test', firstName: 'Sylvia', lastName: 'Hockett' },
       staff: [sylvia],
       emailOwner: null,
-    }), { action: 'use', uid: sylvia.uid });
+    }), { action: 'create' });
   });
 
   it('creates a new SSO account when the name is new and the details are complete', () => {

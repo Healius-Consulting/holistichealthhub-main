@@ -27,6 +27,7 @@ import { owesSignature, partnerTermsState } from '../../application/pharmacy-onb
 import { branchAcceptances } from '../../application/pharmacy-onboarding/branch-onboarding.js';
 import { SqlPartnerTermsRepository } from '../../repositories/sql/partner-terms.sql.js';
 import { SqlPlatformContentRepository } from '../../repositories/sql/worldpay-application.sql.js';
+import { releaseHoldOnLogout } from '../portal/partner-terms.router.js';
 
 const sessionInputSchema = z.object({
   idToken: z.string().min(100).max(20_000),
@@ -239,12 +240,13 @@ export function createAuthRouter(): Router {
     }
   };
 
-  router.get('/auth/session', requireStaff('any'), getSessionHandler);
+  // The session, sign-out and activity stay open while a branch is held at the Partner Terms gate.
+  router.get('/auth/session', requireStaff('any', { duringTermsGate: true }), getSessionHandler);
 
   // GET /v1/portal/session - Return the tenant profile contract consumed by
   // the pharmacy shell. The organisation is resolved from the admitted SQL
   // tenant scope, never from a caller-supplied identifier.
-  router.get('/portal/session', requireStaff('pharmacy'), async (req: Request, res: Response, next: NextFunction) => {
+  router.get('/portal/session', requireStaff('pharmacy', { duringTermsGate: true }), async (req: Request, res: Response, next: NextFunction) => {
     try {
       const scope = assertTenantScope(req.context!);
       const [payload, staff, organisation, curaleaf] = await Promise.all([
@@ -257,13 +259,22 @@ export function createAuthRouter(): Router {
         throw new HttpError(403, 'The pharmacy account is not fully provisioned.', 'TENANT_REQUIRED');
       }
       const csrfToken = issueCsrf(req, res);
-      // The Partner Terms version this branch still has to sign, for the login prompt. A failure never blocks the session.
+      // The Partner Terms and Privacy Notice this branch still has to sign, for the login gate.
+      // No catch: the server refuses everything else while they are owed (terms-gate.ts),
+      // so a session that hid the gate would leave the user in a portal that cannot load.
       const partnerTerms = await (async () => {
         const state = await partnerTermsState({ content: platformContent, repo: partnerTermsRepo });
-        if (!state.on || !state.document) return null;
+        if (!state.on || !state.document || !state.privacy) return null;
         const acceptances = await branchAcceptances(onboardingRepo, organisation);
-        return owesSignature(state, organisation, acceptances) ? { documentId: state.document.id, version: state.document.version } : null;
-      })().catch(() => null);
+        return owesSignature(state, organisation, acceptances)
+          ? {
+            documentId: state.document.id,
+            version: state.document.version,
+            privacyDocumentId: state.privacy.id,
+            privacyVersion: state.privacy.version,
+          }
+          : null;
+      })();
       res.status(200).json({
         ...payload,
         csrfToken,
@@ -287,10 +298,14 @@ export function createAuthRouter(): Router {
 
 
   // DELETE /v1/auth/session - Log out and revoke session
-  router.delete('/auth/session', requireCsrf, requireStaff('any'), async (req: Request, res: Response, next: NextFunction) => {
+  router.delete('/auth/session', requireCsrf, requireStaff('any', { duringTermsGate: true }), async (req: Request, res: Response, next: NextFunction) => {
     try {
       if (req.context && req.context.kind !== 'public') {
         await sessionService.revokeSession(req.context.sessionHash, 'logout');
+      }
+      // Lets the next colleague into the Partner Terms gate at once, instead of after five minutes.
+      if (req.context?.kind === 'tenant') {
+        await releaseHoldOnLogout({ content: platformContent, terms: partnerTermsRepo }, req.context.organisationId, req.context.sessionHash);
       }
       res.clearCookie(sessionCookieName, cookieOptions(true, 0));
       res.clearCookie(csrfCookieName, cookieOptions(false, 0));
@@ -301,7 +316,7 @@ export function createAuthRouter(): Router {
   });
 
   // POST /v1/auth/activity - Touch and return the complete refreshed session
-  router.post('/auth/activity', requireCsrf, requireStaff('any'), async (req: Request, res: Response, next: NextFunction) => {
+  router.post('/auth/activity', requireCsrf, requireStaff('any', { duringTermsGate: true }), async (req: Request, res: Response, next: NextFunction) => {
     try {
       if (!req.context || req.context.kind === 'public') {
         throw new HttpError(401, 'A valid staff session is required.', 'UNAUTHENTICATED');

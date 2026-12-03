@@ -2,9 +2,11 @@ import { createHash } from 'node:crypto';
 import type { QuoteCheckPhase, QuoteCheckRecord, QuoteCheckStatus } from '../../repositories/ports/payment.port.js';
 import {
   compareQuotes,
+  isWholesaleDecrease,
   parseQuote,
   patientQuoteTotalPence,
   quoteFingerprint,
+  quoteFingerprintIgnoringWholesale,
   quoteReviewType,
   type ParsedQuote,
 } from './quote-review.js';
@@ -157,6 +159,23 @@ export function evaluateQuoteGate(input: {
   const type = quoteReviewType(quote, differences);
   if (!type && input.baseline.quoteFingerprint === fingerprint) {
     return { ...base, status: 'MATCHED', comparison: { reason: 'quote_unchanged', differences: [] } };
+  }
+  // Same or lower wholesale places the order; only a rise (or any stock, patient
+  // price, delivery or tax change) holds the line for a staff decision.
+  if (
+    !type
+    && differences.some(isWholesaleDecrease)
+    && quoteFingerprintIgnoringWholesale(baselineQuote) === quoteFingerprintIgnoringWholesale(quote)
+  ) {
+    return {
+      ...base,
+      status: 'MATCHED',
+      comparison: {
+        reason: 'wholesale_decreased',
+        differences,
+        wholesaleDeltaPence: quoteWholesaleTotalPence(quote) - Number(input.baseline.wholesaleTotalPence),
+      },
+    };
   }
   return {
     ...base,

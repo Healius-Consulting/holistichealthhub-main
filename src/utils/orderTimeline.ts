@@ -190,7 +190,7 @@ export function buildOrderTimelineEvents(order: PatientOrder & { handoutAt?: Dat
   }
   if (order.payment.paidAt) {
     events.push({
-      label: order.payment.route === 'worldpay' ? 'Payment received' : 'Payment recorded',
+      label: order.payment.route === 'worldpay' ? 'Payment received' : 'Payment taken',
       detail: Number.isFinite(order.payment.amount)
         ? `£${order.payment.amount.toFixed(2)} received`
         : 'Payment received',

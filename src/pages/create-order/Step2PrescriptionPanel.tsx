@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { AlertTriangle, CheckCircle, FileScan, FileText, Pencil, RefreshCw, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import ManualPrescriptionEditor from '../../components/ManualPrescriptionEditor';
 import ProviderStatusNotice from '../../components/ProviderStatusNotice';
@@ -70,6 +71,10 @@ export default function Step2PrescriptionPanel({
   onUpdateUnits,
 }: Step2PrescriptionPanelProps) {
   const uploaded = Boolean(selectedRx.copyFileName || selectedRx.clinicScanId);
+  // Partner Terms 3.3: confirmed afresh for each upload, replacements included. Unticked
+  // by default, cleared once a file is chosen, and never carried to another prescription.
+  const [redactionConfirmedRxId, setRedactionConfirmedRxId] = useState<number | null>(null);
+  const redactionConfirmed = redactionConfirmedRxId === selectedRx.id;
   const showUpload = routeChosen;
   const showDetails = uploaded;
 
@@ -129,11 +134,17 @@ export default function Step2PrescriptionPanel({
                 <span><strong>{selectedRx.clinicScanId ? 'Synthetic Clinic barcode verified' : 'Use synthetic Clinic barcode'}</strong><small>Isolated local training fixture · nothing is uploaded or sent</small></span>
               </button>
             ) : (
-              <label className={`rx-document-control${selectedRx.copyFileName ? ' uploaded' : ''}${readingRxId === selectedRx.id ? ' scanning' : ''}`}>
-                <input className="sr-only" type="file" accept={PRESCRIPTION_FILE_ACCEPT} disabled={uploadingRxId !== null} onChange={event => { const file = event.target.files?.[0]; event.currentTarget.value = ''; if (file) onAttachFile(file); }} />
-                {selectedRx.clinicScanId ? <CheckCircle size={18} /> : readingRxId === selectedRx.id ? <RefreshCw size={18} className="spin" /> : <Upload size={18} />}
-                <span><strong>{uploadingRxId === selectedRx.id ? 'Uploading securely…' : readingRxId === selectedRx.id ? 'Curaleaf is reading its barcode…' : selectedRx.copyFileName ?? (selectedRx.entryMode === 'manual' ? 'Attach signed prescription' : 'Attach barcode prescription')}</strong><small>{selectedRx.clinicScanId ? 'Barcode verified and linked to this prescription' : selectedRx.fileId ? 'Uploaded and server-verified' : 'PDF, JPG or PNG · maximum 16 MB'}</small></span>
-              </label>
+              <>
+                <label className="rx-redaction-confirm">
+                  <input type="checkbox" checked={redactionConfirmed} disabled={uploadingRxId !== null} onChange={event => setRedactionConfirmedRxId(event.target.checked ? selectedRx.id : null)} />
+                  <span><strong>I confirm I have redacted everything that directly identifies the patient.</strong><small>Confirm this before each upload, including a replacement copy.</small></span>
+                </label>
+                <label className={`rx-document-control${selectedRx.copyFileName ? ' uploaded' : ''}${readingRxId === selectedRx.id ? ' scanning' : ''}${redactionConfirmed ? '' : ' is-locked'}`}>
+                  <input className="sr-only" type="file" accept={PRESCRIPTION_FILE_ACCEPT} disabled={uploadingRxId !== null || !redactionConfirmed} onChange={event => { const file = event.target.files?.[0]; event.currentTarget.value = ''; if (file) { setRedactionConfirmedRxId(null); onAttachFile(file); } }} />
+                  {selectedRx.clinicScanId ? <CheckCircle size={18} /> : readingRxId === selectedRx.id ? <RefreshCw size={18} className="spin" /> : <Upload size={18} />}
+                  <span><strong>{uploadingRxId === selectedRx.id ? 'Uploading securely…' : readingRxId === selectedRx.id ? 'Curaleaf is reading its barcode…' : selectedRx.copyFileName ?? (selectedRx.entryMode === 'manual' ? 'Attach signed prescription' : 'Attach barcode prescription')}</strong><small>{selectedRx.clinicScanId ? 'Barcode verified and linked to this prescription' : selectedRx.fileId ? 'Uploaded and server-verified' : redactionConfirmed ? 'PDF, JPG or PNG · maximum 16 MB' : 'Tick the confirmation above to upload · PDF, JPG or PNG'}</small></span>
+                </label>
+              </>
             )}
             {selectedRx.entryMode === 'clinic' && isOpenPharmacyWorkspace(workspaceMode) && !isLocalPreview && selectedRx.fileId && !selectedRx.clinicScanId && readingRxId !== selectedRx.id ? (
               <button type="button" className="btn btn-sm rx-scan-retry" onClick={onRetryBarcode}><RefreshCw size={13} /> Check barcode again</button>

@@ -11,7 +11,8 @@ export function FormTop({ eyebrow, title, titleId, onClose, closeLabel, disabled
   eyebrow: string;
   title: string;
   titleId: string;
-  onClose: () => void;
+  /** Leave out for a form that cannot be closed (the Partner Terms login gate). */
+  onClose?: () => void;
   closeLabel: string;
   disabled?: boolean;
   closeRef?: Ref<HTMLButtonElement>;
@@ -26,9 +27,11 @@ export function FormTop({ eyebrow, title, titleId, onClose, closeLabel, disabled
             <small>{eyebrow}</small>
             <h2 id={titleId}>{title}</h2>
           </span>
-          <button ref={closeRef} type="button" className="wpa-close" onClick={onClose} disabled={disabled} aria-label={closeLabel} title={closeLabel}>
-            <X size={18} aria-hidden="true" />
-          </button>
+          {onClose ? (
+            <button ref={closeRef} type="button" className="wpa-close" onClick={onClose} disabled={disabled} aria-label={closeLabel} title={closeLabel}>
+              <X size={18} aria-hidden="true" />
+            </button>
+          ) : null}
         </div>
         {children}
       </div>

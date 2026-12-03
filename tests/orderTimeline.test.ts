@@ -96,7 +96,7 @@ test('partial handover records collected pack counts', () => {
 
 test('order timeline keeps payment and goods-in events on distinct timestamps', () => {
   const events = buildOrderTimelineEvents(partialOrder);
-  const payment = events.find(event => event.label === 'Payment recorded');
+  const payment = events.find(event => event.label === 'Payment taken');
   const checkIn = events.find(event => event.label.includes('partially checked in'));
   assert.ok(payment);
   assert.ok(checkIn);

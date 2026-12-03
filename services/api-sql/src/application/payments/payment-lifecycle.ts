@@ -1,6 +1,8 @@
 import type { PaymentRecord } from '../../repositories/ports/payment.port.js';
 
-export const PAYMENT_REMINDER_HOURS = [72] as const;
+/** Terms 5.2: a first reminder at 24 hours and a second at 72, each sent once while the link is open. */
+export const PAYMENT_REMINDER_HOURS = [24, 72] as const;
+export type PaymentReminderHour = (typeof PAYMENT_REMINDER_HOURS)[number];
 
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -38,7 +40,7 @@ export function orderPayableTotal(order: { dispensingFeePence?: number; pharmacy
 
 export type PaymentLifecycleAction =
   | { action: 'none' }
-  | { action: 'remind'; hour: 72 }
+  | { action: 'remind'; hour: PaymentReminderHour }
   | { action: 'void_expired' }
   | { action: 'reduce_expired'; amountPence: number; current: Array<Record<string, unknown>> };
 
@@ -69,6 +71,9 @@ export function evaluatePendingPaymentLifecycle(input: {
   if (!Number.isFinite(sentAt)) return { action: 'none' };
   const elapsedHours = (now.getTime() - sentAt) / 3_600_000;
   const payload = asRecord(input.payment.providerPayload);
+  // Latest due reminder first: a late check (say at 80 hours, neither sent) sends one
+  // email, and once the 72-hour reminder has gone the 24-hour one never follows it.
   if (elapsedHours >= 72 && !payload.reminder72At) return { action: 'remind', hour: 72 };
+  if (elapsedHours >= 24 && !payload.reminder24At && !payload.reminder72At) return { action: 'remind', hour: 24 };
   return { action: 'none' };
 }

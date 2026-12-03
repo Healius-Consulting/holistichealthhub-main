@@ -70,11 +70,11 @@ export type CuraleafCover = { x: number; y: number; width: number; height: numbe
 export const LICENCE_NOT_APPLICABLE = 'N/A \u2014 registered community pharmacy';
 
 /** Latin-1 plus the dashes and ellipsis Helvetica's WinAnsi encoding can draw. */
-function clean(value: string) {
+export function clean(value: string) {
   return value.replace(/[^\u0020-\u00ff\u2013\u2014\u2026]/g, '?').replace(/\s+/g, ' ').trim();
 }
 
-type Measure = (text: string, size: number) => number;
+export type Measure = (text: string, size: number) => number;
 
 function wrap(text: string, width: Measure, size: number, maxWidth: number, maxLines: number) {
   const words = clean(text).split(' ').filter(Boolean);
@@ -98,7 +98,8 @@ function wrap(text: string, width: Measure, size: number, maxWidth: number, maxL
   return lines;
 }
 
-function fit(text: string, width: Measure, size: number, maxWidth: number) {
+/** The text, shortened with an ellipsis until it fits `maxWidth`. */
+export function fit(text: string, width: Measure, size: number, maxWidth: number) {
   const value = clean(text);
   if (width(value, size) <= maxWidth) return value;
   let trimmed = value;

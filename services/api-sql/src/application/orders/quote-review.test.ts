@@ -19,10 +19,13 @@ import {
   compareQuotes,
   curaleafCancellationBlocksPlacement,
   evaluateQuoteReview,
+  isWholesaleDecrease,
   parseQuote,
   patientQuoteTotalPence,
   quoteFingerprint,
+  quoteFingerprintIgnoringWholesale,
   quoteReviewAllowsPlacement,
+  quoteReviewType,
   stampQuoteReviewOnSnapshot,
   supplierPurchaseOrderCancelled,
 } from './quote-review.js';
@@ -88,13 +91,52 @@ describe('quote review compare', () => {
     }
   });
 
-  it('holds wholesale-only changes as supplier cost', () => {
+  it('holds a wholesale rise as supplier cost', () => {
     const result = evaluateQuoteReview({
       snapshot: { quote: baseline },
       latestRaw: { ...baseline, items: [{ ...baseline.items[0]!, wholesalePackPrice: '72.00' }] },
     });
     assert.equal(result.hold, true);
     if (result.hold) assert.equal(result.review.type, 'supplier_cost_changed');
+  });
+
+  it('places when the wholesale price is unchanged or lower', () => {
+    for (const wholesalePackPrice of ['68.00', '60.00']) {
+      const result = evaluateQuoteReview({
+        snapshot: { quote: baseline },
+        latestRaw: { ...baseline, items: [{ ...baseline.items[0]!, wholesalePackPrice }] },
+      });
+      assert.equal(result.hold, false, wholesalePackPrice);
+    }
+  });
+
+  it('records a wholesale drop as a difference that needs no review', () => {
+    const differences = compareQuotes(parseQuote(baseline)!, parseQuote({ ...baseline, items: [{ ...baseline.items[0]!, wholesalePackPrice: '60.00' }] })!);
+    assert.equal(differences.length, 1);
+    assert.equal(isWholesaleDecrease(differences[0]!), true);
+    assert.equal(quoteReviewType(parseQuote(baseline)!, differences), null);
+    assert.equal(
+      quoteFingerprintIgnoringWholesale(parseQuote(baseline)!),
+      quoteFingerprintIgnoringWholesale(parseQuote({ ...baseline, items: [{ ...baseline.items[0]!, wholesalePackPrice: '60.00' }] })!),
+    );
+  });
+
+  it('holds a stock change even when the wholesale price drops', () => {
+    const result = evaluateQuoteReview({
+      snapshot: { quote: baseline },
+      latestRaw: { ...baseline, items: [{ ...baseline.items[0]!, wholesalePackPrice: '60.00', stockStatus: 'low_stock' }] },
+    });
+    assert.equal(result.hold, true);
+    if (result.hold) assert.equal(result.review.type, 'supplier_cost_changed');
+  });
+
+  it('holds a patient price change that comes with a wholesale drop', () => {
+    const result = evaluateQuoteReview({
+      snapshot: { quote: baseline },
+      latestRaw: { ...baseline, items: [{ ...baseline.items[0]!, wholesalePackPrice: '60.00', patientPackPrice: '80.00' }] },
+    });
+    assert.equal(result.hold, true);
+    if (result.hold) assert.equal(result.review.type, 'patient_price_changed');
   });
 
   it('does not hold an approved fingerprint again', () => {

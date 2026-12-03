@@ -14,6 +14,7 @@ import {
   verifyWorldpayRefund,
 } from './worldpay-query.js';
 import { evaluatePendingPaymentLifecycle } from './payment-lifecycle.js';
+import type { PaymentSqlStatus } from '../../repositories/ports/payment.port.js';
 import { evaluatePrescriptionMaintenance } from '../orders/order-maintenance.js';
 import { isAbandonedPrescriptionFile } from '../prescriptions/prescription-file-cleanup.js';
 import { eventPollBackoffSeconds, shipmentBelongsToOrder } from '../integrations/curaleaf-events.js';
@@ -264,7 +265,7 @@ describe('payment lifecycle', () => {
     assert.deepEqual(decision, { action: 'remind', hour: 72 });
   });
 
-  it('stays quiet before 72 hours', () => {
+  it('stays quiet before 24 hours', () => {
     const decision = evaluatePendingPaymentLifecycle({
       payment: {
         status: 'PENDING',
@@ -273,9 +274,38 @@ describe('payment lifecycle', () => {
         providerPayload: {},
       },
       quoteSnapshot: { prescriptions: [{ expiryDate: '2026-12-01', items: [] }] },
-      now: new Date('2026-08-18T08:00:00.000Z'),
+      now: new Date('2026-08-18T06:00:00.000Z'),
     });
     assert.deepEqual(decision, { action: 'none' });
+  });
+
+  // Terms 5.2: two reminders, each once, while the link is still open.
+  const reminderAt = (hours: number, providerPayload: Record<string, unknown>, status: PaymentSqlStatus = 'PENDING') => evaluatePendingPaymentLifecycle({
+    payment: { status, route: 'WORLDPAY', createdAt: '2026-08-17T07:00:00.000Z', providerPayload },
+    quoteSnapshot: { prescriptions: [{ expiryDate: '2026-12-01', items: [] }] },
+    now: new Date(Date.parse('2026-08-17T07:00:00.000Z') + hours * 3_600_000),
+  });
+
+  it('sends the first reminder at 24 hours and the second at 72', () => {
+    assert.deepEqual(reminderAt(24, {}), { action: 'remind', hour: 24 });
+    assert.deepEqual(reminderAt(48, { reminder24At: '2026-08-18T07:00:00.000Z' }), { action: 'none' });
+    assert.deepEqual(reminderAt(72, { reminder24At: '2026-08-18T07:00:00.000Z' }), { action: 'remind', hour: 72 });
+  });
+
+  it('never sends either reminder twice', () => {
+    assert.deepEqual(reminderAt(30, { reminder24At: '2026-08-18T07:00:00.000Z' }), { action: 'none' });
+    assert.deepEqual(reminderAt(96, { reminder24At: '2026-08-18T07:00:00.000Z', reminder72At: '2026-08-20T07:00:00.000Z' }), { action: 'none' });
+    assert.deepEqual(reminderAt(96, { reminder72At: '2026-08-20T07:00:00.000Z' }), { action: 'none' });
+  });
+
+  it('sends only one reminder on a late check with neither sent', () => {
+    assert.deepEqual(reminderAt(80, {}), { action: 'remind', hour: 72 });
+    assert.deepEqual(reminderAt(81, { reminder72At: '2026-08-20T15:00:00.000Z' }), { action: 'none' });
+  });
+
+  it('sends no reminder once the link is no longer open', () => {
+    assert.deepEqual(reminderAt(24, {}, 'PAID'), { action: 'none' });
+    assert.deepEqual(reminderAt(72, {}, 'EXPIRED'), { action: 'none' });
   });
 
   it('voids a pending payment when every prescription has expired', () => {

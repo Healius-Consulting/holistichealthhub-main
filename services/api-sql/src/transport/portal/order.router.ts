@@ -41,8 +41,9 @@ import { SqlPaymentRepository } from '../../repositories/sql/payment.sql.js';
 import { orphanedPrescriptionFileIds, purgeOrderPrescriptionFiles, purgeUnlinkedPrescriptionFileIds } from '../../application/prescriptions/prescription-file-purge.js';
 import { persistCuraleafPrescriptionIdentity } from '../../application/prescriptions/curaleaf-prescription-record.js';
 import type { OrderRecord } from '../../repositories/ports/order.port.js';
+import type { PrescriptionFileRecord } from '../../repositories/ports/prescription.port.js';
 import { requireCsrf } from '../../security/csrf.js';
-import { assertTenantScope } from '../../security/request-context.js';
+import { assertTenantScope, type TenantScope } from '../../security/request-context.js';
 import { requireStaff } from '../../security/require-staff.js';
 import { toPortalOrder, toPortalOrderDraft } from './pharmacy-contracts.js';
 import { requirePharmacyOperationalWrites } from './require-operational-writes.js';
@@ -251,6 +252,22 @@ export function createPortalOrderRouter(): Router {
   const prescriptionRepo = new SqlPrescriptionRepository();
   const serialRepo = new SqlPrescriptionSerialRepository();
   const patientFinanceDeps = { patientRepo, patientFinanceRepo };
+  // A prescription copy removed because of something staff did is audited. An audit
+  // failure never stops the removal.
+  const auditPurgedPrescriptionFiles = (scope: TenantScope, link: { orderId?: string; draftId?: string }) => ({
+    onDeleted: (file: PrescriptionFileRecord) => identityRepo.appendAudit({
+      organisationId: scope.organisationId,
+      actorUid: scope.uid,
+      actorRole: scope.role,
+      event: 'prescription_file.deleted',
+      recordType: 'PrescriptionFile',
+      recordId: file.id,
+      requestId: scope.requestId,
+      sessionHashPrefix: scope.sessionHash.slice(0, 12),
+      surface: scope.surface,
+      details: { filename: file.originalFilename, ...link },
+    }).catch(() => undefined),
+  });
 
   // GET /v1/portal/order-drafts - List active tenant drafts
   router.get('/portal/order-drafts', requireStaff('pharmacy'), async (req: Request, res: Response, next: NextFunction) => {
@@ -337,7 +354,7 @@ export function createPortalOrderRouter(): Router {
 
       const orphanedFileIds = orphanedPrescriptionFileIds(draft.payload, input.payload);
       if (orphanedFileIds.length) {
-        await purgeUnlinkedPrescriptionFileIds(scope.organisationId, orphanedFileIds).catch(error =>
+        await purgeUnlinkedPrescriptionFileIds(scope.organisationId, orphanedFileIds, auditPurgedPrescriptionFiles(scope, { draftId })).catch(error =>
           console.warn('[Order draft] Orphaned prescription file purge failed:', {
             draftId,
             error: error instanceof Error ? error.message : 'Unknown purge error',
@@ -369,6 +386,7 @@ export function createPortalOrderRouter(): Router {
       await purgeUnlinkedPrescriptionFileIds(
         scope.organisationId,
         orphanedPrescriptionFileIds(draft.payload, {}),
+        auditPurgedPrescriptionFiles(scope, { draftId }),
       ).catch(error =>
         console.warn('[Order draft] Prescription file purge failed:', {
           draftId,
@@ -1386,7 +1404,7 @@ export function createPortalOrderRouter(): Router {
         updateOrderPaymentStatus: false,
       });
 
-      await purgeOrderPrescriptionFiles(scope.organisationId, order.quoteSnapshot).catch(error =>
+      await purgeOrderPrescriptionFiles(scope.organisationId, order.quoteSnapshot, auditPurgedPrescriptionFiles(scope, { orderId })).catch(error =>
         console.warn('[Prescription file] Purge after cancellation note:', error),
       );
 
@@ -1698,7 +1716,7 @@ export function createPortalOrderRouter(): Router {
       });
       await serialRepo.endLiveForOrder(scope.organisationId, orderId, 'refunded').catch(() => undefined);
 
-      await purgeOrderPrescriptionFiles(scope.organisationId, order.quoteSnapshot).catch(error =>
+      await purgeOrderPrescriptionFiles(scope.organisationId, order.quoteSnapshot, auditPurgedPrescriptionFiles(scope, { orderId })).catch(error =>
         console.warn('[Prescription file] Purge after cancellation note:', error),
       );
 
@@ -1831,7 +1849,7 @@ export function createPortalOrderRouter(): Router {
           status: 'COMPLETED',
           fulfilmentStatus: 'COLLECTED',
         });
-        await purgeOrderPrescriptionFiles(scope.organisationId, snapshot).catch(error =>
+        await purgeOrderPrescriptionFiles(scope.organisationId, snapshot, auditPurgedPrescriptionFiles(scope, { orderId })).catch(error =>
           console.warn('[Prescription file] Purge after collection:', {
             error: error instanceof Error ? error.message : 'Unknown purge error',
           }),

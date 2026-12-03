@@ -19,6 +19,10 @@ export const pharmacyOnboardingFieldsSchema = z.object({
   accountsPhone: z.string().trim().min(8).max(40),
   faxNumber: optionalFax,
   signatureName: z.string().trim().min(2).max(160),
+  /** The signer's position at the pharmacy, printed on the CBPM declaration. */
+  signerPosition: z.string().trim().min(1).max(80),
+  /** The Customer CBPM Order Declaration (cbpm-declaration.ts), ticked on "Check and sign". */
+  cbpmDeclaration: z.literal(true, { error: 'Tick the CBPM declaration to make it.' }),
   idempotencyKey: z.string().trim().min(8).max(128),
 });
 
@@ -46,6 +50,15 @@ export type PharmacyOnboardingRequestRecord = {
   licenceContentType: string;
   licenceFilename: string;
   filledFormStoragePath: string;
+  /**
+   * The CBPM declaration (Curaleaf ROK0337), made with the form from December 2026. All
+   * four are null (or absent) on requests from before then. A request with a position
+   * always has the declaration PDF: the Curaleaf email refuses one without it.
+   */
+  signerPosition?: string | null;
+  cbpmDeclarationRevision?: string | null;
+  cbpmDeclaredAt?: string | null;
+  cbpmDeclarationPath?: string | null;
   organisationId: string | null;
   /**
    * Why it is (or last was) on hold. The pharmacy sees that reason's wording (Hold

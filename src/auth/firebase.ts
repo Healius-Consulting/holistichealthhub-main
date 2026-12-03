@@ -25,9 +25,10 @@ export const firebaseConfiguration = {
   missingKeys,
 };
 
-// Keep MFA available in the application without forcing it in early staging.
-// Set VITE_REQUIRE_MFA=true alongside REQUIRE_MFA=true on the API when HHH is
-// ready to make TOTP enrolment a mandatory access control.
+// The client asks for TOTP in cookie mode (and when VITE_REQUIRE_MFA=true). The
+// server does not read an env var for this: it always enforces a TOTP second factor
+// at session creation (session.service.ts) for password sign-ins, which covers every
+// admin. PharmSmart SSO is the exception, because PharmSmart ran its own second factor.
 export const serverSessionAuth = import.meta.env.VITE_AUTH_MODE === 'cookie' || (!import.meta.env.DEV && import.meta.env.VITE_AUTH_MODE !== 'bearer');
 export const mfaRequired = import.meta.env.VITE_REQUIRE_MFA === 'true' || serverSessionAuth;
 

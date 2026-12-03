@@ -9,7 +9,7 @@ import {
   type ActivatedPharmacyOnboarding,
   type PharmacyOnboardingRequestView,
 } from '../../shared/api';
-import { compactGphc, formatRequestDate, requestStatusLabel, requestTone } from './requestFormat';
+import { CBPM_NOT_REQUIRED, cbpmDeclarationSummary, compactGphc, formatRequestDate, requestStatusLabel, requestTone } from './requestFormat';
 import { isLocalPortalPreview } from '../../dev/localPortalPreview';
 import { LOCAL_PREVIEW_PHARMACY_REQUESTS } from '../../dev/localPharmacyRequests';
 import { OnboardingEmailLog } from './OnboardingEmailLog';
@@ -112,7 +112,7 @@ export function PharmacyRequestRow({
   );
 }
 
-type FileKind = 'filled-form' | 'licence';
+type FileKind = 'filled-form' | 'licence' | 'cbpm-declaration';
 
 const SIGNER_ROLES: Record<string, string> = {
   SUPERINTENDENT_PHARMACIST: 'Superintendent pharmacist',
@@ -124,6 +124,12 @@ const SIGNER_ROLES: Record<string, string> = {
 
 function signerRoleLabel(role: string) {
   return SIGNER_ROLES[role] ?? role;
+}
+
+function previewTitle(kind: FileKind) {
+  if (kind === 'licence') return 'Controlled drugs licence';
+  if (kind === 'cbpm-declaration') return 'Signed CBPM declaration';
+  return 'Filled Curaleaf account form';
 }
 
 export function PharmacyRequestRecord({
@@ -157,6 +163,7 @@ export function PharmacyRequestRecord({
     return () => { active = false; };
   }, []);
   const licenceIsPdf = request.licenceFilename.toLowerCase().endsWith('.pdf');
+  const declaration = cbpmDeclarationSummary(request);
 
   // A different request starts clean: no open hold box or file from the last one.
   useEffect(() => {
@@ -270,6 +277,18 @@ export function PharmacyRequestRecord({
               </button>
             </li>
             <li className="pharmacy-summary__row">
+              <span className="pharmacy-summary__label">CBPM declaration</span>
+              <span className="pharmacy-summary__value">
+                <span className={`pharmacy-summary__state ${declaration ? 'is-ok' : 'is-off'}`}>{declaration ? 'Declared' : 'Not required'}</span>
+                <small>{declaration ?? CBPM_NOT_REQUIRED}</small>
+              </span>
+              {declaration ? (
+                <button type="button" className="btn btn-sm" disabled={busy !== null} aria-pressed={preview?.kind === 'cbpm-declaration'} onClick={() => void showFile('cbpm-declaration')}>
+                  <FileText size={13} /> {preview?.kind === 'cbpm-declaration' ? 'Hide declaration' : busy === 'cbpm-declaration' ? 'Opening…' : 'View'}
+                </button>
+              ) : <span aria-hidden="true" />}
+            </li>
+            <li className="pharmacy-summary__row">
               <span className="pharmacy-summary__label">Partner Terms</span>
               <span className="pharmacy-summary__value">
                 <span className={`pharmacy-summary__state ${terms ? (terms.nameMatchesPharmsmart === false ? 'is-wait' : 'is-ok') : 'is-off'}`}>
@@ -304,8 +323,8 @@ export function PharmacyRequestRecord({
               ) : <span aria-hidden="true" />}
             </li>
           </ul>
-          {preview?.kind === 'filled-form' || (preview?.kind === 'licence' && licenceIsPdf) ? (
-            <iframe className="admin-request-preview" title={preview.kind === 'licence' ? 'Controlled drugs licence' : 'Filled Curaleaf account form'} src={preview.url} />
+          {preview?.kind === 'filled-form' || preview?.kind === 'cbpm-declaration' || (preview?.kind === 'licence' && licenceIsPdf) ? (
+            <iframe className="admin-request-preview" title={previewTitle(preview.kind)} src={preview.url} />
           ) : null}
           {preview?.kind === 'licence' && !licenceIsPdf ? <img className="admin-request-preview" alt="Controlled drugs licence" src={preview.url} /> : null}
         </section>

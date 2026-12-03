@@ -1,4 +1,4 @@
-/* The Partner Terms sign-or-skip prompt at login. */
+/* The Partner Terms login gate: the wait, loading and failure screens (signing is PartnerTermsForm). */
 .terms-prompt__scrim{ position: fixed; inset: 0; z-index: 1300; display: grid; place-items: center; padding: 16px; background: rgba(15, 23, 42, .5); }
 .terms-prompt{
   display: grid;
@@ -22,3 +22,5 @@
 .terms-prompt__foot{ display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .terms-prompt__actions{ display: flex; flex-wrap: wrap; gap: 8px; }
 .terms-prompt__download{ color: var(--tenant-primary, #173f33); font-size: 13px; font-weight: 600; }
+.terms-prompt--gate{ grid-template-rows: auto auto; width: min(560px, 100%); }
+.terms-prompt__actions .btn{ display: inline-flex; align-items: center; gap: 6px; }

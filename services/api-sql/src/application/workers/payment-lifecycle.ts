@@ -114,7 +114,7 @@ export async function processPendingPaymentLifecycle(deps: PaymentLifecycleDeps,
         receiptHash: payment.receiptHash,
         providerPayload: {
           ...payloadObject(payment.providerPayload),
-          reminder72At: now.toISOString(),
+          [`reminder${decision.hour}At`]: now.toISOString(),
         },
       });
       summary.reminders += 1;

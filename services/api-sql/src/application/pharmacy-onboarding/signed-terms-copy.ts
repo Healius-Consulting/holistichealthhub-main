@@ -17,6 +17,11 @@ export type SignatureDetails = {
   signedAt: string;
   termsVersion: string;
   acceptanceId: string;
+  /** The Privacy Notice version confirmed with the same signature. Null on signatures from before it was part of signing. */
+  privacyVersion?: string | null;
+  /** When the signer opened each document before signing. */
+  termsOpenedAt?: string | null;
+  privacyOpenedAt?: string | null;
 };
 
 const ROLE_LABEL: Record<string, string> = {
@@ -94,6 +99,9 @@ export async function stampSignedCopy(termsPdf: Uint8Array, details: SignatureDe
     ['Signer email', details.signerEmail],
     ['Signed on', ukDateTime(details.signedAt)],
     ['Terms version', details.termsVersion],
+    ...(details.termsOpenedAt ? [['Partner Terms opened', ukDateTime(details.termsOpenedAt)] as [string, string]] : []),
+    ...(details.privacyVersion ? [['Privacy Notice version', details.privacyVersion] as [string, string]] : []),
+    ...(details.privacyOpenedAt ? [['Privacy Notice opened', ukDateTime(details.privacyOpenedAt)] as [string, string]] : []),
     ['Record reference', details.acceptanceId],
   ];
   for (const [label, value] of rows) {
@@ -103,6 +111,7 @@ export async function stampSignedCopy(termsPdf: Uint8Array, details: SignatureDe
   }
 
   y -= 8;
-  write(`Declaration: the person named above confirmed that they are authorised to accept these Partner Terms on behalf of ${details.registeredCompanyName}, and typed their name as their signature.`, { size: 10, color: muted });
+  const privacy = details.privacyVersion ? `, confirmed that they had read the Holistic Health Hub Privacy Notice for pharmacy users (version ${details.privacyVersion})` : '';
+  write(`Declaration: the person named above confirmed that they are authorised to accept on behalf of ${details.registeredCompanyName}, and accepted the Holistic Health Hub Partner Terms (version ${details.termsVersion})${privacy}, and typed their name as their signature.`, { size: 10, color: muted });
   return pdf.save();
 }

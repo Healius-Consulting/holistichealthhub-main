@@ -1028,6 +1028,8 @@ export interface PrescriptionUploadRequest {
   filename: string;
   contentType: 'application/pdf' | 'image/jpeg' | 'image/png';
   sizeBytes: number;
+  /** The uploader ticked the redaction confirmation for this upload. The server refuses without it. */
+  redactionConfirmed: true;
 }
 
 export interface PrescriptionUploadTarget {
@@ -1732,7 +1734,8 @@ export interface PortalSession {
   organisation: PortalOrganisation | null;
   company?: Company | null;
   /** The Partner Terms version this branch still has to sign, for the login prompt. */
-  partnerTerms?: { documentId: string; version: string } | null;
+  /** The Partner Terms and Privacy Notice this branch still has to sign; null when it owes nothing. */
+  partnerTerms?: { documentId: string; version: string; privacyDocumentId: string; privacyVersion: string } | null;
 }
 
 export interface PharmacyStaffAccount {

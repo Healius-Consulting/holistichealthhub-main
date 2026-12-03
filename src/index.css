@@ -4934,6 +4934,18 @@ html[data-theme='dark'] .accessibility-panel{
 
 .rx-document-control small{ margin-top: 3px; color: var(--text-tertiary); font-size: 9px; font-weight: 450; }
 
+.rx-document-control.is-locked{ cursor: not-allowed; opacity: 0.6; }
+
+.rx-redaction-confirm{ display: flex; align-items: flex-start; gap: 9px; margin-bottom: 8px; padding: 10px 11px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-elevated); cursor: pointer; }
+
+.rx-redaction-confirm input{ margin-top: 2px; accent-color: var(--tenant-primary); }
+
+.rx-redaction-confirm strong, .rx-redaction-confirm small{ display: block; }
+
+.rx-redaction-confirm strong{ color: var(--text-primary); font-size: 10px; }
+
+.rx-redaction-confirm small{ margin-top: 3px; color: var(--text-tertiary); font-size: 9px; font-weight: 450; }
+
 .rx-line-editor{ min-width: 0; padding: 16px; }
 
 .rx-line-editor__heading{ display: flex; align-items: end; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border); color: var(--text-tertiary); font-size: 9px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
@@ -22436,6 +22448,12 @@ strong.has-fresh-dot > .row-fresh-dot{ margin: 0; }
 @media (min-width: 640px){ .wpa-options.is-grid{ grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .wpa-grid.has-rows-above{ margin-top: 16px; padding-top: 16px; border-top: 1px solid #e3e7e1; }
 .wpa .curaleaf-account-form__sign strong{ display: block; }
+/* Curaleaf form, "Check and sign": Curaleaf's CBPM declaration (ROK0337), word for word, then its tick. */
+.wpa .cbpm-declaration{ display: grid; gap: 10px; font-size: 13.5px; line-height: 1.55; }
+.wpa .cbpm-declaration p, .wpa .cbpm-declaration ul{ margin: 0; }
+.wpa .cbpm-declaration ul{ display: grid; gap: 4px; }
+.wpa .cbpm-declaration__title, .wpa .cbpm-declaration__heading{ color: var(--ink); font-weight: 700; }
+.wpa .cbpm-declaration .wpa-check{ margin: 6px 0 0; padding-top: 12px; border-top: 1px solid #e8ebe7; }
 .wpa-content > .wpa-note{ margin: 0 0 14px; }
 .wpa-pills{ display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .wpa-toggle:hover:not(.is-on){ border-color: color-mix(in srgb, var(--green) 40%, #dfe3de); }

@@ -1,4 +1,5 @@
 import { deleteDemoPharmacy, isDemoGphc } from '../../application/pharmacy-onboarding/demo-pharmacies.js';
+import { openedInOrder } from '../../domain/pharmacy-onboarding/partner-terms.js';
 import { SqlDemoPharmacyRepository } from '../../repositories/sql/demo-pharmacy.sql.js';
 import { SqlPlatformContentRepository } from '../../repositories/sql/worldpay-application.sql.js';
 import { Router, type Request, type Response, type NextFunction } from 'express';
@@ -11,7 +12,8 @@ import {
 } from '../../domain/pharmacy-onboarding/request.js';
 import { pharmacyOnboardingDeferralSchema } from '../../domain/pharmacy-onboarding/deferral.js';
 import { lookUpCompany } from '../../application/pharmacy-onboarding/companies-house.js';
-import { publicCompanyLookupLimiter, publicCuraleafFormLimiter, publicPartnerTermsLimiter, publicPharmacyOnboardingDeferralLimiter } from '../../security/public-limits.js';
+import { publicCompanyLookupLimiter, publicCuraleafFormLimiter, publicPartnerTermsLimiter, publicPartnerTermsReadLimiter, publicPharmacyOnboardingDeferralLimiter } from '../../security/public-limits.js';
+import { CBPM_DECLARATION } from '../../domain/pharmacy-onboarding/cbpm-declaration.js';
 import { recordPharmacyOnboardingDeferral } from '../../application/pharmacy-onboarding/record-deferral.js';
 import { SqlPharmacyOnboardingRepository } from '../../repositories/sql/pharmacy-onboarding.sql.js';
 import { StorageProvider } from '../../providers/storage/storage.provider.js';
@@ -129,13 +131,18 @@ export function createPublicPharmacyOnboardingRouter(): Router {
   router.post('/public/pharmacy-onboarding-terms', publicPartnerTermsLimiter, async (req: Request, res: Response, next: NextFunction) => {
     try {
       const input = partnerTermsAcceptanceSchema.parse(req.body);
+      const terms = acceptanceTerms(await termsState());
+      // Both documents must have been opened against this application, Terms first.
+      const opened = terms
+        ? openedInOrder(await termsRepo.listOpens([terms.documentId, terms.privacyDocumentId], { onboardingRequestId: input.onboardingRequestId }), terms.documentId, terms.privacyDocumentId)
+        : null;
       const { acceptance, request } = await acceptPartnerTerms({
         repo,
         emails,
-        terms: acceptanceTerms(await termsState()),
+        terms,
         ticketSecret: pharmsmartTicketSecret(),
         isDemo: gphc => isDemoGphc(content, gphc),
-      }, input, { ipHash: ipHash(req) });
+      }, input, { ipHash: ipHash(req), opened });
       await afterTermsSigned({ storage, terms: termsRepo, acceptances: repo, notifications: new SqlNotificationRepository() }, acceptance, {
         organisationId: null,
         onboardingRequestId: request.id,
@@ -167,6 +174,14 @@ export function createPublicPharmacyOnboardingRouter(): Router {
     } catch (error) {
       next(error);
     }
+  });
+
+  // GET /v1/public/pharmacy-onboarding/cbpm-declaration - Curaleaf's CBPM declaration
+  // (ROK0337), shown in full on the Curaleaf form's "Check and sign". The same wording for
+  // everyone; the form keeps no copy of its own.
+  router.get('/public/pharmacy-onboarding/cbpm-declaration', publicPartnerTermsReadLimiter, (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json(CBPM_DECLARATION);
   });
 
   // POST /v1/public/pharmacy-onboarding-deferrals - a PharmSmart visitor chose "Not yet"

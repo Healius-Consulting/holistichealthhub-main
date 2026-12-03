@@ -14,6 +14,7 @@ const SCREEN_TITLES: Record<string, string> = {
   contacts: 'Settings & support',
   onboarding: 'Onboarding',
   help: 'Help',
+  subprocessors: 'Sub-processors',
 };
 
 export default function Header() {

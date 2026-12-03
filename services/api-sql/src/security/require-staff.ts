@@ -9,6 +9,15 @@ import { sqlHoldMessages } from '../application/pharmacy-onboarding/hold-message
 import type { OnboardingHoldMessage } from '../application/pharmacy-onboarding/onboarding-content.js';
 import type { PlatformScope, ProtectedSurface, RequestContext, TenantScope } from './request-context.js';
 import { parseCookies, SESSION_TOUCH_INTERVAL_MS, sha256 } from './session-utils.js';
+import { assertTermsCleared } from './terms-gate.js';
+
+export type RequireStaffOptions = {
+  /**
+   * Leave this route open to pharmacy staff whose branch still owes the Partner Terms
+   * (terms-gate.ts). Only the session, sign-out and the gate's own routes set it.
+   */
+  duringTermsGate?: boolean;
+};
 
 export const sessionCookieName = secureSessionCookies ? '__Host-hhh_session' : 'hhh_session';
 
@@ -44,7 +53,7 @@ function lazyHoldMessages() {
   return (organisationId: string) => (messages ??= sqlHoldMessages()).forBranch({ id: organisationId });
 }
 
-export function requireStaff(expectedSurface: ProtectedSurface | 'any' = 'any') {
+export function requireStaff(expectedSurface: ProtectedSurface | 'any' = 'any', options: RequireStaffOptions = {}) {
 
   return async (request: Request, response: Response, next: NextFunction): Promise<void> => {
     try {
@@ -120,6 +129,9 @@ export function requireStaff(expectedSurface: ProtectedSurface | 'any' = 'any') 
           absoluteExpiresAt: session.absoluteExpiresAt,
         };
         request.context = tenantScope;
+        if (!options.duringTermsGate) {
+          await assertTermsCleared(tenantScope.organisationId, staff.organisation?.status ?? '');
+        }
       } else {
         const platformScope: PlatformScope = {
           kind: 'platform',

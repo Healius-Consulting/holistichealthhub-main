@@ -14,7 +14,7 @@ import {
   senderFor,
   type EmailTemplateCode,
 } from '../notifications/email-catalog.js';
-import { FILLED_FORM_NAME_KEY, FILLED_FORM_PATH_KEY, LICENCE_NAME_KEY, LICENCE_PATH_KEY, LICENCE_TYPE_KEY, SIGNED_TERMS_NAME_KEY, SIGNED_TERMS_PATH_KEY } from '../pharmacy-onboarding/emails.js';
+import { CBPM_DECLARATION_NAME_KEY, CBPM_DECLARATION_PATH_KEY, FILLED_FORM_NAME_KEY, FILLED_FORM_PATH_KEY, LICENCE_NAME_KEY, LICENCE_PATH_KEY, LICENCE_TYPE_KEY, SIGNED_TERMS_NAME_KEY, SIGNED_TERMS_PATH_KEY } from '../pharmacy-onboarding/emails.js';
 import { emailHeaderBackgroundForLogo } from '../notifications/email-logo-background.js';
 import { renderEmailTemplate } from '../notifications/email-renderer.js';
 import type { EmailCopyOverrides } from '../../domain/notifications/email-copy.js';
@@ -132,9 +132,12 @@ async function fileAttachmentsFor(record: NotificationOutboxRecord, deps: Messag
   const formPath = payloadValue(record.payload, FILLED_FORM_PATH_KEY);
   const licencePath = payloadValue(record.payload, LICENCE_PATH_KEY);
   const signedTermsPath = payloadValue(record.payload, SIGNED_TERMS_PATH_KEY);
+  // The CBPM declaration goes with the account form to Curaleaf (one email, HHH on CC), never elsewhere.
+  const declarationPath = record.templateCode === 'curaleaf_new_account_application' ? payloadValue(record.payload, CBPM_DECLARATION_PATH_KEY) : '';
   const files = [
     signedTermsPath ? { path: signedTermsPath, filename: attachmentName(payloadValue(record.payload, SIGNED_TERMS_NAME_KEY), 'partner-terms-signed.pdf'), contentType: 'application/pdf' } : null,
     formPath ? { path: formPath, filename: attachmentName(payloadValue(record.payload, FILLED_FORM_NAME_KEY), 'curaleaf-account.pdf'), contentType: 'application/pdf' } : null,
+    declarationPath ? { path: declarationPath, filename: attachmentName(payloadValue(record.payload, CBPM_DECLARATION_NAME_KEY), 'cbpm-declaration.pdf'), contentType: 'application/pdf' } : null,
     licencePath ? {
       path: licencePath,
       filename: payloadValue(record.payload, LICENCE_NAME_KEY) || 'controlled-drug-licence',

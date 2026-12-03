@@ -1,4 +1,9 @@
+/**
+ * Whether an API refusal ends the staff session. 403 TERMS_ACCEPTANCE_REQUIRED never does:
+ * it reopens the Partner Terms login gate instead (api.ts, `hhh:terms-required`).
+ */
 export function shouldDispatchSessionEnded(status: number, code: string | undefined, pathname: string): boolean {
+  if (code === 'TERMS_ACCEPTANCE_REQUIRED' || code === 'TERMS_CHECK_UNAVAILABLE') return false;
   // HHH suspended this pharmacy, or put it on hold: end the session wherever the staff member is.
   if (status === 403 && (code === 'PHARMACY_SUSPENDED' || code === 'PHARMACY_ON_HOLD')) return pathname !== '/login' && pathname !== '/reset-password';
   if (status !== 401) return false;

@@ -25,9 +25,13 @@ import { SqlNotificationRepository } from '../../repositories/sql/notification.s
 import { branchPartnerTermsAcceptanceSchema } from '../../domain/pharmacy-onboarding/terms.js';
 import { ipHash } from '../../security/session-utils.js';
 import { requireStaff } from '../../security/require-staff.js';
+import { rememberTermsSigned } from '../../security/terms-gate.js';
+import { gateSigningState } from './partner-terms.router.js';
 import { uuidParam } from './uuid-param.js';
 
 const idSchema = uuidParam;
+/** The branch's own copies of what it signed with the Curaleaf form. */
+const documentKindSchema = z.enum(['curaleaf-account', 'cbpm-declaration']);
 /** One of the fixed reasons; the pharmacy sees that reason's wording. */
 const holdSchema = z.object({ reason: z.enum(ONBOARDING_HOLD_REASONS) });
 
@@ -69,6 +73,10 @@ function toView(
     signatureName: record.signatureName,
     signedOn: record.signedOn,
     licenceFilename: record.licenceFilename,
+    /** The CBPM declaration (ROK0337); all null on requests from before December 2026. */
+    signerPosition: record.signerPosition ?? null,
+    cbpmDeclaredAt: record.cbpmDeclaredAt ?? null,
+    cbpmDeclarationRevision: record.cbpmDeclarationRevision ?? null,
     organisationId: record.organisationId,
     holdReason: record.holdReason,
     heldAt: record.heldAt,
@@ -124,6 +132,14 @@ export function createPortalPharmacyOnboardingRouter(): Router {
   router.get('/portal/admin/pharmacy-onboarding-requests/:id/filled-form', requireStaff('admin'), async (req: Request, res: Response, next: NextFunction) => {
     try {
       await sendFile(repo, storage, idSchema.parse(req.params.id), 'form', res);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/portal/admin/pharmacy-onboarding-requests/:id/cbpm-declaration', requireStaff('admin'), async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      await sendFile(repo, storage, idSchema.parse(req.params.id), 'cbpm-declaration', res);
     } catch (error) {
       next(error);
     }
@@ -212,7 +228,8 @@ export function createPortalPharmacyOnboardingRouter(): Router {
   };
 
   // GET /v1/portal/pharmacy/onboarding - where this branch is: Awaiting Curaleaf, Terms, Worldpay
-  router.get('/portal/pharmacy/onboarding', requireStaff('pharmacy'), async (req: Request, res: Response, next: NextFunction) => {
+  // Open at the Partner Terms gate: it gives the registered company name for the declaration.
+  router.get('/portal/pharmacy/onboarding', requireStaff('pharmacy', { duringTermsGate: true }), async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { organisation } = await branchFor(req.context!);
       res.setHeader('Cache-Control', 'private, no-store');
@@ -222,17 +239,47 @@ export function createPortalPharmacyOnboardingRouter(): Router {
     }
   });
 
+  // GET /v1/portal/pharmacy/onboarding/documents - the branch's Curaleaf account form and CBPM declaration
+  router.get('/portal/pharmacy/onboarding/documents', requireStaff('pharmacy'), async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { organisation } = await branchFor(req.context!);
+      const record = await repo.findByOrganisationId(organisation.id);
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.status(200).json({ documents: record ? branchDocuments(record) : [] });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // GET /v1/portal/pharmacy/onboarding/documents/:kind/file - one of them, for this branch only
+  router.get('/portal/pharmacy/onboarding/documents/:kind/file', requireStaff('pharmacy'), async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const kind = documentKindSchema.parse(req.params.kind);
+      const { organisation } = await branchFor(req.context!);
+      const record = await repo.findByOrganisationId(organisation.id);
+      if (!record) throw new HttpError(404, 'This pharmacy has no Curaleaf account form on Holistic Health Hub.', 'NOT_FOUND');
+      await sendRequestFile(storage, record, kind === 'curaleaf-account' ? 'form' : 'cbpm-declaration', res);
+    } catch (error) {
+      next(error);
+    }
+  });
+
   // POST /v1/portal/pharmacy/onboarding/terms - the branch signs the current Partner Terms version (login prompt or Onboarding page)
-  router.post('/portal/pharmacy/onboarding/terms', requireCsrf, requireStaff('pharmacy'), async (req: Request, res: Response, next: NextFunction) => {
+  router.post('/portal/pharmacy/onboarding/terms', requireCsrf, requireStaff('pharmacy', { duringTermsGate: true }), async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { scope, organisation } = await branchFor(req.context!);
       const input = branchPartnerTermsAcceptanceSchema.parse(req.body);
+      const now = new Date();
+      const gate = await gateSigningState({ content: contentRepo, terms: termsRepo }, organisation.id, scope, now);
       const { acceptance, created } = await acceptBranchPartnerTerms(
         { repo, terms: acceptanceTerms(await termsState()) },
         organisation,
         input,
-        { ipHash: ipHash(req) },
+        { ipHash: ipHash(req), now, signerUid: scope.uid, opened: gate.opened, heldBy: gate.heldBy },
       );
+      if (acceptance.documentId && acceptance.privacyDocumentId) {
+        rememberTermsSigned(organisation.id, acceptance.documentId, acceptance.privacyDocumentId);
+      }
       if (created) {
         await identityRepo.appendAudit({
           organisationId: organisation.id,
@@ -244,7 +291,12 @@ export function createPortalPharmacyOnboardingRouter(): Router {
           requestId: scope.requestId,
           sessionHashPrefix: scope.sessionHash.slice(0, 12),
           surface: scope.surface,
-          details: { termsVersion: acceptance.termsVersion, documentId: acceptance.documentId ?? null },
+          details: {
+            termsVersion: acceptance.termsVersion,
+            documentId: acceptance.documentId ?? null,
+            privacyVersion: acceptance.privacyVersion ?? null,
+            privacyDocumentId: acceptance.privacyDocumentId ?? null,
+          },
         });
         await afterTermsSigned({ storage, terms: termsRepo, acceptances: repo, notifications: notificationRepo }, acceptance, {
           organisationId: organisation.id,
@@ -272,20 +324,46 @@ export function createPortalPharmacyOnboardingRouter(): Router {
   return router;
 }
 
+/** What the branch's Documents list shows. Storage paths stay on the server. */
+function branchDocuments(record: PharmacyOnboardingRequestRecord) {
+  return [
+    { kind: 'curaleaf-account' as const, title: 'Curaleaf account form', available: Boolean(record.filledFormStoragePath), signedOn: record.signedOn || null },
+    {
+      kind: 'cbpm-declaration' as const,
+      title: 'CBPM declaration',
+      available: Boolean(record.cbpmDeclarationPath),
+      declaredAt: record.cbpmDeclaredAt ?? null,
+      revision: record.cbpmDeclarationRevision ?? null,
+    },
+  ];
+}
+
+type RequestFileKind = 'form' | 'licence' | 'cbpm-declaration';
+
 async function sendFile(
   repo: SqlPharmacyOnboardingRepository,
   storage: StorageProvider,
   id: string,
-  kind: 'form' | 'licence',
+  kind: RequestFileKind,
   res: Response,
 ) {
   const record = await repo.findById(id);
   if (!record) throw new HttpError(404, 'Pharmacy request not found.', 'NOT_FOUND');
-  const storagePath = kind === 'form' ? record.filledFormStoragePath : record.licenceStoragePath;
-  const contentType = kind === 'form' ? 'application/pdf' : record.licenceContentType;
+  await sendRequestFile(storage, record, kind, res);
+}
+
+async function sendRequestFile(storage: StorageProvider, record: PharmacyOnboardingRequestRecord, kind: RequestFileKind, res: Response) {
+  const storagePath = kind === 'form' ? record.filledFormStoragePath
+    : kind === 'cbpm-declaration' ? record.cbpmDeclarationPath ?? ''
+    : record.licenceStoragePath;
+  // A request from before the declaration (or without a licence) has nothing to show.
+  if (!storagePath) throw new HttpError(404, kind === 'cbpm-declaration' ? 'This request has no CBPM declaration: it was made before one was needed.' : 'File not found.', 'NOT_FOUND');
+  const contentType = kind === 'licence' ? record.licenceContentType : 'application/pdf';
   const filename = kind === 'form'
     ? safeDownloadName(`curaleaf-account-${record.gphcNumber}.pdf`, 'curaleaf-account.pdf')
-    : safeDownloadName(record.licenceFilename, 'controlled-drug-licence');
+    : kind === 'cbpm-declaration'
+      ? safeDownloadName(`cbpm-declaration-${record.gphcNumber}.pdf`, 'cbpm-declaration.pdf')
+      : safeDownloadName(record.licenceFilename, 'controlled-drug-licence');
   const file = await storage.downloadFile(storagePath);
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Content-Type', contentType);

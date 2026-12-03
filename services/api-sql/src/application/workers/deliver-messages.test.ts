@@ -148,6 +148,47 @@ test('the Curaleaf application goes as one email to every To and CC address, wit
   assert.equal(files[0].content, Buffer.from('logo-bytes').toString('base64'));
 });
 
+test('the Curaleaf application carries the account form and the CBPM declaration, to every To and CC address at once', async t => {
+  process.env.RESEND_API_KEY = 'test-key';
+  t.after(() => { delete process.env.RESEND_API_KEY; });
+
+  const { repo } = notificationRepoStub([pendingRecord({
+    organisationId: null,
+    templateCode: 'curaleaf_new_account_application',
+    encryptedRecipient: 'new@curaleaf.test',
+    toRecipients: ['new@curaleaf.test'],
+    ccRecipients: ['spatel@healiusconsulting.com'],
+    payload: {
+      subject: 'New account application: Eastwood Health, GPhC 2078912',
+      paragraphs: ['Hello,', 'Please find attached a new account application.'],
+      filledFormStoragePath: 'pharmacy-onboarding/req/curaleaf-account.pdf',
+      filledFormFilename: 'Curaleaf-new-account_2078912_Eastwood Health_2026-12-03.pdf',
+      cbpmDeclarationStoragePath: 'pharmacy-onboarding/req/cbpm-declaration.pdf',
+      cbpmDeclarationFilename: 'Curaleaf-CBPM-declaration_2078912_Eastwood Health_2026-12-03.pdf',
+    },
+  })]);
+  const downloads: string[] = [];
+  const storage = {
+    listPaths: async () => [],
+    downloadFile: async (path: string) => { downloads.push(path); return { bytes: Buffer.from(`bytes of ${path}`), contentType: 'application/pdf' }; },
+  };
+  const { bodies, fetchImpl } = resendCapture();
+
+  const summary = await deliverPatientMessages({ notificationRepo: repo, storage, fetchImpl });
+
+  assert.equal(summary.sent, 1);
+  assert.equal(bodies.length, 1, 'one email: the CC copy carries the same attachments');
+  assert.deepEqual(bodies[0]!.to, ['new@curaleaf.test']);
+  assert.deepEqual(bodies[0]!.cc, ['spatel@healiusconsulting.com']);
+  const files = (bodies[0]!.attachments as Array<{ filename: string; content: string; content_id?: string }>).filter(file => !file.content_id);
+  assert.deepEqual(files.map(file => file.filename), [
+    'Curaleaf-new-account_2078912_Eastwood Health_2026-12-03.pdf',
+    'Curaleaf-CBPM-declaration_2078912_Eastwood Health_2026-12-03.pdf',
+  ]);
+  assert.equal(files[1]!.content, Buffer.from('bytes of pharmacy-onboarding/req/cbpm-declaration.pdf').toString('base64'));
+  assert.ok(downloads.includes('pharmacy-onboarding/req/cbpm-declaration.pdf'));
+});
+
 test('a single-recipient email has no CC', async t => {
   process.env.RESEND_API_KEY = 'test-key';
   t.after(() => { delete process.env.RESEND_API_KEY; });

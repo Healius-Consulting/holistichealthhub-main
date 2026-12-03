@@ -41,6 +41,10 @@ const GET_PRESCRIPTION_FILE_BY_ID_GQL = `
       verifiedAt
       createdAt
       deletedAt
+      uploadedByUid
+      uploadedAt
+      redactionConfirmedAt
+      redactionConfirmedByUid
     }
   }
 `;
@@ -364,6 +368,8 @@ const CREATE_PRESCRIPTION_FILE_GQL = `
     $contentType: String!
     $sizeBytes: Int64!
     $uploadedByUid: String
+    $redactionConfirmedAt: Timestamp
+    $redactionConfirmedByUid: String
   ) {
     prescriptionFile_insert(data: {
       id: $id
@@ -374,6 +380,9 @@ const CREATE_PRESCRIPTION_FILE_GQL = `
       contentType: $contentType
       sizeBytes: $sizeBytes
       uploadedByUid: $uploadedByUid
+      uploadedAt_expr: "request.time"
+      redactionConfirmedAt: $redactionConfirmedAt
+      redactionConfirmedByUid: $redactionConfirmedByUid
       status: PENDING_UPLOAD
     })
   }
@@ -562,6 +571,8 @@ export class SqlPrescriptionRepository implements PrescriptionRepositoryPort {
     contentType: string;
     sizeBytes: number;
     uploadedByUid?: string | null;
+    redactionConfirmedAt?: string | null;
+    redactionConfirmedByUid?: string | null;
   }): Promise<{ id?: string }> {
     const result = await dataConnect.executeGraphql<{ prescriptionFile_insert: { id: string } }, any>(
       CREATE_PRESCRIPTION_FILE_GQL,
@@ -575,6 +586,8 @@ export class SqlPrescriptionRepository implements PrescriptionRepositoryPort {
           contentType: data.contentType,
           sizeBytes: data.sizeBytes,
           uploadedByUid: data.uploadedByUid ?? null,
+          redactionConfirmedAt: data.redactionConfirmedAt ?? null,
+          redactionConfirmedByUid: data.redactionConfirmedByUid ?? null,
         },
       }
     );

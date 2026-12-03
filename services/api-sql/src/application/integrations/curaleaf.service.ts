@@ -23,6 +23,7 @@ import {
   prescriptionFileIdsFromSnapshot,
 } from '../prescriptions/prescription-file-purge.js';
 import { persistCuraleafPrescriptionIdentity } from '../prescriptions/curaleaf-prescription-record.js';
+import { curaleafPrescriptionFilename } from './curaleaf-prescription-filename.js';
 import {
   customerReferenceForRx,
   curaleafPlacementTargets,
@@ -566,10 +567,11 @@ export async function scanClinicPrescriptionFromStoredFile(
       throw new HttpError(400, 'Prescription files must be 16 MB or smaller.', 'FILE_TOO_LARGE');
     }
     const form = new FormData();
+    const contentType = downloaded.contentType || record.contentType || 'application/pdf';
     form.append(
       'file',
-      new Blob([new Uint8Array(downloaded.bytes)], { type: downloaded.contentType || record.contentType || 'application/pdf' }),
-      record.originalFilename || 'prescription.pdf',
+      new Blob([new Uint8Array(downloaded.bytes)], { type: contentType }),
+      curaleafPrescriptionFilename(fileId, contentType),
     );
     try {
       const upload = await curaleafApiRequest<unknown>(connection, '/v1/prescription-from-image/', {
@@ -662,10 +664,11 @@ async function uploadLocalPrescriptionCopyToCuraleaf(
     if (!record?.storagePath) continue;
     try {
       const downloaded = await storage.downloadFile(record.storagePath);
+      const contentType = downloaded.contentType || record.contentType || 'application/pdf';
       await uploadCuraleafPrescriptionFile(connection, curaleafPrescriptionId, {
         bytes: downloaded.bytes,
-        contentType: downloaded.contentType || record.contentType || 'application/pdf',
-        filename: record.originalFilename || 'prescription.pdf',
+        contentType,
+        filename: curaleafPrescriptionFilename(fileId, contentType),
       });
       uploaded = true;
     } catch (error) {
@@ -1276,7 +1279,7 @@ export async function executeCuraleafOrderPlacement(
       });
       return {
         skipped: true,
-        reason: 'Prescription pending Curaleaf approval',
+        reason: 'Prescription pending with Curaleaf',
         prescriberId,
         prescriptionId: curaleafPrescriptionId,
         purchaseOrder: null,

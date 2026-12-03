@@ -10,7 +10,7 @@ import {
 } from '../../domain/pharmacy-onboarding/terms.js';
 import type { WorldpaySubmissionNote } from '../../domain/pharmacy-onboarding/worldpay.js';
 import type { OrganisationRecord } from '../../repositories/ports/organisation.port.js';
-import { owesSignature, type PartnerTermsState } from './partner-terms.service.js';
+import { owesSignature, type AcceptanceTerms, type PartnerTermsState } from './partner-terms.service.js';
 
 /**
  * The pharmacy portal's Onboarding page, for a branch HHH has activated. It looks the
@@ -38,6 +38,8 @@ export type BranchOnboardingView = {
   termsRequired: boolean;
   /** The version to sign while on. */
   currentTerms: { documentId: string; version: string } | null;
+  /** The Privacy Notice version signed with it. */
+  currentPrivacy: { documentId: string; version: string } | null;
   /** Signed the current version (always true while the Terms are off, so nothing waits on them). */
   termsAccepted: boolean;
   termsAcceptedAt: string | null;
@@ -71,12 +73,15 @@ export async function branchOnboardingView(repo: BranchOnboardingRepo, branch: B
     branchAcceptances(repo, branch, request),
     repo.findWorldpaySubmissionForBranch(branch.id, branchGphc(branch)),
   ]);
-  const current = terms.document ? acceptances.find(row => sameUuid(row.documentId, terms.document!.id)) ?? null : null;
+  const current = terms.document && terms.privacy
+    ? acceptances.find(row => sameUuid(row.documentId, terms.document!.id) && sameUuid(row.privacyDocumentId, terms.privacy!.id)) ?? null
+    : null;
   return {
     live: branch.status === 'LIVE',
     submittedAt: request?.createdAt ?? null,
     termsRequired: terms.on,
     currentTerms: terms.on && terms.document ? { documentId: terms.document.id, version: terms.document.version } : null,
+    currentPrivacy: terms.on && terms.privacy ? { documentId: terms.privacy.id, version: terms.privacy.version } : null,
     termsAccepted: !owesSignature(terms, branch, acceptances),
     termsAcceptedAt: current?.acceptedAt ?? acceptances[0]?.acceptedAt ?? null,
     worldpaySubmittedAt: worldpay?.submittedAt ?? null,
@@ -84,25 +89,44 @@ export async function branchOnboardingView(repo: BranchOnboardingRepo, branch: B
   };
 }
 
+export type GateSigningContext = {
+  ipHash: string | null;
+  now?: Date;
+  /** The signed-in user signing. */
+  signerUid: string;
+  /** When this user opened each current document, Terms first (openedInOrder). Null if not both, or not in order. */
+  opened: { termsOpenedAt: string; privacyOpenedAt: string } | null;
+  /** Another user's name, when someone else holds the gate right now. */
+  heldBy: string | null;
+};
+
 /**
- * An activated branch signs the current Partner Terms version from its portal: at the
- * login prompt, or from its Onboarding page. Once per branch and version; a repeat
- * returns the signature already there. The row carries the branch id, its onboarding
- * request when there is one, and the version's document id.
+ * An activated branch signs the current Partner Terms and Privacy Notice from its
+ * portal, at the login gate. Once per branch and pair; a repeat returns the signature
+ * already there. The signer must hold the gate and have opened both documents, Terms
+ * first. The row carries the branch id, its onboarding request when there is one, both
+ * document ids and versions, the signer's uid and when each document was opened.
  */
 export async function acceptBranchPartnerTerms(
-  deps: { repo: BranchOnboardingRepo; terms: { version: string; documentId: string } | null },
+  deps: { repo: BranchOnboardingRepo; terms: AcceptanceTerms | null },
   branch: Branch,
   input: BranchPartnerTermsAcceptanceInput,
-  context: { ipHash: string | null; now?: Date },
+  context: GateSigningContext,
 ): Promise<{ acceptance: PartnerTermsAcceptanceRecord; created: boolean }> {
   if (branch.status !== 'ONBOARDING' && branch.status !== 'INTAKE_LIVE' && branch.status !== 'LIVE') {
     throw new HttpError(409, 'The Partner Terms cannot be accepted for this pharmacy right now.', 'TERMS_NOT_ALLOWED');
   }
   if (!deps.terms) throw new HttpError(409, 'The Partner Terms are not being asked for at the moment.', 'PARTNER_TERMS_OFF');
   const request = await deps.repo.findByOrganisationId(branch.id);
-  const earlier = (await branchAcceptances(deps.repo, branch, request)).find(row => sameUuid(row.documentId, deps.terms!.documentId));
+  const earlier = (await branchAcceptances(deps.repo, branch, request))
+    .find(row => sameUuid(row.documentId, deps.terms!.documentId) && sameUuid(row.privacyDocumentId, deps.terms!.privacyDocumentId));
   if (earlier) return { acceptance: earlier, created: false };
+  if (context.heldBy) {
+    throw new HttpError(409, `${context.heldBy} has the Partner Terms open at the moment. You can continue once they have signed.`, 'GATE_HELD');
+  }
+  if (!context.opened) {
+    throw new HttpError(409, 'Open the Partner Terms, then the Privacy Notice, before signing.', 'OPEN_BOTH_DOCUMENTS');
+  }
 
   const acceptance: PartnerTermsAcceptanceRecord = {
     id: randomUUID(),
@@ -110,6 +134,11 @@ export async function acceptBranchPartnerTerms(
     organisationId: branch.id,
     termsVersion: deps.terms.version,
     documentId: deps.terms.documentId,
+    privacyDocumentId: deps.terms.privacyDocumentId,
+    privacyVersion: deps.terms.privacyVersion,
+    signerUid: context.signerUid,
+    termsOpenedAt: context.opened.termsOpenedAt,
+    privacyOpenedAt: context.opened.privacyOpenedAt,
     signerName: input.signerName.trim(),
     signerRole: input.signerRole,
     signerRoleOther: input.signerRole === 'OTHER' ? input.signerRoleOther?.trim() || null : null,

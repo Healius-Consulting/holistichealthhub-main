@@ -16,14 +16,17 @@ test('Partner Terms admin routes are admin-only, pharmacy routes are the branch\
     'post /portal/admin/partner-terms/documents/:id/withdraw',
     'put /portal/admin/partner-terms/settings',
     'get /portal/pharmacy/partner-terms/file',
-    'post /portal/pharmacy/partner-terms/viewed',
-    'post /portal/pharmacy/partner-terms/skip',
+    'post /portal/pharmacy/partner-terms/gate/hold',
+    'post /portal/pharmacy/partner-terms/gate/release',
     'get /portal/pharmacy/partner-terms/history',
     'get /portal/pharmacy/partner-terms/history/:id/file',
   ]);
   for (const route of routes) {
     const role = route.path.startsWith('/portal/admin/') ? 'admin' : 'pharmacy';
-    assert.match(route.guards, new RegExp(`requireStaff\\('${role}'\\)`), `${route.path} is ${role}-only`);
+    assert.match(route.guards, new RegExp(`requireStaff\\('${role}'(, \\{ duringTermsGate: true \\})?\\)`), `${route.path} is ${role}-only`);
+    // Only the file and the gate's own routes stay open while the branch owes the Terms.
+    const open = /duringTermsGate: true/.test(route.guards);
+    assert.equal(open, /^\/portal\/pharmacy\/partner-terms\/(file|gate\/)/.test(route.path), `${route.path} gate opt-out`);
     if (route.method !== 'get') assert.match(route.guards, /requireCsrf/, `${route.path} needs CSRF`);
   }
 });

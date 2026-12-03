@@ -150,7 +150,7 @@ export default function Step4CheckoutPanel({
       ? 'Save replacement order'
       : selectedPaymentRoute === 'worldpay'
         ? 'Send payment link'
-        : 'Continue with manual payment';
+        : 'Continue: payment taken in the pharmacy';
 
   return (
     <section id="rx-order-review" className="rx-surface card rx-create-step rx-step4-panel">

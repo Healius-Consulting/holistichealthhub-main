@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { HttpError } from '../domain/common/errors.js';
 import { isPermittedWebOrigin } from '../security/origins.js';
 import { requireAppCheck } from '../security/app-check.js';
+import { requestIpStore } from '../security/request-ip-store.js';
 import { createAuthRouter } from '../transport/public/auth.router.js';
 import { createDirectoryRouter } from '../transport/public/directory.router.js';
 import { createPortalSetupRouter } from '../transport/portal/setup.router.js';
@@ -87,6 +88,8 @@ export function createApp(): Express {
 
   app.use(express.json({ limit: '2mb' }));
   app.use(express.urlencoded({ extended: true }));
+  // After the body parsers, whose stream callbacks would drop the async context.
+  app.use(requestIpStore);
   app.use(requireAppCheck);
 
   // Mount v1 routers

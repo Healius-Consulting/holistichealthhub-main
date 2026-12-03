@@ -8,7 +8,7 @@ import type { NotificationRepositoryPort } from '../../repositories/ports/notifi
 import type { OrganisationRecord } from '../../repositories/ports/organisation.port.js';
 
 /**
- * The 7-day Partner Terms reminder. Once per branch and version: when the login prompt
+ * The 7-day Partner Terms reminder. Once per branch and pair: when the login gate
  * was first shown 7 or more days ago and the version is still unsigned, the pharmacy
  * email (and whoever first saw the prompt) gets one email, and HHH's ClickUp card a
  * comment. A branch that never logged in has no first view, so it is never emailed.
@@ -17,7 +17,7 @@ import type { OrganisationRecord } from '../../repositories/ports/organisation.p
 const DAY = 24 * 60 * 60 * 1000;
 
 export type PartnerTermsReminderDeps = PartnerTermsStateDeps & {
-  repo: Pick<PartnerTermsRepository, 'findDocument' | 'listPrompts' | 'savePrompt'>;
+  repo: Pick<PartnerTermsRepository, 'findDocument' | 'listGates' | 'saveGate'>;
   acceptances: Pick<BranchOnboardingRepo, 'findByOrganisationId' | 'findTermsAcceptances' | 'findTermsAcceptancesForOrganisation'>;
   findOrganisation(id: string): Promise<OrganisationRecord | null>;
   notifications: Pick<NotificationRepositoryPort, 'enqueue'>;
@@ -28,10 +28,11 @@ export type PartnerTermsReminderDeps = PartnerTermsStateDeps & {
 export async function remindUnsignedPartnerTerms(deps: PartnerTermsReminderDeps, now = new Date()) {
   const summary = { due: 0, sent: 0, errors: 0 };
   const state = await partnerTermsState(deps);
-  if (!state.on || !state.document) return summary;
+  if (!state.on || !state.document || !state.privacy) return summary;
   const document = state.document;
+  const privacy = state.privacy;
   const cutoff = now.getTime() - PARTNER_TERMS_REMINDER_DAYS * DAY;
-  const due = (await deps.repo.listPrompts(document.id))
+  const due = (await deps.repo.listGates(document.id, privacy.id))
     .filter(prompt => !prompt.signedAt && !prompt.reminderSentAt && prompt.firstViewedAt && Date.parse(prompt.firstViewedAt) <= cutoff);
   for (const prompt of due) {
     summary.due += 1;
@@ -47,11 +48,11 @@ export async function remindUnsignedPartnerTerms(deps: PartnerTermsReminderDeps,
         cc: prompt.firstViewedByEmail ? [prompt.firstViewedByEmail] : [],
         templateCode: 'pharmacy_partner_terms_reminder',
         organisationId: organisation.id,
-        keyParts: ['partner-terms-reminder', organisation.id, document.id],
+        keyParts: ['partner-terms-reminder', organisation.id, document.id, privacy.id],
         payload: { organisationId: organisation.id, pharmacyName: organisation.name, termsVersion: document.version },
       });
       await deps.clickup.termsOverdue({ organisation, version: document.version, firstViewedAt: prompt.firstViewedAt! });
-      await deps.repo.savePrompt({ ...prompt, reminderSentAt: now.toISOString() });
+      await deps.repo.saveGate({ ...prompt, reminderSentAt: now.toISOString() });
       summary.sent += 1;
     } catch (error) {
       summary.errors += 1;

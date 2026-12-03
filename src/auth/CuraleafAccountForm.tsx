@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { ApiRequestError, submitCuraleafAccountForm, type CompanyLookup } from '../shared/api';
+import { ApiRequestError, getCbpmDeclaration, submitCuraleafAccountForm, type CbpmDeclarationText, type CompanyLookup } from '../shared/api';
 import type { PharmsmartWelcome } from './types';
-import { Answered, RequiredKey, Field, FormBottom, FormIntro, FormTop, Row, Section, Stepper, SummaryCard } from '../components/OnboardingFormParts';
+import { Answered, NeedMark, RequiredKey, Field, FormBottom, FormIntro, FormTop, Row, Section, Stepper, SummaryCard } from '../components/OnboardingFormParts';
 import { curaleafFieldsFromCompany } from './company-prefill';
 import { CURALEAF_FIELD_LABELS, curaleafFormProblems, curaleafProblemsFromServer, describeCuraleafProblems, type CuraleafFieldProblem } from './curaleafFormRules';
 
@@ -12,6 +12,8 @@ export type CuraleafFormValues = Fields;
 
 type Fields = {
   pharmacistName: string;
+  /** The signer's position at the pharmacy, for the CBPM declaration. */
+  signerPosition: string;
   pharmacyName: string;
   registeredCompanyName: string;
   invoiceAddress: string;
@@ -34,6 +36,7 @@ function blank(welcome: PharmsmartWelcome): Fields {
   const from = (key: keyof NonNullable<PharmsmartWelcome['prefill']>) => prefill[key]?.trim() ?? '';
   return {
     pharmacistName: from('contactName') || name,
+    signerPosition: '',
     pharmacyName: from('pharmacyName'),
     registeredCompanyName: from('registeredCompanyName'),
     invoiceAddress: from('invoiceAddress') || from('deliveryAddress'),
@@ -87,6 +90,22 @@ export function CuraleafAccountForm({
   const [alreadyReceived, setAlreadyReceived] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   busyRef.current = busy;
+  // Curaleaf's CBPM declaration: the server's wording, ticked on "Check and sign".
+  const [declaration, setDeclaration] = useState<CbpmDeclarationText | null>(null);
+  const [declarationFailed, setDeclarationFailed] = useState(false);
+  const [declarationAttempt, setDeclarationAttempt] = useState(0);
+  const [declared, setDeclared] = useState(false);
+  const [declareProblem, setDeclareProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    setDeclarationFailed(false);
+    getCbpmDeclaration()
+      .then(text => { if (active) setDeclaration(text); })
+      .catch(() => { if (active) setDeclarationFailed(true); });
+    return () => { active = false; };
+  }, [open, declarationAttempt]);
 
   useEffect(() => {
     if (!open) return;
@@ -99,6 +118,8 @@ export function CuraleafAccountForm({
     setStep(1);
     setAlreadyReceived(null);
     setBusy(false);
+    setDeclared(false);
+    setDeclareProblem(null);
     idempotencyKey.current = crypto.randomUUID();
     closeRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
@@ -117,6 +138,8 @@ export function CuraleafAccountForm({
 
   const set = (key: keyof Fields) => (event: { target: { value: string } }) => {
     setFields(current => ({ ...current, [key]: event.target.value }));
+    // The declaration names the signer and the company: a change to either needs a fresh tick.
+    if (key === 'pharmacistName' || key === 'registeredCompanyName') setDeclared(false);
   };
 
 
@@ -146,12 +169,20 @@ export function CuraleafAccountForm({
     if (step === 1) { toCheck(); return; }
     const found = curaleafFormProblems(fields);
     if (found.length) { showProblems(found); return; }
+    if (!declaration) return;
+    if (!declared) {
+      setDeclareProblem('Tick the box to make the CBPM declaration.');
+      return;
+    }
+    setDeclareProblem(null);
     setBusy(true);
     setError(null);
     try {
       const created = await submitCuraleafAccountForm({
         ...Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, value.trim()])),
+        signerPosition: fields.signerPosition.trim(),
         signatureName: fields.pharmacistName.trim(),
+        cbpmDeclaration: true,
         idempotencyKey: idempotencyKey.current,
       });
       onSubmitted(fields, created.id, company);
@@ -164,7 +195,14 @@ export function CuraleafAccountForm({
       }
       const named = cause instanceof ApiRequestError && cause.details.length ? curaleafProblemsFromServer(cause.details, fields) : [];
       setBusy(false);
-      if (named.length) { showProblems(named); return; }
+      // The tick is on this step, not a field on "Your details": say so here.
+      const fieldProblems = named.filter(problem => (problem.field as string) !== 'cbpmDeclaration');
+      if (fieldProblems.length) { showProblems(fieldProblems); return; }
+      if (named.length) {
+        setDeclared(false);
+        setDeclareProblem('Tick the box to make the CBPM declaration.');
+        return;
+      }
       setError(cause instanceof ApiRequestError ? cause.message : 'The form could not be submitted. Try again.');
     }
   };
@@ -180,6 +218,7 @@ export function CuraleafAccountForm({
     registeredCompanyName: { required: true },
     gphcNumber: { required: true, inputMode: 'numeric', autoComplete: 'off' },
     pharmacistName: { required: true, autoComplete: 'name' },
+    signerPosition: { required: true, autoComplete: 'organization-title', maxLength: 80 },
     invoiceAddress: { required: true, autoComplete: 'billing street-address' },
     deliveryAddress: { required: true, autoComplete: 'shipping street-address' },
     pharmacyEmail: { required: true, type: 'email', autoComplete: 'email' },
@@ -189,6 +228,7 @@ export function CuraleafAccountForm({
     faxNumber: { type: 'tel', autoComplete: 'off' },
   };
   const HINTS: Partial<Record<keyof Fields, string>> = {
+    signerPosition: 'The pharmacist / contact\'s position at the pharmacy, for example Superintendent Pharmacist. It goes on the CBPM declaration.',
     accountsEmail: 'Main contact for invoices.',
     accountsPhone: 'Main contact for invoices.',
   };
@@ -223,6 +263,7 @@ export function CuraleafAccountForm({
 
   const filledCount = (Object.keys(fields) as Array<keyof Fields>).filter(filledFor).length;
   const signature = fields.pharmacistName.trim();
+  const companyName = fields.registeredCompanyName.trim() || 'the registered company';
 
   return createPortal(
     <div className="onboarding-dialog" role="presentation">
@@ -251,7 +292,7 @@ export function CuraleafAccountForm({
                 {filledCount ? (
                   <p className="wpa-note">We filled in {filledCount === 1 ? 'one detail' : `${filledCount} details`} for you. Check each one is right for your pharmacy, and use Change to correct it.</p>
                 ) : null}
-                {group('The pharmacy', ['pharmacyName', 'registeredCompanyName', 'gphcNumber', 'pharmacistName'])}
+                {group('The pharmacy', ['pharmacyName', 'registeredCompanyName', 'gphcNumber', 'pharmacistName', 'signerPosition'])}
                 {group('Addresses', ['invoiceAddress', 'deliveryAddress'])}
                 {group('Contact details', ['pharmacyEmail', 'pharmacyPhone', 'accountsEmail', 'accountsPhone', 'faxNumber'])}
               </>
@@ -263,6 +304,7 @@ export function CuraleafAccountForm({
                   <Row label="Registered company name" value={fields.registeredCompanyName} />
                   <Row label="GPhC premises number" value={fields.gphcNumber} />
                   <Row label="Pharmacist / contact" value={fields.pharmacistName} />
+                  <Row label="Position" value={fields.signerPosition} />
                 </SummaryCard>
                 <SummaryCard title="Addresses" step={1} onEdit={() => setStep(1)}>
                   <Row label="Invoice address" value={fields.invoiceAddress} />
@@ -275,10 +317,45 @@ export function CuraleafAccountForm({
                   <Row label="Accounts telephone" value={fields.accountsPhone} />
                   <Row label="Fax number" value={fields.faxNumber} />
                 </SummaryCard>
+                <h4>CBPM declaration</h4>
+                {declaration ? (
+                  <div className="wpa-card cbpm-declaration" aria-label="Customer CBPM Order Declaration">
+                    <p className="cbpm-declaration__title">{declaration.title}</p>
+                    <p>{declaration.intro}</p>
+                    <ul>{declaration.principles.map(item => <li key={item}>{item}</li>)}</ul>
+                    <p className="cbpm-declaration__heading">{declaration.declarationsHeading}</p>
+                    <p>
+                      {declaration.opening.beforeName}<strong>{signature || 'the pharmacist / contact'}</strong>
+                      {declaration.opening.beforeCompany}<strong>{companyName}</strong>
+                      {declaration.opening.afterCompany}
+                    </p>
+                    <ul>{declaration.declarations.map(item => <li key={item}>{item}</li>)}</ul>
+                    <p className="cbpm-declaration__heading">{declaration.acknowledgmentHeading}</p>
+                    <p>{declaration.acknowledgment}</p>
+                    <label className="wpa-check">
+                      <input
+                        type="checkbox"
+                        name="cbpmDeclaration"
+                        checked={declared}
+                        onChange={event => { setDeclared(event.target.checked); if (event.target.checked) setDeclareProblem(null); }}
+                        disabled={busy}
+                      />
+                      <span>I make this declaration on behalf of <strong>{companyName}</strong>.<NeedMark /></span>
+                    </label>
+                    {declareProblem ? <span className="wpa-field__problem" role="alert">{declareProblem}</span> : null}
+                  </div>
+                ) : declarationFailed ? (
+                  <div className="wpa-card">
+                    <p className="wpa-alert" role="alert">The CBPM declaration could not be loaded, so the form cannot be submitted yet.</p>
+                    <button type="button" className="btn btn-sm" onClick={() => setDeclarationAttempt(attempt => attempt + 1)}>Try again</button>
+                  </div>
+                ) : (
+                  <div className="wpa-card"><p className="wpa-muted" role="status">Loading the CBPM declaration…</p></div>
+                )}
                 <h4>Signature</h4>
                 <div className="wpa-card">
                   <p className="curaleaf-account-form__sign"><strong className={signature ? undefined : 'is-empty'}>{signature || 'Add the pharmacist / contact name'}</strong></p>
-                  <small className="wpa-tiny">Signed with the pharmacist / contact name. The date is added when you submit.</small>
+                  <small className="wpa-tiny">Signed with the pharmacist / contact name, on the account form and the CBPM declaration. The date is added when you submit.</small>
                 </div>
                 <h4>What happens next</h4>
                 <div className="wpa-card is-soft">
@@ -297,7 +374,7 @@ export function CuraleafAccountForm({
           ) : (
             <>
               {step === 2 ? <button type="button" className="wpa-back" onClick={() => { setStep(1); scrollTop(); }} disabled={busy}>Back</button> : null}
-              <button className="btn btn-primary wpa-next" type="submit" disabled={busy}>
+              <button className="btn btn-primary wpa-next" type="submit" disabled={busy || (step === 2 && !declaration)}>
                 {step === 1 ? 'Continue' : busy ? 'Submitting…' : 'Submit'} <span aria-hidden="true">→</span>
               </button>
             </>

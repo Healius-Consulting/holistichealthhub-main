@@ -3,19 +3,19 @@ import type { PartnerTermsRepository } from '../../repositories/ports/partner-te
 import type { NotificationRepositoryPort } from '../../repositories/ports/notification.port.js';
 import { queueSharedEmail } from '../notifications/email-outbox.js';
 import { SIGNED_TERMS_NAME_KEY, SIGNED_TERMS_PATH_KEY } from './emails.js';
-import { recordPromptSigned } from './partner-terms.service.js';
+import { recordGateSigned } from './partner-terms.service.js';
 import { signerRoleLabel, stampSignedCopy, ukDateTime } from './signed-terms-copy.js';
 
 /**
- * Everything after a Partner Terms signature, at sign-up or at the login prompt: the
- * branch's prompt is marked signed, the signed copy (the Terms PDF plus a stamped
+ * Everything after a Partner Terms signature, at sign-up or at the login gate: the
+ * branch's gate is marked signed, the signed copy (the Terms PDF plus a stamped
  * signature page) is stored, and the confirmation email goes with it attached.
  * None of it can undo the signature: a failure is logged and the rest carries on.
  */
 
 export type TermsSigningDeps = {
   storage: { downloadFile(path: string): Promise<{ bytes: Buffer }>; saveObject(path: string, bytes: Buffer, contentType: string): Promise<unknown> };
-  terms: Pick<PartnerTermsRepository, 'findDocument' | 'findPrompt' | 'savePrompt'>;
+  terms: Pick<PartnerTermsRepository, 'findDocument' | 'findGate' | 'saveGate'>;
   acceptances: { setTermsSignedCopy(id: string, path: string): Promise<void> };
   notifications: Pick<NotificationRepositoryPort, 'enqueue'>;
   now?: () => Date;
@@ -45,9 +45,12 @@ export async function afterTermsSigned(deps: TermsSigningDeps, acceptance: Partn
   const warn = deps.warn ?? ((message, details) => console.warn(message, details));
   if (!acceptance.documentId) return { signedCopyPath: null };
 
-  if (pharmacy.organisationId) {
-    await recordPromptSigned(deps.terms, pharmacy.organisationId, acceptance.documentId, now)
-      .catch(error => warn('Partner Terms prompt not marked signed', { error: error instanceof Error ? error.message : 'unknown' }));
+  if (pharmacy.organisationId && acceptance.privacyDocumentId) {
+    await recordGateSigned(deps.terms, {
+      organisationId: pharmacy.organisationId,
+      termsDocumentId: acceptance.documentId,
+      privacyDocumentId: acceptance.privacyDocumentId,
+    }, now).catch(error => warn('Partner Terms gate not marked signed', { error: error instanceof Error ? error.message : 'unknown' }));
   }
 
   let path: string | null = acceptance.signedCopyPath ?? null;
@@ -67,6 +70,9 @@ export async function afterTermsSigned(deps: TermsSigningDeps, acceptance: Partn
       signedAt: acceptance.acceptedAt,
       termsVersion: acceptance.termsVersion,
       acceptanceId: acceptance.id,
+      privacyVersion: acceptance.privacyVersion ?? null,
+      termsOpenedAt: acceptance.termsOpenedAt ?? null,
+      privacyOpenedAt: acceptance.privacyOpenedAt ?? null,
     });
     path = signedCopyPath(acceptance, pharmacy);
     await deps.storage.saveObject(path, Buffer.from(stamped), 'application/pdf');

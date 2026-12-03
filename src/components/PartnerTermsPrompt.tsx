@@ -1,162 +1,180 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FileSignature, X } from 'lucide-react';
+import { FileSignature, LogOut } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
 import { PartnerTermsForm } from '../auth/PartnerTermsForm';
 import { useApp } from '../context/AppContext';
 import { isLocalPortalPreview } from '../dev/localPortalPreview';
 import {
   acceptBranchPartnerTerms,
+  ApiRequestError,
   getBranchOnboarding,
   getPortalSession,
+  holdPartnerTermsGate,
   openPharmacyPartnerTerms,
-  recordPartnerTermsViewed,
-  skipPartnerTerms,
+  releasePartnerTermsGate,
 } from '../shared/api';
 import { GoLiveChecklistPrompt } from './GoLiveChecklist';
-import { PdfPreview } from './PdfPreview';
 import '../styles/partner-terms-prompt.css';
 
 /**
- * At login, when HHH has published a Partner Terms version this branch has not signed:
- * read it, then sign or skip. Anyone at the branch can sign once for it; anyone can
- * skip, which is recorded and comes back at the next login. Closing counts as a skip,
- * so the prompt is never quietly lost. The go-live checklist prompt waits behind it.
+ * The Partner Terms login gate (brief v5, 2.1). When HHH has published a Partner Terms
+ * or Privacy Notice version this branch has not signed, it covers the portal until
+ * someone at the branch signs both. There is no skip, close or Escape: the only way out
+ * is Log out. The server refuses every other call meanwhile (403 TERMS_ACCEPTANCE_REQUIRED),
+ * and a refusal mid-session brings the gate back.
+ *
+ * One user at a time: the first holds the gate (a heartbeat every minute). Anyone else
+ * sees who has it open and waits; the hold lapses after 5 idle minutes, at log out, or
+ * when the holder's tab closes. The go-live checklist prompt waits behind it.
  */
 
-const SEEN_KEY = 'hhh_partner_terms_seen';
+type Owed = { documentId: string; version: string; privacyDocumentId: string; privacyVersion: string };
+type Gate =
+  | { phase: 'checking' }
+  | { phase: 'held'; termsOpened: boolean; privacyOpened: boolean }
+  | { phase: 'waiting'; holderName: string | null }
+  | { phase: 'failed' };
 
-function loginKey(staff: { uid: string; absoluteExpiresAt?: string | null }, documentId: string) {
-  return `${staff.uid}:${staff.absoluteExpiresAt ?? ''}:${documentId}`;
-}
-
-function seen(key: string, kind: 'viewed' | 'closed') {
-  try {
-    return globalThis.sessionStorage?.getItem(`${SEEN_KEY}:${kind}`) === key;
-  } catch {
-    return false;
-  }
-}
-
-function remember(key: string, kind: 'viewed' | 'closed') {
-  try {
-    globalThis.sessionStorage?.setItem(`${SEEN_KEY}:${kind}`, key);
-  } catch {
-    // Storage blocked: the prompt comes back on refresh, which only asks again.
-  }
-}
+const HEARTBEAT_MS = 60_000;
+const WAIT_POLL_MS = 20_000;
 
 export function LoginPrompts() {
-  const { state: authState } = useAuth();
+  const { state: authState, signOutStaff } = useAuth();
   const { state, dispatch } = useApp();
   const staff = authState.phase === 'authenticated' ? authState.staff : null;
   const pharmacy = staff?.role === 'pharmacy_staff';
   const organisation = state.organisations.find(org => org.id === state.currentOrganisationId) ?? state.organisations[0];
-  const [owed, setOwed] = useState<{ documentId: string; version: string } | null | undefined>(undefined);
-  const [closed, setClosed] = useState(false);
-  const [signing, setSigning] = useState(false);
-  const [file, setFile] = useState<{ url: string | null; failed: boolean }>({ url: null, failed: false });
+  const [owed, setOwed] = useState<Owed | null | undefined>(undefined);
+  const [gate, setGate] = useState<Gate>({ phase: 'checking' });
   const [company, setCompany] = useState('');
-  const [busy, setBusy] = useState(false);
-  const signButton = useRef<HTMLButtonElement>(null);
-  const key = staff && owed ? loginKey(staff, owed.documentId) : null;
+  const [check, setCheck] = useState(0);
+  const holding = useRef(false);
 
+  // What this branch owes, at login and whenever the server says the Terms are required.
   useEffect(() => {
     if (!pharmacy || isLocalPortalPreview) { setOwed(null); return; }
     let active = true;
     void getPortalSession()
       .then(session => { if (active) setOwed(session.partnerTerms ?? null); })
-      .catch(() => { if (active) setOwed(null); });
+      // The server refuses everything else while the Terms are owed, so a failed check is shown, not skipped.
+      .catch(() => { if (active) { setOwed(current => current ?? null); if (check > 0) setGate({ phase: 'failed' }); } });
     return () => { active = false; };
-  }, [pharmacy, staff?.uid]);
-
-  const open = Boolean(pharmacy && owed && key && !closed && !seen(key, 'closed') && !state.demoMode);
+  }, [pharmacy, staff?.uid, check]);
 
   useEffect(() => {
-    if (!open || !key) return;
-    signButton.current?.focus();
-    let active = true;
-    void openPharmacyPartnerTerms()
-      .then(url => { if (active) setFile({ url, failed: false }); })
-      .catch(() => { if (active) setFile({ url: null, failed: true }); });
-    void getBranchOnboarding().then(view => { if (active) setCompany(view.registeredCompanyName); }).catch(() => undefined);
-    if (!seen(key, 'viewed')) {
-      remember(key, 'viewed');
-      void recordPartnerTermsViewed().catch(() => undefined);
-    }
-    return () => { active = false; };
-  }, [open, key]);
+    const recheck = () => setCheck(value => value + 1);
+    window.addEventListener('hhh:terms-required', recheck);
+    return () => window.removeEventListener('hhh:terms-required', recheck);
+  }, []);
 
-  const skip = useCallback(async () => {
-    if (!key || busy) return;
-    setBusy(true);
-    remember(key, 'closed');
-    setClosed(true);
+  const open = Boolean(pharmacy && owed && organisation);
+
+  const claim = useCallback(async () => {
     try {
-      await skipPartnerTerms();
-    } catch {
-      // The skip is recorded best effort; the prompt still returns next login.
-    } finally {
-      setBusy(false);
+      const result = await holdPartnerTermsGate();
+      if (!result.owed) {
+        // Signed meanwhile (by a colleague): everything refetches.
+        window.location.reload();
+        return;
+      }
+      holding.current = result.held;
+      setGate(result.held
+        ? { phase: 'held', termsOpened: result.termsOpened, privacyOpened: result.privacyOpened }
+        : { phase: 'waiting', holderName: result.holderName });
+    } catch (cause) {
+      holding.current = false;
+      setGate(current => (current.phase === 'held' && !(cause instanceof ApiRequestError) ? current : { phase: 'failed' }));
     }
-  }, [busy, key]);
+  }, []);
+
+  // Claim at once; then a heartbeat while holding, or a poll while waiting.
+  useEffect(() => {
+    if (!open) return;
+    void claim();
+    void getBranchOnboarding().then(view => setCompany(view.registeredCompanyName)).catch(() => undefined);
+  }, [open, owed?.documentId, owed?.privacyDocumentId, claim]);
 
   useEffect(() => {
-    if (!open || signing) return;
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') void skip(); };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, signing, skip]);
+    if (!open || gate.phase === 'checking' || gate.phase === 'failed') return;
+    const timer = window.setInterval(() => void claim(), gate.phase === 'held' ? HEARTBEAT_MS : WAIT_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [open, gate.phase, claim]);
 
-  // The checklist prompt only once there is no Terms prompt to show.
+  // Closing the tab lets the next user in at once, without waiting for the hold to lapse.
+  useEffect(() => {
+    if (!open) return;
+    const release = () => { if (holding.current) void releasePartnerTermsGate({ keepalive: true }).catch(() => undefined); };
+    window.addEventListener('pagehide', release);
+    return () => window.removeEventListener('pagehide', release);
+  }, [open]);
+
+  const logOut = useCallback(() => {
+    holding.current = false;
+    void signOutStaff('Signed out at the Partner Terms.');
+  }, [signOutStaff]);
+
+  // The checklist prompt only once there is no gate to show.
   if (owed === undefined && pharmacy && !isLocalPortalPreview) return null;
   if (!open || !owed || !organisation) return <GoLiveChecklistPrompt />;
 
-  return (
-    <>
-      <div className="terms-prompt__scrim" onClick={event => { if (event.target === event.currentTarget && !signing) void skip(); }}>
-        <section className="terms-prompt" role="dialog" aria-modal="true" aria-labelledby="terms-prompt-title">
-          <header className="terms-prompt__head">
-            <span className="terms-prompt__icon" aria-hidden="true"><FileSignature size={20} /></span>
-            <div>
-              <small>Partner Terms · version {owed.version}</small>
-              <h3 id="terms-prompt-title">New Partner Terms to sign for {organisation.name}</h3>
-              <p>
-                Holistic Health Hub has published version {owed.version} of its Partner Terms. Please read them below.
-                The superintendent pharmacist, or someone authorised to sign for the company, can sign them now.
-                Not the right person? Skip for now and let them know: you will be asked again at your next login.
-              </p>
-            </div>
-            <button type="button" className="btn btn-sm" aria-label="Skip for now" onClick={() => void skip()} disabled={busy}><X size={14} /></button>
-          </header>
-          <div className="terms-prompt__pdf">
-            {file.url ? <PdfPreview href={file.url} /> : file.failed ? <p className="terms-prompt__note">The Partner Terms could not be opened. Skip for now and try again at your next login.</p> : <p className="terms-prompt__note">Opening the Partner Terms…</p>}
-          </div>
-          <footer className="terms-prompt__foot">
-            {file.url ? <a className="terms-prompt__download" href={file.url} download={`Partner-Terms-${owed.version}.pdf`}>Download PDF</a> : <span />}
-            <span className="terms-prompt__actions">
-              <button type="button" className="btn btn-sm" onClick={() => void skip()} disabled={busy}>Skip for now</button>
-              <button ref={signButton} type="button" className="btn btn-primary btn-sm" onClick={() => setSigning(true)} disabled={busy}>Sign the Partner Terms</button>
-            </span>
-          </footer>
-        </section>
-      </div>
+  if (gate.phase === 'held') {
+    return (
       <PartnerTermsForm
-        open={signing}
+        open
+        locked
+        onLogOut={logOut}
         request={{ id: organisation.id, pharmacyName: organisation.name, registeredCompanyName: company || organisation.tradingName || organisation.name }}
         signer={{ name: staff?.name ?? '', email: staff?.email ?? '' }}
-        intro={`Sign version ${owed.version} of the Partner Terms for ${organisation.name}.`}
-        termsFile={async () => file.url ?? openPharmacyPartnerTerms()}
-        termsVersion={owed.version}
-        acceptNote="Accepting signs the Partner Terms for the pharmacy. A signed copy is emailed to you."
+        intro={`Holistic Health Hub has published version ${owed.version} of its Partner Terms and version ${owed.privacyVersion} of its Privacy Notice for pharmacy users. They need signing for ${organisation.name} before the portal can be used. The superintendent pharmacist, or someone authorised to sign for the company, signs once for the branch. Not the right person? Log out and let them know.`}
+        documents={{
+          termsVersion: owed.version,
+          privacyVersion: owed.privacyVersion,
+          open: kind => openPharmacyPartnerTerms(kind),
+          opened: { terms: gate.termsOpened, privacy: gate.privacyOpened },
+        }}
+        acceptNote="Accepting signs both for the pharmacy. A signed copy is emailed to you."
         send={input => acceptBranchPartnerTerms(input)}
-        onClose={() => setSigning(false)}
         onAccepted={() => {
-          setSigning(false);
-          if (key) remember(key, 'closed');
-          setOwed(null);
+          holding.current = false;
           dispatch({ type: 'ADD_TOAST', toastType: 'success', message: `Partner Terms ${owed.version} signed. A signed copy is on its way by email, and on your Onboarding page.` });
+          // Everything the gate held back loads again.
+          window.setTimeout(() => window.location.reload(), 600);
         }}
       />
-    </>
+    );
+  }
+
+  return (
+    <div className="terms-prompt__scrim">
+      <section className="terms-prompt terms-prompt--gate" role="alertdialog" aria-modal="true" aria-labelledby="terms-prompt-title" aria-describedby="terms-prompt-body">
+        <header className="terms-prompt__head">
+          <span className="terms-prompt__icon" aria-hidden="true"><FileSignature size={20} /></span>
+          <div>
+            <small>Partner Terms {owed.version} · Privacy Notice {owed.privacyVersion}</small>
+            <h3 id="terms-prompt-title">
+              {gate.phase === 'waiting' ? 'Someone else is signing for this pharmacy' : gate.phase === 'failed' ? 'The Partner Terms could not be loaded' : 'Opening the Partner Terms…'}
+            </h3>
+            <p id="terms-prompt-body">
+              {gate.phase === 'waiting'
+                ? `${gate.holderName || 'Another user'} has these open at the moment. The portal opens for you once they have signed. If they stop without signing, you can take over after 5 minutes.`
+                : gate.phase === 'failed'
+                  ? 'The portal stays closed until the Partner Terms and Privacy Notice are signed. Try again, or log out.'
+                  : 'New Partner Terms and a Privacy Notice need signing for this pharmacy before the portal can be used.'}
+            </p>
+          </div>
+        </header>
+        <footer className="terms-prompt__foot">
+          <span />
+          <span className="terms-prompt__actions">
+            <button type="button" className="btn btn-sm" onClick={logOut}><LogOut size={14} aria-hidden="true" /> Log out</button>
+            {gate.phase === 'checking' ? null : (
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => { setGate({ phase: 'checking' }); setCheck(value => value + 1); void claim(); }}>
+                {gate.phase === 'waiting' ? 'Check again' : 'Try again'}
+              </button>
+            )}
+          </span>
+        </footer>
+      </section>
+    </div>
   );
 }

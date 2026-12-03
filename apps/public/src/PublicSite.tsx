@@ -1347,8 +1347,8 @@ function ArticlePage({ slug }: { slug: string }) {
  * you change, and the matching constant in
  * services/api-sql/src/domain/legal/notice-version.ts.
  */
-const PRIVACY_LAST_UPDATED = '7 September 2026';
-const PRIVACY_VERSION = '1.0';
+const PRIVACY_LAST_UPDATED = '3 December 2026';
+const PRIVACY_VERSION = '1.1';
 const TERMS_LAST_UPDATED = '15 November 2026';
 const TERMS_PAGE_VERSION = '1.1';
 
@@ -1545,12 +1545,14 @@ function PrivacyPage() {
                 <tr><th>Name</th><th>Provider</th><th>Purpose</th><th>Type</th><th>Duration</th></tr>
               </thead>
               <tbody>
-                <tr><td>_GRECAPTCHA</td><td>Google</td><td>Protects the form against automated abuse</td><td>Strictly necessary for security</td><td>6 months</td></tr>
-                <tr><td>Firebase App Check token (browser storage, not a cookie)</td><td>HHH</td><td>Proves the request comes from this website so the form can be submitted securely</td><td>Strictly necessary for security</td><td>Up to 24 hours</td></tr>
+                <tr><td>_GRECAPTCHA</td><td>Google (reCAPTCHA, through Firebase App Check)</td><td>A security check that runs on every page, not only the form, to protect the website against automated abuse</td><td>Strictly necessary for security</td><td>6 months</td></tr>
+                <tr><td>Firebase App Check token (browser storage, not a cookie)</td><td>HHH</td><td>Proves requests come from this website so they can be handled securely</td><td>Strictly necessary for security</td><td>Up to 24 hours</td></tr>
+                <tr><td>__Host-hhh_csrf</td><td>HHH</td><td>A security (CSRF) check set during PharmSmart onboarding. It confirms that what you send really comes from this website</td><td>Strictly necessary for security</td><td>8 hours</td></tr>
+                <tr><td>Calendly cookies</td><td>Calendly</td><td>Set by Calendly only if you open the booking calendar to book a call</td><td>Set by Calendly; see Calendly’s cookie notice</td><td>Set by Calendly</td></tr>
               </tbody>
             </table>
           </div>
-          <p>This website sets no cookie of its own. Because nothing here is optional, no cookie banner is shown. If we introduce analytics in future we will update this notice and ask for your consent first.</p>
+          <p>The only cookie this website sets itself is the security cookie above, and only during PharmSmart onboarding. Because nothing here is optional, no cookie banner is shown. If we introduce analytics in future we will update this notice and ask for your consent first.</p>
 
           <h2>10. Children</h2>
           <p>The service is for adults aged 18 and over. We delete any application from someone under 18.</p>

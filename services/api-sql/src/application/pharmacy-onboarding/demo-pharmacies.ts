@@ -6,7 +6,7 @@ import type { PlatformContentRepository } from '../../repositories/ports/worldpa
 /** What the platform holds for one GPhC number. */
 export interface DemoPharmacyRecords {
   organisations: Array<{ id: string; name: string; status: string; createdAt: string }>;
-  requests: Array<{ id: string; pharmacyName: string; status: string; filledFormStoragePath: string | null; licenceStoragePath: string | null; createdAt: string }>;
+  requests: Array<{ id: string; pharmacyName: string; status: string; filledFormStoragePath: string | null; licenceStoragePath: string | null; cbpmDeclarationPath?: string | null; createdAt: string }>;
   staffUids: string[];
   worldpayFiles: string[];
   /** Patients or orders: real activity, which the delete refuses to touch. */
@@ -52,9 +52,9 @@ export async function deleteDemoPharmacy(
     requestIds: found.requests.map(row => row.id),
     staffUids: found.staffUids,
   });
-  // Stored files: each request's folder (the Curaleaf form and licence) and any Worldpay application files.
+  // Stored files: each request's folder (the Curaleaf form, CBPM declaration and licence) and any Worldpay application files.
   const files = [
-    ...found.requests.flatMap(row => [row.filledFormStoragePath, row.licenceStoragePath]),
+    ...found.requests.flatMap(row => [row.filledFormStoragePath, row.cbpmDeclarationPath, row.licenceStoragePath]),
     ...found.worldpayFiles,
   ].filter((path): path is string => Boolean(path));
   let removed = 0;

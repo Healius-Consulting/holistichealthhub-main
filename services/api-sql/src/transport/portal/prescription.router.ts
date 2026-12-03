@@ -3,9 +3,11 @@ import { z } from 'zod';
 import { HttpError } from '../../domain/common/errors.js';
 import { assertCuraleafSerialAvailableForCreate } from '../../application/integrations/curaleaf.service.js';
 import { assertSerialAvailableForCreate } from '../../application/prescriptions/serial-availability.js';
-import { StorageProvider } from '../../providers/storage/storage.provider.js';
+import { StorageProvider, type SignedUploadTarget } from '../../providers/storage/storage.provider.js';
 import { MAX_PRESCRIPTION_UPLOAD_BYTES, PRESCRIPTION_SIGNATURE_PREFIX_BYTES, matchesDeclaredFileSignature, uploadedObjectMatchesDeclaration } from '../../providers/storage/upload-constraints.js';
-import type { PrescriberRecord } from '../../repositories/ports/prescription.port.js';
+import type { AppendAuditInput } from '../../repositories/ports/identity.port.js';
+import type { PrescriberRecord, PrescriptionRepositoryPort } from '../../repositories/ports/prescription.port.js';
+import { SqlIdentityRepository } from '../../repositories/sql/identity.sql.js';
 import { SqlIntegrationRepository } from '../../repositories/sql/integration.sql.js';
 import { SqlPrescriptionRepository } from '../../repositories/sql/prescription.sql.js';
 import { SqlPrescriptionSerialRepository } from '../../repositories/sql/serial-use.sql.js';
@@ -68,23 +70,42 @@ const uploadTargetSchema = z.object({
   contentType: z.enum(['application/pdf', 'image/jpeg', 'image/png']),
   sizeBytes: z.number().int().positive().max(MAX_PRESCRIPTION_UPLOAD_BYTES),
   patientId: z.union([uuidLikeSchema, z.literal(''), z.null()]).optional(),
+  // Partner Terms 3.3: the uploader confirms, at each upload, that the copy is redacted.
+  redactionConfirmed: z.literal(true, {
+    message: 'Confirm you have redacted everything that directly identifies the patient before uploading the prescription copy.',
+  }),
 });
 
-export function createPortalPrescriptionRouter(): Router {
-  const router = Router();
-  const prescriptionRepo = new SqlPrescriptionRepository();
-  const serialRepo = new SqlPrescriptionSerialRepository();
-  const integrationRepo = new SqlIntegrationRepository();
-  const storageProvider = new StorageProvider();
+export interface PrescriptionFileRouteDeps {
+  files: Pick<PrescriptionRepositoryPort, 'createFile' | 'findFileById' | 'listPrescriptionIdsByFileId' | 'deleteFile'>;
+  storage: {
+    generateUploadTarget(params: { organisationId: string; fileId: string; filename: string; contentType: string; sizeBytes: number }): Promise<SignedUploadTarget>;
+    deleteFile(storagePath: string): Promise<void>;
+  };
+  appendAudit(input: AppendAuditInput): Promise<void>;
+  now?: () => Date;
+}
 
-  // POST /v1/portal/prescription-files/upload-url and /upload-target
+/**
+ * Creating an upload target (with the redaction confirmation) and deleting an unused
+ * copy (audited). The router adds CSRF, staff and operational-write guards in front.
+ */
+export function prescriptionFileHandlers(deps: PrescriptionFileRouteDeps) {
+  const now = () => deps.now?.() ?? new Date();
+
   const createUploadTarget = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const scope = assertTenantScope(req.context!);
-      const input = uploadTargetSchema.parse(req.body);
+      const parsed = uploadTargetSchema.safeParse(req.body);
+      if (!parsed.success) {
+        const redaction = parsed.error.issues.find(issue => issue.path[0] === 'redactionConfirmed');
+        if (redaction) throw new HttpError(400, redaction.message, 'REDACTION_NOT_CONFIRMED');
+        throw parsed.error;
+      }
+      const input = parsed.data;
       const fileId = crypto.randomUUID();
 
-      const target = await storageProvider.generateUploadTarget({
+      const target = await deps.storage.generateUploadTarget({
         organisationId: scope.organisationId,
         fileId,
         filename: input.filename,
@@ -92,7 +113,7 @@ export function createPortalPrescriptionRouter(): Router {
         sizeBytes: input.sizeBytes,
       });
 
-      await prescriptionRepo.createFile({
+      await deps.files.createFile({
         id: fileId,
         organisationId: scope.organisationId,
         patientId: input.patientId || null,
@@ -101,6 +122,8 @@ export function createPortalPrescriptionRouter(): Router {
         contentType: input.contentType,
         sizeBytes: input.sizeBytes,
         uploadedByUid: scope.uid,
+        redactionConfirmedAt: now().toISOString(),
+        redactionConfirmedByUid: scope.uid,
       }).catch(error => {
         if (error instanceof HttpError) throw error;
         throw new HttpError(503, 'The prescription file record could not be saved.', 'PRESCRIPTION_FILE_CREATE_FAILED');
@@ -111,6 +134,58 @@ export function createPortalPrescriptionRouter(): Router {
       next(error);
     }
   };
+
+  const deleteFile = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const scope = assertTenantScope(req.context!);
+      const fileId = String(req.params.id || '');
+      const fileRecord = await deps.files.findFileById(fileId, scope.organisationId);
+      if (!fileRecord || fileRecord.status === 'DELETED' || fileRecord.deletedAt) {
+        res.status(204).end();
+        return;
+      }
+      const linkedPrescriptions = await deps.files.listPrescriptionIdsByFileId(fileId, 1);
+      if (linkedPrescriptions.length) {
+        throw new HttpError(409, 'This prescription copy is already part of an order. Use the order cancellation or replacement workflow.', 'FILE_LOCKED');
+      }
+      await deps.storage.deleteFile(fileRecord.storagePath);
+      await deps.files.deleteFile(fileId, scope.organisationId);
+      await deps.appendAudit({
+        organisationId: scope.organisationId,
+        actorUid: scope.uid,
+        actorRole: scope.role,
+        event: 'prescription_file.deleted',
+        recordType: 'PrescriptionFile',
+        recordId: fileId,
+        requestId: scope.requestId,
+        sessionHashPrefix: scope.sessionHash.slice(0, 12),
+        surface: scope.surface,
+        details: { filename: fileRecord.originalFilename },
+      }).catch(() => undefined);
+      res.status(204).end();
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  return { createUploadTarget, deleteFile };
+}
+
+export function createPortalPrescriptionRouter(): Router {
+  const router = Router();
+  const prescriptionRepo = new SqlPrescriptionRepository();
+  const serialRepo = new SqlPrescriptionSerialRepository();
+  const integrationRepo = new SqlIntegrationRepository();
+  const identityRepo = new SqlIdentityRepository();
+  const storageProvider = new StorageProvider();
+  const fileHandlers = prescriptionFileHandlers({
+    files: prescriptionRepo,
+    storage: storageProvider,
+    appendAudit: input => identityRepo.appendAudit(input),
+  });
+
+  // POST /v1/portal/prescription-files/upload-url and /upload-target
+  const createUploadTarget = fileHandlers.createUploadTarget;
 
   router.post('/portal/prescription-files/upload-target', requireCsrf, requireStaff('pharmacy'), requirePharmacyOperationalWrites, createUploadTarget);
   router.post('/portal/prescription-files/upload-url', requireCsrf, requireStaff('pharmacy'), requirePharmacyOperationalWrites, createUploadTarget);
@@ -155,26 +230,7 @@ export function createPortalPrescriptionRouter(): Router {
   });
 
   // DELETE /v1/portal/prescription-files/:id
-  router.delete('/portal/prescription-files/:id', requireCsrf, requireStaff('pharmacy'), requirePharmacyOperationalWrites, async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const scope = assertTenantScope(req.context!);
-      const fileId = String(req.params.id || '');
-      const fileRecord = await prescriptionRepo.findFileById(fileId, scope.organisationId);
-      if (!fileRecord || fileRecord.status === 'DELETED' || fileRecord.deletedAt) {
-        res.status(204).end();
-        return;
-      }
-      const linkedPrescriptions = await prescriptionRepo.listPrescriptionIdsByFileId(fileId, 1);
-      if (linkedPrescriptions.length) {
-        throw new HttpError(409, 'This prescription copy is already part of an order. Use the order cancellation or replacement workflow.', 'FILE_LOCKED');
-      }
-      await storageProvider.deleteFile(fileRecord.storagePath);
-      await prescriptionRepo.deleteFile(fileId, scope.organisationId);
-      res.status(204).end();
-    } catch (error) {
-      next(error);
-    }
-  });
+  router.delete('/portal/prescription-files/:id', requireCsrf, requireStaff('pharmacy'), requirePharmacyOperationalWrites, fileHandlers.deleteFile);
 
   // GET /v1/portal/prescription-files/:id/download-url
   router.get('/portal/prescription-files/:id/download-url', requireStaff('pharmacy'), async (req: Request, res: Response, next: NextFunction) => {

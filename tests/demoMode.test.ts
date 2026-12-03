@@ -195,7 +195,7 @@ test('the API client checks the demo guard before every request it sends', () =>
   assert.ok(others.length >= 3, 'found the raw fetches');
   for (const [, target, options] of others) {
     if (target === 'target.uploadUrl') {
-      assert.match(api, /apiRequest<PrescriptionUploadTarget>\('\/v1\/portal\/prescription-files\/upload-url', \{\s*method: 'POST'/);
+      assert.match(api, /apiRequest<PrescriptionUploadTarget>\('\/v1\/portal\/prescription-files\/upload-url', \{\s*method: 'POST',\s*body: JSON\.stringify\(\{ \.\.\.input, redactionConfirmed: true \}\)/);
       continue;
     }
     assert.doesNotMatch(options, /method:/, `unguarded write to ${target}`);

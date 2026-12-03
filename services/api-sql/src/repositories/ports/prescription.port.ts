@@ -10,6 +10,11 @@ export interface PrescriptionFileRecord {
   verifiedAt: string | null;
   createdAt?: string;
   deletedAt?: string | null;
+  uploadedByUid?: string | null;
+  uploadedAt?: string | null;
+  /** The uploader confirmed the copy is redacted (Partner Terms 3.3). Null on older copies. */
+  redactionConfirmedAt?: string | null;
+  redactionConfirmedByUid?: string | null;
 }
 
 export interface PrescriberRecord {
@@ -84,6 +89,8 @@ export interface PrescriptionRepositoryPort {
     contentType: string;
     sizeBytes: number;
     uploadedByUid?: string | null;
+    redactionConfirmedAt?: string | null;
+    redactionConfirmedByUid?: string | null;
   }): Promise<{ id?: string }>;
   completeFile(id: string, organisationId: string): Promise<boolean>;
   rejectFile(id: string, organisationId: string): Promise<boolean>;

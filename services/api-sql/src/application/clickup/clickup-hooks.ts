@@ -68,7 +68,6 @@ export interface ClickupHooks {
     signerName: string;
   }): Promise<void>;
   /** Someone at a branch skipped signing the current Partner Terms version at login. */
-  termsSkipped(input: { organisation: Pick<BranchForClickup, 'id' | 'gphcNumber' | 'classification'>; version: string; skippedBy: string; skipCount: number; at: string }): Promise<void>;
   /** The 7-day reminder went: the branch saw the Terms a week ago and has not signed. */
   termsOverdue(input: { organisation: Pick<BranchForClickup, 'id' | 'gphcNumber' | 'classification'>; version: string; firstViewedAt: string }): Promise<void>;
   /** A new Partner Terms version is waiting for this branch to sign. */
@@ -232,15 +231,6 @@ export function clickupHooks(deps: ClickupHooksDeps): ClickupHooks {
         termsVersion: input.version,
         termsSigner: input.signerName,
         comment: `Partner Terms ${input.version} signed by ${input.signerName}, ${londonDay(input.acceptedAt)}`,
-      },
-    )),
-    termsSkipped: input => bestEffort('Terms skipped', async () => isRealPharmacy(input.organisation) && enqueue(
-      'terms_skipped',
-      `${input.organisation.id}:${input.version}:${input.at}`,
-      {
-        gphcNumber: input.organisation.gphcNumber,
-        branchId: input.organisation.id,
-        comment: `Partner Terms ${input.version} skipped by ${input.skippedBy}, ${londonDay(input.at)} (skip ${input.skipCount})`,
       },
     )),
     termsOverdue: input => bestEffort('Terms overdue', async () => isRealPharmacy(input.organisation) && enqueue(

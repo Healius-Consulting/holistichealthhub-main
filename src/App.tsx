@@ -13,6 +13,7 @@ import PharmacySettings from './pages/PharmacySettings';
 import PharmacyFinance from './pages/PharmacyFinance';
 import PharmacyOnboarding from './pages/PharmacyOnboarding';
 import PharmacyHelp from './pages/PharmacyHelp';
+import PharmacySubprocessors from './pages/PharmacySubprocessors';
 import { AwaitingSetupBanner, PreLiveScreen } from './components/PreLiveAccount';
 import { preLiveLockedScreen } from './onboarding/branchOnboarding';
 
@@ -93,7 +94,7 @@ function toPharmacyTenant(record: PortalOrganisation): PharmacyTenant {
   };
 }
 
-const pharmacyScreens = new Set<Screen>(['home', 'create', 'orders', 'patients', 'formulary', 'finance', 'settings', 'contacts', 'onboarding', 'help']);
+const pharmacyScreens = new Set<Screen>(['home', 'create', 'orders', 'patients', 'formulary', 'finance', 'settings', 'contacts', 'onboarding', 'help', 'subprocessors']);
 
 function pharmacyScreenFromPath(): Screen {
   const segment = surfaceRelativePath(window.location.pathname, appPathPrefix)?.split('/').filter(Boolean)[0];
@@ -281,6 +282,7 @@ function StaffWorkspace() {
       case 'create': return <CreateOrder />;
       case 'onboarding': return <PharmacyOnboarding />;
       case 'help': return <PharmacyHelp />;
+      case 'subprocessors': return <PharmacySubprocessors />;
       case 'orders':
       case 'patients':
         // Keep both CRM boards mounted so "Open patient" / "Open order" can open the

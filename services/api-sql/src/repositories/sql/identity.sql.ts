@@ -1,5 +1,6 @@
 import { dataConnect } from '../../bootstrap/firebase.js';
 import { asUuid } from '../../domain/common/uuid.js';
+import { withRequestIpHash } from '../../security/request-ip-store.js';
 import type {
   AppendAuditInput,
   CreateSessionInput,
@@ -385,7 +386,9 @@ export class SqlIdentityRepository implements IdentityRepositoryPort {
     });
   }
 
-  async appendAudit(input: AppendAuditInput): Promise<void> {
+  async appendAudit(entry: AppendAuditInput): Promise<void> {
+    // Every audit entry carries the hashed client IP of the request that wrote it.
+    const input = withRequestIpHash(entry);
     await dataConnect.executeGraphql<any, any>(APPEND_AUDIT_LOG_GQL, {
       variables: {
         organisationId: input.organisationId ?? null,
@@ -396,7 +399,7 @@ export class SqlIdentityRepository implements IdentityRepositoryPort {
         recordId: input.recordId ?? null,
         requestId: input.requestId ?? null,
         sessionHashPrefix: input.sessionHashPrefix ?? null,
-        ipHash: input.ipHash ?? null,
+        ipHash: input.ipHash,
         surface: input.surface ?? null,
         details: input.details ?? null,
       },

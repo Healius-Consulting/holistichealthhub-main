@@ -1,10 +1,13 @@
+import { useEffect, useState } from 'react';
 import { ArrowUpRight, BadgePoundSterling, CircleHelp, FilePlus, FlaskConical, Home, LogIn, LogOut, Package, Settings, Tags, Users } from 'lucide-react';
 
 
 import { useAuth } from '../auth/useAuth';
 import { useApp, type Screen } from '../context/AppContext';
 import HhhBrandMark from './HhhBrandMark';
-import WorkspaceNavigation, { type WorkspaceNavGroup } from './WorkspaceNavigation';
+import WorkspaceNavigation, { type WorkspaceFooterLink, type WorkspaceNavGroup } from './WorkspaceNavigation';
+import { getPharmacyPortalLinks, openPharmacyPartnerTerms, type PharmacyPortalLinks } from '../shared/api';
+import { openInNewTab } from '../auth/openInNewTab';
 import { pharmacyWorkspaceStatusLabel } from '../training/workspace';
 import { useDemoMode } from './useDemoMode';
 
@@ -12,6 +15,13 @@ export default function Navigation() {
   const { state, dispatch } = useApp();
   const { signOutStaff } = useAuth();
   const demo = useDemoMode();
+  // Brief 2.4: footer links set by HHH admin. A failed fetch just leaves them out.
+  const [portalLinks, setPortalLinks] = useState<PharmacyPortalLinks | null>(null);
+  useEffect(() => {
+    let live = true;
+    getPharmacyPortalLinks().then(result => { if (live) setPortalLinks(result); }).catch(() => undefined);
+    return () => { live = false; };
+  }, []);
   const organisation = state.organisations.find(org => org.id === state.currentOrganisationId) ?? state.organisations[0];
   const tenantOrders = state.orders.filter(order => order.organisationId === organisation.id);
   const isAdminViewingClient = state.staffSession?.role === 'admin';
@@ -52,6 +62,15 @@ export default function Navigation() {
   ];
 
 
+  const footerLinks: WorkspaceFooterLink[] = [
+    ...(portalLinks?.privacyNoticeUrl && /^https?:\/\//i.test(portalLinks.privacyNoticeUrl)
+      ? [{ label: 'Privacy Notice', href: portalLinks.privacyNoticeUrl }]
+      : portalLinks?.privacyNoticePdf
+        ? [{ label: 'Privacy Notice', onClick: () => void openInNewTab(() => openPharmacyPartnerTerms('privacy')).catch(() => undefined) }]
+        : []),
+    ...(portalLinks?.subprocessorsPublished ? [{ label: 'Sub-processors', onClick: () => dispatch({ type: 'SET_SCREEN', screen: 'subprocessors' }) }] : []),
+  ];
+
   return (
     <WorkspaceNavigation
       ariaLabel="Pharmacy workspace"
@@ -59,6 +78,7 @@ export default function Navigation() {
       groups={groups}
       mobilePrimaryKeys={['home', 'create', 'orders', 'patients']}
       onNavigate={screen => dispatch({ type: 'SET_SCREEN', screen })}
+      links={footerLinks}
       brand={{ title: 'Holistic Health Hub', subtitle: 'Pharmacy operations', partner: organisation.name, logo: <HhhBrandMark /> }}
       user={{ initials: staffInitials, name: staffName, role: isAdminViewingClient ? 'HHH administrator' : `Pharmacy staff · ${state.demoMode ? 'Demo' : pharmacyWorkspaceStatusLabel(state.workspaceMode)}` }}
       footerAction={demo.available ? {

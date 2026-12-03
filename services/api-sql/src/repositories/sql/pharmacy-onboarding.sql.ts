@@ -31,6 +31,10 @@ const REQUEST_FIELDS = `
   licenceContentType
   licenceFilename
   filledFormStoragePath
+  signerPosition
+  cbpmDeclarationRevision
+  cbpmDeclaredAt
+  cbpmDeclarationPath
   organisationId
   holdReason
   heldAt
@@ -64,6 +68,10 @@ function toRecord(row: RawRequest | null | undefined): PharmacyOnboardingRequest
     heldAt: row.heldAt ?? null,
     decidedAt: row.decidedAt ?? null,
     decidedByUid: row.decidedByUid ?? null,
+    signerPosition: row.signerPosition ?? null,
+    cbpmDeclarationRevision: row.cbpmDeclarationRevision ?? null,
+    cbpmDeclaredAt: row.cbpmDeclaredAt ?? null,
+    cbpmDeclarationPath: row.cbpmDeclarationPath ?? null,
     createdAt: row.createdAt ?? null,
   };
 }
@@ -218,6 +226,10 @@ const INSERT_GQL = `
     $licenceContentType: String!
     $licenceFilename: String!
     $filledFormStoragePath: String!
+    $signerPosition: String
+    $cbpmDeclarationRevision: String
+    $cbpmDeclaredAt: Timestamp
+    $cbpmDeclarationPath: String
     $idempotencyKey: String!
   ) {
     pharmacyOnboardingRequest_insert(data: {
@@ -239,6 +251,10 @@ const INSERT_GQL = `
       licenceContentType: $licenceContentType
       licenceFilename: $licenceFilename
       filledFormStoragePath: $filledFormStoragePath
+      signerPosition: $signerPosition
+      cbpmDeclarationRevision: $cbpmDeclarationRevision
+      cbpmDeclaredAt: $cbpmDeclaredAt
+      cbpmDeclarationPath: $cbpmDeclarationPath
       idempotencyKey: $idempotencyKey
       status: PENDING
     })
@@ -315,6 +331,11 @@ const TERMS_FIELDS = `
   nameMatchesPharmsmart
   documentId
   signedCopyPath
+  privacyDocumentId
+  privacyVersion
+  signerUid
+  termsOpenedAt
+  privacyOpenedAt
 `;
 
 const TERMS_BY_REQUEST_GQL = `
@@ -382,6 +403,11 @@ const INSERT_TERMS_GQL = `
     $source: String!
     $nameMatchesPharmsmart: Boolean
     $documentId: UUID
+    $privacyDocumentId: UUID
+    $privacyVersion: String
+    $signerUid: String
+    $termsOpenedAt: Timestamp
+    $privacyOpenedAt: Timestamp
   ) {
     partnerTermsAcceptance_insert(data: {
       id: $id
@@ -399,6 +425,11 @@ const INSERT_TERMS_GQL = `
       source: $source
       nameMatchesPharmsmart: $nameMatchesPharmsmart
       documentId: $documentId
+      privacyDocumentId: $privacyDocumentId
+      privacyVersion: $privacyVersion
+      signerUid: $signerUid
+      termsOpenedAt: $termsOpenedAt
+      privacyOpenedAt: $privacyOpenedAt
     })
   }
 `;
@@ -432,6 +463,11 @@ function toTerms(row: RawTerms): PartnerTermsAcceptanceRecord {
     nameMatchesPharmsmart: row.nameMatchesPharmsmart ?? null,
     documentId: row.documentId ?? null,
     signedCopyPath: row.signedCopyPath ?? null,
+    privacyDocumentId: row.privacyDocumentId ?? null,
+    privacyVersion: row.privacyVersion ?? null,
+    signerUid: row.signerUid ?? null,
+    termsOpenedAt: row.termsOpenedAt ?? null,
+    privacyOpenedAt: row.privacyOpenedAt ?? null,
   };
 }
 
@@ -605,6 +641,11 @@ export class SqlPharmacyOnboardingRepository {
         onboardingRequestId: row.onboardingRequestId ? asUuid(row.onboardingRequestId) : null,
         organisationId: row.organisationId ? asUuid(row.organisationId) : null,
         documentId: row.documentId ? asUuid(row.documentId) : null,
+        privacyDocumentId: row.privacyDocumentId ? asUuid(row.privacyDocumentId) : null,
+        privacyVersion: row.privacyVersion ?? null,
+        signerUid: row.signerUid ?? null,
+        termsOpenedAt: row.termsOpenedAt ?? null,
+        privacyOpenedAt: row.privacyOpenedAt ?? null,
       },
     });
   }

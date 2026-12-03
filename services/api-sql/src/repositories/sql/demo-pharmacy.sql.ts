@@ -6,7 +6,7 @@ import type { DemoPharmacyRecords, DemoPharmacyRepository } from '../../applicat
 const FIND_GQL = `
   query FindDemoPharmacy($gphc: String!) {
     organisations(where: { gphcNumber: { eq: $gphc } }, limit: 5) { id name status createdAt }
-    pharmacyOnboardingRequests(where: { gphcNumber: { eq: $gphc } }, limit: 20) { id pharmacyName status filledFormStoragePath licenceStoragePath createdAt }
+    pharmacyOnboardingRequests(where: { gphcNumber: { eq: $gphc } }, limit: 20) { id pharmacyName status filledFormStoragePath licenceStoragePath cbpmDeclarationPath createdAt }
     worldpayApplications(where: { gphcNumber: { eq: $gphc } }, limit: 20) { pdfStoragePath xlsxStoragePath }
   }
 `;

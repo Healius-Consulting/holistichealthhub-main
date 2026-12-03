@@ -11,13 +11,14 @@ import {
 } from '../../domain/pharmacy-onboarding/terms.js';
 import type { SqlPharmacyOnboardingRepository } from '../../repositories/sql/pharmacy-onboarding.sql.js';
 import type { OnboardingEmails } from './onboarding-emails.js';
+import type { AcceptanceTerms } from './partner-terms.service.js';
 
 export type AcceptPartnerTermsDeps = {
   repo: Pick<SqlPharmacyOnboardingRepository, 'findById' | 'findTermsAcceptances' | 'insertTermsAcceptance'>;
   /** The "Sent" email to the pharmacy and the application to Curaleaf. Never throws. */
   emails: Pick<OnboardingEmails, 'applicationReceived'>;
-  /** The current Terms version (partner-terms.service acceptanceTerms). Null while the Terms are switched off. */
-  terms: { version: string; documentId: string } | null;
+  /** The current pair (partner-terms.service acceptanceTerms). Null while the Terms are switched off. */
+  terms: AcceptanceTerms | null;
   /** Verifies the PharmSmart names ticket the welcome page carried. */
   ticketSecret: string;
   /** A demo pharmacy's Curaleaf application goes to HHH only. */
@@ -33,7 +34,15 @@ export type AcceptPartnerTermsDeps = {
 export async function acceptPartnerTerms(
   deps: AcceptPartnerTermsDeps,
   input: PartnerTermsAcceptanceInput,
-  context: { ipHash: string | null; now?: Date },
+  context: {
+    ipHash: string | null;
+    now?: Date;
+    /**
+     * When the pharmacy opened each document during sign-up, Terms first, for this
+     * request (openedInOrder). Null (not both, or the Privacy Notice first) refuses.
+     */
+    opened: { termsOpenedAt: string; privacyOpenedAt: string } | null;
+  },
 ): Promise<{ acceptance: PartnerTermsAcceptanceRecord; request: PharmacyOnboardingRequestRecord }> {
   const request = await deps.repo.findById(input.onboardingRequestId);
   if (!request) throw new HttpError(404, 'We could not find this application. Fill in the Curaleaf account form again.', 'NOT_FOUND');
@@ -49,6 +58,9 @@ export async function acceptPartnerTerms(
   if (!deps.terms) {
     throw new HttpError(409, 'The Partner Terms are not being asked for at the moment.', 'PARTNER_TERMS_OFF');
   }
+  if (!context.opened) {
+    throw new HttpError(409, 'Open the Partner Terms, then the Privacy Notice, before signing.', 'OPEN_BOTH_DOCUMENTS');
+  }
 
   const claims = input.pharmsmartTicket ? readPharmsmartNamesTicket(input.pharmsmartTicket, deps.ticketSecret) : null;
   const sameBranch = claims && normaliseGphcNumber(claims.gphcNumber) === normaliseGphcNumber(request.gphcNumber);
@@ -59,6 +71,11 @@ export async function acceptPartnerTerms(
     organisationId: null,
     termsVersion: deps.terms.version,
     documentId: deps.terms.documentId,
+    privacyDocumentId: deps.terms.privacyDocumentId,
+    privacyVersion: deps.terms.privacyVersion,
+    signerUid: null,
+    termsOpenedAt: context.opened.termsOpenedAt,
+    privacyOpenedAt: context.opened.privacyOpenedAt,
     signerName: input.signerName.trim(),
     signerRole: input.signerRole,
     signerRoleOther: input.signerRole === 'OTHER' ? input.signerRoleOther?.trim() || null : null,

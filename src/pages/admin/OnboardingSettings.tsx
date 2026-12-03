@@ -63,6 +63,7 @@ export type SettingsSection =
   | 'worldpayWording'
   | 'demo'
   | 'addresses'
+  | 'subprocessors'
   | 'terms'
   | 'packs';
 
@@ -111,6 +112,7 @@ const NAV: Array<{ group: string; items: NavItem[] }> = [
     items: [
       { id: 'demo', label: 'Demo pharmacies', keys: [] },
       { id: 'addresses', label: 'Addresses and links', keys: ['addresses', 'links'] },
+      { id: 'subprocessors', label: 'Sub-processors', keys: ['subprocessors'] },
       { id: 'terms', label: 'Partner Terms', keys: [] },
       { id: 'packs', label: 'Content packs', keys: [] },
     ],
@@ -177,6 +179,57 @@ function sameContent(key: OnboardingContentKey, a: unknown, b: unknown) {
     return left.subject.trim() === right.subject.trim() && normalizeTemplate(left.body) === normalizeTemplate(right.body);
   }
   return JSON.stringify(a) === JSON.stringify(b);
+}
+
+// ---------------------------------------------------------------------------
+// The sub-processors list (brief 2.4), shown to pharmacies once published.
+
+type Subprocessors = OnboardingContent['subprocessors'];
+
+/** Drops fully blank rows and stamps the save time. */
+function subprocessorsForSave(value: Subprocessors): Subprocessors {
+  const entries = value.entries
+    .map(entry => ({ name: entry.name.trim(), purpose: entry.purpose.trim(), dataLocation: entry.dataLocation.trim() }))
+    .filter(entry => entry.name || entry.purpose || entry.dataLocation);
+  return { ...value, entries, updatedAt: new Date().toISOString() };
+}
+
+function SubprocessorsEditor({ value, onChange }: { value: Subprocessors; onChange: (next: Subprocessors) => void }) {
+  const setEntry = (index: number, field: keyof Subprocessors['entries'][number], text: string) => onChange({
+    ...value,
+    entries: value.entries.map((entry, at) => (at === index ? { ...entry, [field]: text } : entry)),
+  });
+  const updated = value.updatedAt ? new Date(value.updatedAt) : null;
+  return (
+    <div className="onb-settings__form">
+      <h3>Sub-processors</h3>
+      <p className="onb-settings__when">
+        The list pharmacies see from “Sub-processors” in the portal’s menu footer. It appears only while Published is on.
+        {updated && !Number.isNaN(updated.getTime()) ? ` Last saved ${updated.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.` : ' Not saved yet.'}
+      </p>
+      <label className="wpa-field">
+        <span className="wpa-field__label onb-settings__check"><input type="checkbox" checked={value.published} onChange={event => onChange({ ...value, published: event.target.checked })} /> Published</span>
+        <span className="wpa-field__hint">Saving sets the “Last updated” date pharmacies see.</span>
+      </label>
+      {value.entries.map((entry, index) => (
+        <fieldset key={index} className="wpa-field onb-settings__subprocessor">
+          <legend className="wpa-field__label">Sub-processor {index + 1}</legend>
+          <label className="wpa-field"><span className="wpa-field__label">Name</span><input className="input" maxLength={120} value={entry.name} onChange={event => setEntry(index, 'name', event.target.value)} /></label>
+          <label className="wpa-field"><span className="wpa-field__label">Purpose</span><input className="input" maxLength={300} value={entry.purpose} onChange={event => setEntry(index, 'purpose', event.target.value)} /></label>
+          <label className="wpa-field"><span className="wpa-field__label">Data location</span><input className="input" maxLength={120} value={entry.dataLocation} onChange={event => setEntry(index, 'dataLocation', event.target.value)} /></label>
+          <button type="button" className="btn btn-sm" onClick={() => onChange({ ...value, entries: value.entries.filter((_, at) => at !== index) })}>Remove</button>
+        </fieldset>
+      ))}
+      <button
+        type="button"
+        className="btn btn-sm"
+        disabled={value.entries.length >= 50}
+        onClick={() => onChange({ ...value, entries: [...value.entries, { name: '', purpose: '', dataLocation: '' }] })}
+      >
+        Add a sub-processor
+      </button>
+    </div>
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -654,9 +707,11 @@ export function OnboardingSettings({ open, section: requested, onClose }: { open
     setError(null);
     setNotice(null);
     try {
+      // The sub-processors list records when it was last saved, for the pharmacy's "Last updated".
+      const value = key === 'subprocessors' ? subprocessorsForSave(draft.subprocessors) : draft[key];
       const next = isLocalPortalPreview
-        ? { ...view, content: { ...view.content, [key]: draft[key] } }
-        : await saveOnboardingContent(key, draft[key]);
+        ? { ...view, content: { ...view.content, [key]: value } }
+        : await saveOnboardingContent(key, value);
       setView(next);
       // Keep unsaved edits elsewhere; take the server's version of this one.
       setDraft(current => (current ? { ...current, [key]: next.content[key] } : next.content));
@@ -803,8 +858,18 @@ export function OnboardingSettings({ open, section: requested, onClose }: { open
             <label className="wpa-field"><span className="wpa-field__label">Sender name</span><input className="input" value={addresses.displayName} onChange={event => set('addresses', { ...addresses, displayName: event.target.value })} /></label>
             <h3>Training booking link</h3>
             <label className="wpa-field"><span className="wpa-field__label">Link</span><input className="input" type="url" value={links.trainingBookingUrl} placeholder="https://" onChange={event => set('links', { ...links, trainingBookingUrl: event.target.value })} /><span className="wpa-field__hint">Used in the Ready to try email and the go-live checklist’s “Book a training session” link. Leave blank to leave both out.</span></label>
+            <h3>Privacy Notice address</h3>
+            <label className="wpa-field"><span className="wpa-field__label">Link</span><input className="input" type="url" value={links.privacyNoticeUrl} placeholder="https://" onChange={event => set('links', { ...links, privacyNoticeUrl: event.target.value })} /><span className="wpa-field__hint">Shown as “Privacy Notice” in the pharmacy portal’s menu footer. Leave blank to leave the link out.</span></label>
           </div>
           {saveBar(['addresses', 'links'], 'Addresses and links')}
+        </>
+      );
+    }
+    if (section === 'subprocessors') {
+      return (
+        <>
+          <SubprocessorsEditor value={draft.subprocessors} onChange={next => set('subprocessors', next)} />
+          {saveBar(['subprocessors'], 'Sub-processors')}
         </>
       );
     }

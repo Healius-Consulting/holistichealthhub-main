@@ -181,6 +181,8 @@ mutation CreatePrescriptionFile(
   $contentType: String!
   $sizeBytes: Int64!
   $uploadedByUid: String
+  $redactionConfirmedAt: Timestamp
+  $redactionConfirmedByUid: String
 ) @auth(level: NO_ACCESS) {
   prescriptionFile_insert(data: {
     organisationId: $organisationId
@@ -190,6 +192,8 @@ mutation CreatePrescriptionFile(
     contentType: $contentType
     sizeBytes: $sizeBytes
     uploadedByUid: $uploadedByUid
+    redactionConfirmedAt: $redactionConfirmedAt
+    redactionConfirmedByUid: $redactionConfirmedByUid
     status: UPLOADED
     uploadedAt_expr: "request.time"
   })
@@ -497,6 +501,10 @@ mutation CreatePharmacyOnboardingRequest(
   $licenceContentType: String!
   $licenceFilename: String!
   $filledFormStoragePath: String!
+  $signerPosition: String
+  $cbpmDeclarationRevision: String
+  $cbpmDeclaredAt: Timestamp
+  $cbpmDeclarationPath: String
   $idempotencyKey: String!
 ) @auth(level: NO_ACCESS) {
   pharmacyOnboardingRequest_insert(data: {
@@ -518,6 +526,10 @@ mutation CreatePharmacyOnboardingRequest(
     licenceContentType: $licenceContentType
     licenceFilename: $licenceFilename
     filledFormStoragePath: $filledFormStoragePath
+    signerPosition: $signerPosition
+    cbpmDeclarationRevision: $cbpmDeclarationRevision
+    cbpmDeclaredAt: $cbpmDeclaredAt
+    cbpmDeclarationPath: $cbpmDeclarationPath
     idempotencyKey: $idempotencyKey
     status: PENDING
   })

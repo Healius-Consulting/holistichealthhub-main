@@ -148,6 +148,10 @@ async function performApiRequest<T>(path: string, init?: RequestInit): Promise<T
     if (shouldDispatchSessionEnded(response.status, code, typeof window === 'undefined' ? '' : window.location.pathname)) {
       window.dispatchEvent(new CustomEvent('hhh:session-ended', { detail: { code, details: body?.details } }));
     }
+    // The branch owes the Partner Terms (a new version, mid-session): bring the login gate back. Never a sign-out.
+    if (response.status === 403 && code === 'TERMS_ACCEPTANCE_REQUIRED' && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('hhh:terms-required'));
+    }
     throw new ApiRequestError(response.status, code, body?.message || rateMessage || `Request failed with status ${response.status}.`, fieldIssues(body?.details), body?.details);
   }
   if (response.status === 204) return undefined as T;
@@ -460,6 +464,10 @@ export type PharmacyOnboardingRequestView = {
   signatureName: string;
   signedOn: string;
   licenceFilename: string;
+  /** The CBPM declaration (Curaleaf ROK0337), made with the form. Null on requests from before December 2026. */
+  signerPosition?: string | null;
+  cbpmDeclaredAt?: string | null;
+  cbpmDeclarationRevision?: string | null;
   organisationId: string | null;
   /** Why it is (or last was) on hold. The pharmacy sees that reason's wording. Kept after the hold is lifted. */
   holdReason: OnboardingHoldReason | null;
@@ -475,6 +483,8 @@ export type PharmacyOnboardingRequestView = {
 
 export type PartnerTermsAcceptanceView = {
   termsVersion: string;
+  /** The Privacy Notice version confirmed with it; null for signatures from before it was asked for. */
+  privacyVersion?: string | null;
   signerName: string;
   signerRole: string;
   signerEmail: string;
@@ -503,11 +513,36 @@ export type ActivatedPharmacyOnboarding = {
   primaryColour: string;
 };
 
-export function submitCuraleafAccountForm(input: Record<string, string>) {
+/** The Curaleaf account form as sent: its answers, the signer's position and the CBPM declaration, ticked. */
+export type CuraleafAccountSubmission = {
+  [field: string]: string | boolean;
+  signerPosition: string;
+  cbpmDeclaration: true;
+};
+
+export function submitCuraleafAccountForm(input: CuraleafAccountSubmission) {
   return apiRequest<{ id: string; status: PharmacyOnboardingRequestView['status'] }>('/v1/public/pharmacy-onboarding-requests', {
     method: 'POST',
     body: JSON.stringify(input),
   });
+}
+
+/** Curaleaf's Customer CBPM Order Declaration, word for word, as the server holds it. */
+export type CbpmDeclarationText = {
+  revision: string;
+  title: string;
+  intro: string;
+  principles: string[];
+  declarationsHeading: string;
+  /** The opening line around the signer's name and the registered company name. */
+  opening: { beforeName: string; beforeCompany: string; afterCompany: string };
+  declarations: string[];
+  acknowledgmentHeading: string;
+  acknowledgment: string;
+};
+
+export function getCbpmDeclaration() {
+  return apiRequest<CbpmDeclarationText>('/v1/public/pharmacy-onboarding/cbpm-declaration', { skipGetCache: true });
 }
 
 /** Accepting the Partner Terms is what sends the Curaleaf application. A retry sends nothing twice. */
@@ -518,7 +553,8 @@ export function acceptPartnerTerms(input: {
   signerRoleOther?: string;
   signerEmail: string;
   signerGphcNumber: string;
-  authorised: true;
+  termsAccepted: true;
+  privacyRead: true;
   pharmsmartTicket?: string;
 }) {
   return apiRequest<{ acceptedAt: string; termsVersion: string }>('/v1/public/pharmacy-onboarding-terms', {
@@ -866,6 +902,8 @@ export interface BranchOnboardingView {
   termsRequired?: boolean;
   /** The version to sign while on. */
   currentTerms?: { documentId: string; version: string } | null;
+  /** The Privacy Notice version confirmed with it. */
+  currentPrivacy?: { documentId: string; version: string } | null;
   /** Signed the current version (always true while the Terms are off). */
   termsAccepted: boolean;
   termsAcceptedAt: string | null;
@@ -877,6 +915,26 @@ export function getBranchOnboarding() {
   return apiRequest<BranchOnboardingView>('/v1/portal/pharmacy/onboarding');
 }
 
+export type BranchOnboardingDocumentKind = 'curaleaf-account' | 'cbpm-declaration';
+/** What the branch signed with its Curaleaf form. `available` is false when there is no copy (a declaration from before December 2026). */
+export interface BranchOnboardingDocument {
+  kind: BranchOnboardingDocumentKind;
+  title: string;
+  available: boolean;
+  signedOn?: string | null;
+  declaredAt?: string | null;
+  revision?: string | null;
+}
+
+export function getBranchOnboardingDocuments() {
+  return apiRequest<{ documents: BranchOnboardingDocument[] }>('/v1/portal/pharmacy/onboarding/documents', { skipGetCache: true });
+}
+
+/** One of the branch's own onboarding documents, as a blob URL. */
+export function openBranchOnboardingDocument(kind: BranchOnboardingDocumentKind) {
+  return fetchAdminFile(`/v1/portal/pharmacy/onboarding/documents/${encodeURIComponent(kind)}/file`, 'The document could not be opened.');
+}
+
 /** Portal: a branch with no accepted Terms accepts them before Worldpay. The branch comes from the session. */
 export function acceptBranchPartnerTerms(input: {
   signerName: string;
@@ -884,7 +942,8 @@ export function acceptBranchPartnerTerms(input: {
   signerRoleOther?: string;
   signerEmail: string;
   signerGphcNumber: string;
-  authorised: true;
+  termsAccepted: true;
+  privacyRead: true;
 }) {
   return apiRequest<{ acceptedAt: string; termsVersion: string }>('/v1/portal/pharmacy/onboarding/terms', {
     method: 'POST',
@@ -909,7 +968,7 @@ export function listPharmacyOnboardingRequests() {
   return apiRequest<{ records: PharmacyOnboardingRequestView[]; worldpaySubmissions?: Array<{ gphcNumber: string; submittedAt: string }> }>('/v1/portal/admin/pharmacy-onboarding-requests');
 }
 
-export async function openPharmacyOnboardingFile(id: string, kind: 'filled-form' | 'licence') {
+export async function openPharmacyOnboardingFile(id: string, kind: 'filled-form' | 'licence' | 'cbpm-declaration') {
   const securityHeaders = securityTokenProvider ? await securityTokenProvider() : {};
   const response = await fetch(`${apiBaseUrl()}/v1/portal/admin/pharmacy-onboarding-requests/${encodeURIComponent(id)}/${kind}`, {
     credentials: 'include',
@@ -1056,19 +1115,31 @@ export interface OnboardingHoldMessage {
 
 // --- Partner Terms: an uploaded, versioned PDF, switched on by HHH admin ---
 
-/** Whether sign-up must ask for the Partner Terms, and the version it would ask for. */
+/** Which of the two documents signed together. */
+export type PartnerTermsDocumentKind = 'PARTNER_TERMS' | 'PRIVACY_NOTICE';
+export type PartnerDocumentChoice = 'terms' | 'privacy';
+
+/** Whether sign-up must ask for the Partner Terms and Privacy Notice, and their versions. */
 export function getPartnerTermsRequirement() {
-  return apiRequest<{ required: boolean; version: string | null }>('/v1/public/partner-terms', { skipGetCache: true });
+  return apiRequest<{ required: boolean; version: string | null; privacyVersion?: string | null }>('/v1/public/partner-terms', { skipGetCache: true });
 }
 
-/** The current Terms PDF for a pharmacy mid sign-up (only while its request still has to sign). */
-export function partnerTermsSignupFileUrl(onboardingRequestId: string) {
-  return `${apiBaseUrl()}/v1/public/partner-terms/file?request=${encodeURIComponent(onboardingRequestId)}`;
+/**
+ * The current Partner Terms or Privacy Notice for a pharmacy mid sign-up, as a blob URL
+ * (only while its request still has to sign). Serving it logs the open; the Privacy
+ * Notice is refused (409 OPEN_TERMS_FIRST) until the Terms have been opened.
+ */
+export function openSignupPartnerDocument(onboardingRequestId: string, kind: PartnerDocumentChoice) {
+  return fetchAdminFile(
+    `/v1/public/partner-terms/file?request=${encodeURIComponent(onboardingRequestId)}&kind=${kind}`,
+    kind === 'privacy' ? 'The Privacy Notice could not be opened.' : 'The Partner Terms could not be opened.',
+  );
 }
 
 export interface PartnerTermsDocumentView {
   id: string;
   version: string;
+  kind: PartnerTermsDocumentKind;
   filename: string;
   sizeBytes: number;
   uploadedAt: string;
@@ -1086,18 +1157,21 @@ export interface PartnerTermsPharmacyStatus {
   name: string;
   gphcNumber: string;
   test: boolean;
-  status: 'signed' | 'skipped' | 'viewed' | 'not_seen';
+  /** open: a user has the gate open right now (holderName). */
+  status: 'signed' | 'open' | 'viewed' | 'not_seen';
   signedAt: string | null;
   signerName: string | null;
+  termsVersion: string | null;
+  privacyVersion: string | null;
   firstViewedAt: string | null;
-  skipCount: number;
-  lastSkippedAt: string | null;
+  holderName: string | null;
   reminderSentAt: string | null;
 }
 
 export interface PartnerTermsAdminView {
-  settings: { enabled: boolean; currentDocumentId: string | null };
+  settings: { enabled: boolean; currentDocumentId: string | null; currentPrivacyDocumentId: string | null };
   currentDocumentId: string | null;
+  currentPrivacyDocumentId: string | null;
   documents: PartnerTermsDocumentView[];
   pharmacies: PartnerTermsPharmacyStatus[];
 }
@@ -1106,11 +1180,11 @@ export function getAdminPartnerTerms() {
   return apiRequest<PartnerTermsAdminView>('/v1/portal/admin/partner-terms', { skipGetCache: true });
 }
 
-export function uploadPartnerTerms(file: File, version: string) {
+export function uploadPartnerTerms(file: File, version: string, kind: PartnerTermsDocumentKind = 'PARTNER_TERMS') {
   return apiRequest<PartnerTermsAdminView>('/v1/portal/admin/partner-terms/documents', {
     method: 'PUT',
     body: file,
-    headers: { 'Content-Type': 'application/pdf', 'X-Filename': encodeURIComponent(file.name), 'X-Version': encodeURIComponent(version) },
+    headers: { 'Content-Type': 'application/pdf', 'X-Filename': encodeURIComponent(file.name), 'X-Version': encodeURIComponent(version), 'X-Kind': kind },
   });
 }
 
@@ -1130,20 +1204,33 @@ export function setPartnerTermsEnabled(enabled: boolean) {
   return apiRequest<PartnerTermsAdminView>('/v1/portal/admin/partner-terms/settings', { method: 'PUT', body: JSON.stringify({ enabled }) });
 }
 
-/** The current Terms PDF for the signed-in pharmacy, as a blob URL. */
-export function openPharmacyPartnerTerms() {
-  return fetchAdminFile('/v1/portal/pharmacy/partner-terms/file', 'The Partner Terms could not be opened.');
+/**
+ * The current Partner Terms or Privacy Notice for the signed-in pharmacy, as a blob URL.
+ * Serving it logs the open for this user; the Privacy Notice is refused until the Terms are opened.
+ */
+export function openPharmacyPartnerTerms(kind: PartnerDocumentChoice = 'terms') {
+  return fetchAdminFile(
+    `/v1/portal/pharmacy/partner-terms/file?kind=${kind}`,
+    kind === 'privacy' ? 'The Privacy Notice could not be opened.' : 'The Partner Terms could not be opened.',
+  );
 }
 
-export function recordPartnerTermsViewed() {
-  return apiRequest<void>('/v1/portal/pharmacy/partner-terms/viewed', { method: 'POST', body: '{}' });
+/** The login gate: owed false (nothing to sign), or who holds it and what this user has opened. */
+export type PartnerTermsGateHold =
+  | { owed: false }
+  | { owed: true; held: boolean; holderName: string | null; termsOpened: boolean; privacyOpened: boolean };
+
+/** Claims the gate for this session, or refreshes the hold (a heartbeat). */
+export function holdPartnerTermsGate() {
+  return apiRequest<PartnerTermsGateHold>('/v1/portal/pharmacy/partner-terms/gate/hold', { method: 'POST', body: '{}' });
 }
 
-export function skipPartnerTerms() {
-  return apiRequest<void>('/v1/portal/pharmacy/partner-terms/skip', { method: 'POST', body: '{}' });
+/** Lets the next user in. `keepalive` lets it finish as the tab closes. */
+export function releasePartnerTermsGate(options: { keepalive?: boolean } = {}) {
+  return apiRequest<void>('/v1/portal/pharmacy/partner-terms/gate/release', { method: 'POST', body: '{}', keepalive: options.keepalive });
 }
 
-export interface SignedPartnerTerms { id: string; version: string; signerName: string; signedAt: string; hasCopy: boolean }
+export interface SignedPartnerTerms { id: string; version: string; privacyVersion?: string | null; signerName: string; signedAt: string; hasCopy: boolean }
 
 export function getPartnerTermsHistory() {
   return apiRequest<{ signed: SignedPartnerTerms[] }>('/v1/portal/pharmacy/partner-terms/history', { skipGetCache: true });
@@ -1346,10 +1433,11 @@ export function createPortalOrder(input: PortalOrderInput) {
   });
 }
 
+/** Only for an upload the user has just confirmed is redacted (the tick on the upload control). */
 export async function uploadPrescriptionFile(input: PrescriptionUploadRequest, file: File) {
   const target = await apiRequest<PrescriptionUploadTarget>('/v1/portal/prescription-files/upload-url', {
     method: 'POST',
-    body: JSON.stringify(input),
+    body: JSON.stringify({ ...input, redactionConfirmed: true }),
   });
   const response = await fetch(target.uploadUrl, {
     method: 'PUT',
@@ -1490,6 +1578,25 @@ export function setGoLiveChecklistItem(itemKey: string, done: boolean) {
 }
 export function getAdminGoLiveChecklist(organisationId: string) {
   return apiRequest<import('./goLiveChecklist').GoLiveChecklist>(`/v1/portal/admin/organisations/${encodeURIComponent(organisationId)}/go-live-checklist`, { skipGetCache: true });
+}
+
+/** Pharmacy portal footer links (brief 2.4): the Privacy Notice address and whether the sub-processors list is published. */
+export interface PharmacyPortalLinks {
+  privacyNoticeUrl: string | null;
+  /** No address, but a Privacy Notice PDF is published for the login gate: the footer opens that. */
+  privacyNoticePdf?: boolean;
+  subprocessorsPublished: boolean;
+}
+export function getPharmacyPortalLinks() {
+  return apiRequest<PharmacyPortalLinks>('/v1/portal/pharmacy/links', { skipGetCache: true });
+}
+export interface PharmacySubprocessors {
+  updatedAt: string | null;
+  entries: Array<{ name: string; purpose: string; dataLocation: string }>;
+}
+/** The published sub-processors list; 404 until admin publishes it. */
+export function getPharmacySubprocessors() {
+  return apiRequest<PharmacySubprocessors>('/v1/portal/pharmacy/subprocessors', { skipGetCache: true });
 }
 
 export function updateAdminPharmacySetupTask(
