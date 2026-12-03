@@ -117,6 +117,7 @@ function promptedBranches(organisations: OrganisationRecord[]) {
  * Admin:
  *   GET  /portal/admin/partner-terms                       switch, versions of both, per-pharmacy status for the current pair
  *   PUT  /portal/admin/partner-terms/documents             upload a draft (raw PDF; X-Filename, X-Version, X-Kind)
+ *   POST /portal/admin/partner-terms/documents/:id/discard  set a draft aside so its version name can be reused
  *   GET  /portal/admin/partner-terms/documents/:id/file
  *   POST /portal/admin/partner-terms/documents/:id/publish
  *   POST /portal/admin/partner-terms/documents/:id/withdraw only while nobody has signed it
@@ -273,6 +274,24 @@ export function createPortalPartnerTermsRouter(depsFor: (context: RequestContext
       await deps.content.write(PARTNER_TERMS_SETTINGS_KEY, next, scope.uid);
       await deps.audit({ scope, organisationId: null, event: 'partner_terms.published', recordType: 'PartnerTermsDocument', recordId: document.id, details: { kind: document.kind, version: document.version, enabled: next.enabled } }).catch(() => undefined);
       if (next.enabled) await queuePublishedComments(deps, document);
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.status(200).json(await adminView(deps));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // A draft Shay has reviewed and wants to replace: it is set aside (kept, marked
+  // withdrawn) so the corrected file can be uploaded under the same version name.
+  router.post('/portal/admin/partner-terms/documents/:id/discard', requireCsrf, requireStaff('admin'), async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const scope = assertPlatformScope(req.context!);
+      const deps = depsFor(req.context!);
+      const document = await deps.terms.findDocument(uuidParam.parse(req.params.id));
+      if (!document) throw new HttpError(404, 'That version could not be found.', 'NOT_FOUND');
+      if (document.publishedAt || document.withdrawnAt) throw new HttpError(409, 'Only a draft can be discarded. Withdraw a published version instead.', 'NOT_A_DRAFT');
+      await deps.terms.withdrawDocument(document.id, now(deps).toISOString(), scope.uid);
+      await deps.audit({ scope, organisationId: null, event: 'partner_terms.draft_discarded', recordType: 'PartnerTermsDocument', recordId: document.id, details: { kind: document.kind, version: document.version } }).catch(() => undefined);
       res.setHeader('Cache-Control', 'private, no-store');
       res.status(200).json(await adminView(deps));
     } catch (error) {

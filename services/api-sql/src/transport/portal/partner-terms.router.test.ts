@@ -13,6 +13,7 @@ test('Partner Terms admin routes are admin-only, pharmacy routes are the branch\
     'put /portal/admin/partner-terms/documents',
     'get /portal/admin/partner-terms/documents/:id/file',
     'post /portal/admin/partner-terms/documents/:id/publish',
+    'post /portal/admin/partner-terms/documents/:id/discard',
     'post /portal/admin/partner-terms/documents/:id/withdraw',
     'put /portal/admin/partner-terms/settings',
     'get /portal/pharmacy/partner-terms/file',
@@ -36,6 +37,8 @@ test('uploads are checked as PDFs within the size limit, a signed version cannot
   assert.match(source, /MAX_PARTNER_TERMS_PDF_BYTES/);
   assert.match(source, /hasAcceptances\(document\.id\)[\s\S]{0,200}'VERSION_SIGNED'/);
   assert.match(source, /'NO_PUBLISHED_VERSION'/);
+  // Only an unpublished draft can be discarded; a published one is withdrawn instead.
+  assert.match(source, /if \(document\.publishedAt \|\| document\.withdrawnAt\) throw new HttpError\(409, 'Only a draft can be discarded/);
   // The pharmacy's branch always comes from its session, never the request.
   assert.match(source, /assertTenantScope\(req\.context!\)[\s\S]{0,200}scope\.organisationId/);
 });

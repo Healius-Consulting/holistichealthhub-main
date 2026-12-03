@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Upload } from 'lucide-react';
+import { Download, Upload } from 'lucide-react';
 import { PdfPreview } from '../../components/PdfPreview';
 import { isLocalPortalPreview } from '../../dev/localPortalPreview';
 import {
   describeApiError,
+  discardPartnerTermsDraft,
   getAdminPartnerTerms,
   openAdminPartnerTerms,
   publishPartnerTerms,
@@ -19,7 +20,8 @@ import {
 /**
  * HHH admin: the Partner Terms and the Privacy Notice for pharmacy users, as uploaded
  * PDFs signed together at the login gate. For each: upload a version (a draft you can
- * preview), publish it to make it current. Switch the gate on once both are published.
+ * preview and download), discard a draft to replace it under the same version name,
+ * publish it to make it current. Switch the gate on once both are published.
  * A new published version of either brings the gate back for every pharmacy.
  */
 
@@ -46,7 +48,7 @@ const LOCAL_VIEW: PartnerTermsAdminView = {
 };
 
 function docState(document: PartnerTermsDocumentView, currentId: string | null) {
-  if (document.withdrawnAt) return { label: 'Withdrawn', tone: 'is-muted' };
+  if (document.withdrawnAt) return { label: document.publishedAt ? 'Withdrawn' : 'Discarded', tone: 'is-muted' };
   if (document.id === currentId) return { label: 'Current', tone: 'is-green' };
   if (document.publishedAt) return { label: 'Replaced', tone: 'is-muted' };
   return { label: 'Draft', tone: 'is-amber' };
@@ -191,7 +193,7 @@ function DocumentKindSection({ kind, title, short, view, busy, act, setError, pr
 }) {
   const [file, setFile] = useState<File | null>(null);
   const [version, setVersion] = useState('');
-  const [confirming, setConfirming] = useState<{ kind: 'publish' | 'withdraw'; id: string } | null>(null);
+  const [confirming, setConfirming] = useState<{ kind: 'publish' | 'withdraw' | 'discard'; id: string } | null>(null);
   const [preview, setPreview] = useState<{ id: string; url: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const currentId = kind === 'PRIVACY_NOTICE' ? view.currentPrivacyDocumentId : view.currentDocumentId;
@@ -218,6 +220,18 @@ function DocumentKindSection({ kind, title, short, view, busy, act, setError, pr
     }
   };
 
+  const download = async (document: PartnerTermsDocumentView) => {
+    try {
+      const url = await openAdminPartnerTerms(document.id);
+      const link = window.document.createElement('a');
+      link.href = url;
+      link.download = document.filename;
+      link.click();
+    } catch (cause) {
+      setError(describeApiError(cause, 'The PDF could not be downloaded.'));
+    }
+  };
+
   const finish = (label: string, work: () => Promise<PartnerTermsAdminView>, done: string) => {
     void act(busyKey(label), work, done).then(ok => { if (ok) setConfirming(null); });
   };
@@ -226,7 +240,10 @@ function DocumentKindSection({ kind, title, short, view, busy, act, setError, pr
     <section className="terms-admin__kind">
       <h4>{title}</h4>
       <div className="terms-admin__upload">
-        <p className="onb-settings__when">Upload a new version: a PDF, up to 10 MB. It is saved as a draft, and nothing changes for pharmacies until you publish it.</p>
+        <p className="onb-settings__when">
+          Upload a new version: a PDF, up to 10 MB. It is saved as a draft, and nothing changes for pharmacies until you publish it.
+          To change a draft, download it, edit it, discard the draft and upload the new file under the same version name.
+        </p>
         <div className="terms-admin__upload-row">
           <label className="wpa-field">
             <span className="wpa-field__label">Version name</span>
@@ -255,6 +272,8 @@ function DocumentKindSection({ kind, title, short, view, busy, act, setError, pr
                   </span>
                   <span className="wpa-inline">
                     <button type="button" className="btn btn-sm" onClick={() => void showPreview(document.id)}>{preview?.id === document.id ? 'Hide preview' : 'Preview'}</button>
+                    <button type="button" className="btn btn-sm" onClick={() => void download(document)}><Download size={13} aria-hidden="true" /> Download</button>
+                    {!document.publishedAt && !document.withdrawnAt ? <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => setConfirming({ kind: 'discard', id: document.id })}>Discard</button> : null}
                     {!document.publishedAt && !document.withdrawnAt ? <button type="button" className="btn btn-sm btn-primary" disabled={busy !== null} onClick={() => setConfirming({ kind: 'publish', id: document.id })}>Publish</button> : null}
                     {document.id === currentId && !document.signed ? <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => setConfirming({ kind: 'withdraw', id: document.id })}>Withdraw</button> : null}
                   </span>
@@ -269,6 +288,15 @@ function DocumentKindSection({ kind, title, short, view, busy, act, setError, pr
                     <span className="wpa-inline">
                       <button type="button" className="btn btn-sm" onClick={() => setConfirming(null)} disabled={busy !== null}>Cancel</button>
                       <button type="button" className="btn btn-sm btn-primary" onClick={() => finish('publish', () => publishPartnerTerms(document.id), `${short} ${document.version} published.`)} disabled={busy !== null}>{busy === busyKey('publish') ? 'Publishing…' : 'Yes, publish'}</button>
+                    </span>
+                  </div>
+                ) : null}
+                {confirming?.id === document.id && confirming.kind === 'discard' ? (
+                  <div className="wpa-banner is-amber terms-admin__confirm" role="alert">
+                    <span>Discard the {short} {document.version} draft? It was never published, so nothing changes for pharmacies. You can then upload a corrected file as {document.version}.</span>
+                    <span className="wpa-inline">
+                      <button type="button" className="btn btn-sm" onClick={() => setConfirming(null)} disabled={busy !== null}>Cancel</button>
+                      <button type="button" className="btn btn-sm btn-danger" onClick={() => finish('discard', () => discardPartnerTermsDraft(document.id), `${short} ${document.version} draft discarded. Upload the corrected file when it is ready.`)} disabled={busy !== null}>{busy === busyKey('discard') ? 'Discarding…' : 'Yes, discard'}</button>
                     </span>
                   </div>
                 ) : null}

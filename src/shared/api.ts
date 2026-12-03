@@ -1311,6 +1311,11 @@ export function publishPartnerTerms(documentId: string) {
   return apiRequest<PartnerTermsAdminView>(`/v1/portal/admin/partner-terms/documents/${encodeURIComponent(documentId)}/publish`, { method: 'POST', body: '{}' });
 }
 
+/** Sets an unpublished draft aside, so a corrected file can be uploaded under the same version name. */
+export function discardPartnerTermsDraft(documentId: string) {
+  return apiRequest<PartnerTermsAdminView>(`/v1/portal/admin/partner-terms/documents/${encodeURIComponent(documentId)}/discard`, { method: 'POST', body: '{}' });
+}
+
 export function withdrawPartnerTerms(documentId: string) {
   return apiRequest<PartnerTermsAdminView>(`/v1/portal/admin/partner-terms/documents/${encodeURIComponent(documentId)}/withdraw`, { method: 'POST', body: '{}' });
 }
