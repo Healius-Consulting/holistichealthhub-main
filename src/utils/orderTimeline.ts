@@ -424,8 +424,9 @@ function buildDispensingSteps(input: {
   const atClinic = Math.max(0, ordered - input.shipped);
   const inTransit = Math.max(0, input.shipped - input.received);
   const onShelf = Math.max(0, input.received - input.collected);
-  /** Partial progress uses n/max; a full bucket is just the count (not 2/2). */
-  const packCount = (n: number) => (ordered > 0 && n >= ordered ? String(ordered) : `${n}/${ordered}`);
+  /** Always name the unit: "1 of 2 packs" while partial, "2 packs" once the whole order is there. */
+  const packs = (n: number) => `${n} pack${n === 1 ? '' : 's'}`;
+  const packCount = (n: number) => (ordered > 0 && n >= ordered ? packs(ordered) : `${n} of ${packs(ordered)}`);
 
   const dispensedComplete = ordered > 0 && input.allocated >= ordered && atClinic === 0;
   const shippedComplete = ordered > 0 && input.shipped >= ordered;

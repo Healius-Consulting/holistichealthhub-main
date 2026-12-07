@@ -17964,8 +17964,9 @@ a.eligibility-brand__identity:focus-visible strong{ color: var(--green); }
 .order-crm-next-action .btn{ flex: 0 0 auto; }
 
 .order-crm-manual-payment{ display: grid; gap: 16px; margin-top: 16px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-surface); }
-.order-crm-manual-payment__fields{ display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.order-crm-manual-payment label:not(.payment-confirmation){ display: grid; gap: 8px; color: var(--text-secondary); font-size: 13px; font-weight: 600; }
+/* Fields align at the top and never stretch, so an error under one field does not grow or drop its neighbour. */
+.order-crm-manual-payment__fields{ display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 16px; }
+.order-crm-manual-payment label:not(.payment-confirmation){ display: grid; align-content: start; gap: 8px; color: var(--text-secondary); font-size: 13px; font-weight: 600; }
 .order-crm-manual-payment textarea{ min-height: 72px; resize: vertical; }
 .order-crm-manual-payment > .btn{ justify-self: end; }
 .order-field-error{ color: var(--color-danger); font-size: 12px; font-weight: 650; line-height: 1.4; }
@@ -22628,3 +22629,35 @@ html[data-theme='dark'] .wpa-optional.wpa-optional{ color: #c5d4cc; background: 
   .quote-review-panel__diffs strong,
   .order-activity-log__help
 ){ font-size: 13px; }
+
+/* ── Order phase layout (Stock Shipped first) ──────────────────────────────
+   What is happening, the one thing to do, then the tracker. Neutral surfaces:
+   the header chip and the primary button carry the colour. */
+.order-phase{ display: grid; gap: 16px; margin: 18px 16px 0; }
+.order-phase__now{ display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 0 4px; color: var(--text-primary); font-size: 16px; font-weight: 600; line-height: 1.5; }
+.order-phase__now > svg{ flex: 0 0 auto; margin-top: 3px; color: var(--tenant-primary); }
+.order-phase__now.is-overdue > svg{ color: var(--color-danger); }
+.order-parcel{ border: 1px solid var(--border); border-radius: 12px; background: var(--bg-surface); }
+.order-parcel__header{ display: grid; gap: 4px; padding: 18px 20px 0; }
+.order-parcel__header h3{ margin: 0; color: var(--text-primary); font-size: 15px; font-weight: 700; }
+.order-parcel__header p{ margin: 0; max-width: 62ch; color: var(--text-secondary); font-size: 13px; line-height: 1.45; }
+.order-parcel__list{ display: grid; gap: 8px; padding: 16px 20px 18px; }
+.order-parcel__list h4{ margin: 0; color: var(--text-secondary); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.order-parcel__list h4:not(:first-child){ margin-top: 8px; }
+.order-parcel__list ul{ display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elevated); }
+.order-parcel__list li{ display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 12px 14px; color: var(--text-primary); font-size: 14px; font-weight: 600; }
+.order-parcel__list li + li{ border-top: 1px solid var(--border); }
+.order-parcel__list li strong{ flex: 0 0 auto; font-size: 16px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.order-parcel__later{ border-style: dashed !important; background: transparent !important; }
+.order-parcel__later li{ color: var(--text-secondary); font-weight: 500; }
+.order-parcel__later li strong{ color: var(--text-secondary); font-size: 14px; font-weight: 650; }
+.order-parcel__later-note{ margin: 0; color: var(--text-secondary); font-size: 13px; }
+.order-parcel__footer{ display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px; border-top: 1px solid var(--border); }
+.order-parcel__footer > p{ margin: 0; min-width: 0; color: var(--text-secondary); font-size: 13px; line-height: 1.45; }
+.order-parcel__actions{ display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; flex: 0 0 auto; }
+.order-phase .order-stage-rail{ padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-surface); }
+@media (max-width: 640px){
+  .order-parcel__footer{ flex-direction: column; align-items: stretch; }
+  .order-parcel__actions{ flex-direction: column-reverse; }
+  .order-parcel__actions .btn{ justify-content: center; }
+}

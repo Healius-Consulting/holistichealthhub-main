@@ -113,7 +113,7 @@ test('a split order with collectable packs stays in the handout queue', () => {
   assert.equal(orderBoardLane({ order, stage }), 'ready');
   assert.equal(recordReadyToCollect({ order, stage }), true);
   // The split state is not lost — it moves onto the card.
-  assert.equal(orderSplitCardLabel({ order, stage }), '2/5 ready');
+  assert.equal(orderSplitCardLabel({ order, stage }), '2 of 5 packs ready');
 });
 
 test('partial collection with remainder awaiting dispatch sits with Curaleaf, not ready to collect', () => {
@@ -130,7 +130,7 @@ test('partial collection with remainder awaiting dispatch sits with Curaleaf, no
   assert.equal(orderBoardLane({ order, stage }), 'curaleaf');
   assert.equal(recordReadyToCollect({ order, stage }), false);
   assert.equal(orderBoardSection({ order, stage }, 'curaleaf', 'x').key, 'lab-accept');
-  assert.equal(orderSplitCardLabel({ order, stage }), '1/2 collected');
+  assert.equal(orderSplitCardLabel({ order, stage }), '1 of 2 packs collected');
 });
 
 test('split card label names the stage the fraction refers to', () => {
@@ -142,7 +142,7 @@ test('split card label names the stage the fraction refers to', () => {
       fulfilmentLines: [line({ ordered: 5, shipped: 4, received: 2, remaining: 1, allocated: 4 })],
     }],
   } as PatientOrder;
-  assert.equal(orderSplitCardLabel({ order: inTransit, stage: 'dispatched' }), '2/5 received');
+  assert.equal(orderSplitCardLabel({ order: inTransit, stage: 'dispatched' }), '2 of 5 packs received');
 
   const awaitingDispatch = {
     date: new Date(),
@@ -152,7 +152,7 @@ test('split card label names the stage the fraction refers to', () => {
       fulfilmentLines: [line({ ordered: 5, shipped: 2, received: 2, remaining: 3, allocated: 2 })],
     }],
   } as PatientOrder;
-  assert.equal(orderSplitCardLabel({ order: awaitingDispatch, stage: 'dispatched' }), '2/5 received');
+  assert.equal(orderSplitCardLabel({ order: awaitingDispatch, stage: 'dispatched' }), '2 of 5 packs received');
 
   const notSplit = {
     date: new Date(),

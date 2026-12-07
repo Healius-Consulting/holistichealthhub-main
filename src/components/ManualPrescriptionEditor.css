@@ -18,13 +18,14 @@
 .manual-rx-field-group > header span small { color: var(--text-tertiary); font-size: 7px; font-weight: 750; letter-spacing: .07em; }
 .manual-rx-field-group > header span strong { margin-top: 3px; color: var(--text-secondary); font-size: 9px; }
 .manual-rx-field-group > header span em { margin-top: 4px; color: var(--text-tertiary); font-size: 8px; font-style: normal; line-height: 1.35; }
-.manual-rx-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+/* Top-aligned and never stretched, so an error or help line under one field does not grow its neighbour. */
+.manual-rx-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 12px; }
 .manual-rx-field-group > .manual-rx-fields { padding: 13px 14px 14px; border-left: 1px solid var(--border); }
-.manual-rx-fields label { display: grid; gap: 6px; min-width: 0; }
+.manual-rx-fields label { display: grid; align-content: start; gap: 6px; min-width: 0; }
 .manual-rx-date-label { display: grid; gap: 6px; min-width: 0; }
 .manual-rx-fields label > span { color: var(--text-secondary); font-size: 11px; font-weight: 700; }
 .manual-rx-field-help { color: var(--text-tertiary); font-size: 9px; font-weight: 500; line-height: 1.4; }
-.manual-rx-field-error { color: var(--color-danger); font-size: 9px; font-weight: 650; line-height: 1.4; }
+.manual-rx-field-error { color: var(--color-danger); font-size: 12px; font-weight: 650; line-height: 1.4; }
 .manual-rx-date-field { display: grid; grid-template-columns: minmax(34px, .65fr) auto minmax(34px, .65fr) auto minmax(58px, 1fr); min-height: 38px; align-items: center; gap: 5px; background: transparent; }
 .manual-rx-date-field input { width: 100%; min-width: 0; min-height: 36px; padding: 7px 5px; border: 1px solid var(--border); border-radius: 7px; outline: 0; color: var(--text-primary); background: var(--bg-surface); font: inherit; font-size: 11px; font-variant-numeric: tabular-nums; text-align: center; }
 .manual-rx-date-field input:focus { border-color: var(--tenant-primary); box-shadow: 0 0 0 3px var(--tenant-primary-soft); }

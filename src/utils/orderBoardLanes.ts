@@ -220,21 +220,23 @@ export function orderCardTagLabel(label: string) {
  * One string that answers "where is this order?" for a split fulfilment, replacing the
  * old "Split 2/10" badge plus a stage-blind "Split Dispensed" pill. Counts are packs.
  */
+/** "1 of 2 packs": a bare 1/2 does not say what is being counted. */
+const ofPacks = (count: number, total: number) => `${count} of ${total} pack${total === 1 ? '' : 's'}`;
+
 export function orderSplitCardLabel(record: OrderLaneInput): string | null {
   const { order, stage } = record;
   if (!orderIsSplitFulfilment(order)) return null;
   const split = orderSplitPackSnapshot(order);
   const total = split.total;
 
-  // One idiom: a fraction plus the noun for the stage those packs reached. That is
-  // what the old "Split 0/10" badge was missing — the fraction never said of what —
-  // and it stays short enough to sit on one line in a lane card. The transit-versus-
-  // awaiting-dispatch breakdown lives in the tooltip and the record dialog.
-  if (stage === 'ready' && split.atPharmacy > 0) return `${split.atPharmacy}/${total} ready`;
-  if (split.atPharmacy > 0) return `${split.atPharmacy}/${total} received`;
-  if (split.collected > 0 && split.collected < total) return `${split.collected}/${total} collected`;
-  if (split.inTransit > 0) return `${split.inTransit}/${total} shipped`;
-  if (split.dispensedAtCuraleaf > 0 && split.awaitingDispense > 0) return `${split.dispensedAtCuraleaf}/${total} prepared`;
+  // One idiom: "N of M packs" plus the stage those packs reached, so the count always
+  // says what it counts. The transit-versus-awaiting-dispatch breakdown lives in the
+  // tooltip and the record dialog.
+  if (stage === 'ready' && split.atPharmacy > 0) return `${ofPacks(split.atPharmacy, total)} ready`;
+  if (split.atPharmacy > 0) return `${ofPacks(split.atPharmacy, total)} received`;
+  if (split.collected > 0 && split.collected < total) return `${ofPacks(split.collected, total)} collected`;
+  if (split.inTransit > 0) return `${ofPacks(split.inTransit, total)} shipped`;
+  if (split.dispensedAtCuraleaf > 0 && split.awaitingDispense > 0) return `${ofPacks(split.dispensedAtCuraleaf, total)} lab accepted`;
   return 'Split delivery';
 }
 

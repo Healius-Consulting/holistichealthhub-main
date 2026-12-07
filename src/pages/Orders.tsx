@@ -84,6 +84,7 @@ import {
   type OrderStage,
   type StageFilter,
 } from '../utils/orderStage';
+import { stockShippedPhase, type StockShippedPhase } from '../utils/stockShippedPhase';
 import {
   ORDER_BOARD_LANES,
   orderBoardLane,
@@ -1655,6 +1656,10 @@ function OrderDetail({ record, selectedPrescriptionId, onSelectPrescription, now
     const cat = state.catalogue.find(c => c.id === item.productId || (item.formulaId && c.formulaId === item.formulaId));
     return cat?.name ?? item.name ?? 'Curaleaf medicine';
   };
+  // Stock Shipped uses the five-part layout; every other phase keeps the older one for now.
+  const shippedPhase = selectedPrescription ? stockShippedPhase(selectedPrescription) : null;
+  const pillLabel = shippedPhase && selectedPrescription ? prescriptionStatusLabel(selectedPrescription) : headerStatusLabel;
+  const pillTone = shippedPhase ? (shippedPhase.stillWithCuraleafPacks > 0 ? 'partial' : selectedMeta.tone) : headerStatusTone;
 
   return (
     <article className={`order-crm-record order-crm-record--${selectedMeta.tone}`}>
@@ -1667,7 +1672,7 @@ function OrderDetail({ record, selectedPrescriptionId, onSelectPrescription, now
               <span className="order-crm-record__ref">{headerReference}</span>
             </div>
           </div>
-          <span className={`order-stage-pill order-tone--${headerStatusTone}`}>{headerStatusLabel}</span>
+          <span className={`order-stage-pill order-tone--${pillTone}`}>{pillLabel}</span>
         </div>
         <div className="order-crm-record__toolbar">
           <div className="order-crm-record__value">
@@ -1710,7 +1715,18 @@ function OrderDetail({ record, selectedPrescriptionId, onSelectPrescription, now
         />
       ) : null}
 
-      {selectedStage === 'awaiting-payment' || (selectedStage === 'paid' && !selectedDisplayOrder.prescriptions.every(prescription => Boolean(prescription.purchaseOrderId))) ? (
+      {shippedPhase && selectedPrescription ? (
+        <StockShippedPhaseView
+          order={order}
+          prescription={selectedPrescription}
+          phase={shippedPhase}
+          now={now}
+          busy={fulfilmentBusyRxId === selectedPrescription.id}
+          resolveProductName={resolveProductName}
+          onAccept={() => onConfirmDelivery(selectedPrescription, shippedPhase.shipmentId)}
+          onReportProblem={onChaseDelivery ? () => onChaseDelivery(selectedPrescription, shippedPhase.shipmentId) : undefined}
+        />
+      ) : selectedStage === 'awaiting-payment' || (selectedStage === 'paid' && !selectedDisplayOrder.prescriptions.every(prescription => Boolean(prescription.purchaseOrderId))) ? (
         <PrePlacementDeliveryGuidance now={now} />
       ) : !['collected', 'cancelled', 'rejected', 'archived'].includes(selectedStage) ? (
         <FulfilmentDeliveryStatus
@@ -1778,6 +1794,7 @@ function OrderDetail({ record, selectedPrescriptionId, onSelectPrescription, now
 
       <div className="order-crm-record__body">
         <section className="order-crm-main">
+          {shippedPhase ? null : <>
           <div className="order-crm-section-heading"><span><small>Prescription fulfilment</small><strong>{order.prescriptions.length} prescription{order.prescriptions.length === 1 ? '' : 's'}</strong></span><FileText size={16} /></div>
           {sharesLegacyPurchaseOrder ? (
             <p className="order-crm-legacy-po" role="note">These prescriptions currently share one Curaleaf purchase-order reference. New multi-Rx placements should create a separate Curaleaf order per prescription.</p>
@@ -1803,6 +1820,7 @@ function OrderDetail({ record, selectedPrescriptionId, onSelectPrescription, now
               onOpenHandout={(partial, shipmentId) => onOpenHandout(selectedPrescription, partial, shipmentId)}
             /> : null}
           </div>
+          </>}
 
           {stage === 'awaiting-payment' && order.payment.route === 'worldpay' ? (
             <div className="order-crm-next-action order-crm-next-action--waiting">
@@ -2726,6 +2744,119 @@ function PrescriptionSwitcher({ items, selectedPrescriptionId, onSelect }: {
   );
 }
 
+const packLabel = (count: number) => `${count} pack${count === 1 ? '' : 's'}`;
+
+/**
+ * Stock Shipped, in the five-part order layout: what is happening, the one thing to do,
+ * then the tracker. Status lives on the header chip; details sit in Order details below.
+ */
+function StockShippedPhaseView({ order, prescription, phase, now, busy, resolveProductName, onAccept, onReportProblem }: {
+  order: PatientOrder;
+  prescription: Prescription;
+  phase: StockShippedPhase;
+  now: Date;
+  busy: boolean;
+  resolveProductName: (item: { name?: string; productId: string; formulaId?: string }) => string;
+  onAccept: () => void;
+  onReportProblem?: () => void;
+}) {
+  const guidance = deliveryGuidanceForOrder({ ...order, prescriptions: [prescription] });
+  const expectedBy = guidance ? formatDeliveryDate(guidance.windowEnd) : null;
+  const overdue = guidance ? londonDateKey(now) > guidance.windowEnd : false;
+  const split = phase.stillWithCuraleafPacks > 0;
+  const shipped = split
+    ? `${phase.arrivingPacks} of ${packLabel(phase.totalPacks)} ${phase.arrivingPacks === 1 ? 'is' : 'are'}`
+    : `${packLabel(phase.arrivingPacks)} ${phase.arrivingPacks === 1 ? 'is' : 'are'}`;
+  const happening = overdue && expectedBy
+    ? `${split ? `${phase.arrivingPacks} of ${packLabel(phase.totalPacks)}` : packLabel(phase.arrivingPacks)} ${phase.arrivingPacks === 1 ? 'was' : 'were'} due by ${expectedBy} and ${phase.arrivingPacks === 1 ? 'has' : 'have'} not been checked in.`
+    : `${shipped} with the courier${expectedBy ? `, expected by ${expectedBy}` : ''}.`;
+  const remainder = split
+    ? phase.stillWithCuraleafPacks === 1
+      ? 'The other pack is still with Curaleaf.'
+      : `The other ${phase.stillWithCuraleafPacks} packs are still with Curaleaf.`
+    : null;
+  const nameFor = (productId: string) => {
+    const item = prescription.items.find(candidate => candidate.productId === productId);
+    return item ? resolveProductName(item) : 'Curaleaf medicine';
+  };
+  const one = phase.arrivingPacks === 1;
+  // Same rule goods-in applies: before 15:00 on a working day the email goes now,
+  // otherwise it waits for 09:00 the next working day.
+  const email = collectionEmailNotice(now);
+  const emailWhen = email.immediate
+    ? 'straight away'
+    : `at ${new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hour12: false }).format(email.sendAt)} on ${new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', weekday: 'long', day: 'numeric', month: 'short' }).format(email.sendAt)}`;
+
+  return (
+    <section className="order-phase" aria-label="Stock shipped">
+      <p className={`order-phase__now${overdue ? ' is-overdue' : ''}`} role="status">
+        {overdue ? <AlertTriangle size={18} aria-hidden="true" /> : <Truck size={18} aria-hidden="true" />}
+        <span>{happening}{remainder ? ` ${remainder}` : ''}</span>
+      </p>
+
+      <div className="order-parcel">
+        <header className="order-parcel__header">
+          <h3>{overdue ? 'Has the parcel arrived?' : 'When the parcel arrives, check it'}</h3>
+          <p>{overdue
+            ? 'If it has, check it against this list before you accept it. If not, chase Curaleaf.'
+            : 'The medicine and number of packs should match this list, and the packaging should be sealed and undamaged.'}</p>
+        </header>
+
+        <div className="order-parcel__list">
+          <h4 id={`parcel-in-${prescription.id}`}>In this parcel</h4>
+          <ul aria-labelledby={`parcel-in-${prescription.id}`}>
+            {phase.arriving.map(line => (
+              <li key={line.productId}><span>{nameFor(line.productId)}</span><strong>{packLabel(line.packs)}</strong></li>
+            ))}
+          </ul>
+          {phase.stillToCome.length ? (
+            <>
+              <h4 id={`parcel-later-${prescription.id}`}>Not in this parcel</h4>
+              <ul className="order-parcel__later" aria-labelledby={`parcel-later-${prescription.id}`}>
+                {phase.stillToCome.map(line => (
+                  <li key={line.productId}><span>{nameFor(line.productId)}</span><strong>{packLabel(line.packs)}</strong></li>
+                ))}
+              </ul>
+              <p className="order-parcel__later-note">Curaleaf will send {phase.stillWithCuraleafPacks === 1 ? 'it' : 'them'} separately. This is not a short delivery.</p>
+            </>
+          ) : null}
+        </div>
+
+        <footer className="order-parcel__footer">
+          <p>When you accept, the patient is emailed {emailWhen} that {one ? 'it is' : 'they are'} ready to collect.</p>
+          <div className="order-parcel__actions">
+            {onReportProblem ? (
+              <button type="button" className="btn btn-secondary" onClick={onReportProblem}>
+                <PhoneCall size={14} aria-hidden="true" /> {overdue ? 'Not arrived' : 'Report a problem'}
+              </button>
+            ) : null}
+            <button type="button" className="btn btn-primary" disabled={busy} onClick={onAccept}>
+              <PackageCheck size={15} aria-hidden="true" />
+              {busy ? 'Recording delivery…' : `Accept delivery (${packLabel(phase.arrivingPacks)})`}
+            </button>
+          </div>
+        </footer>
+      </div>
+
+      <PrescriptionStageRail order={order} prescription={prescription} />
+    </section>
+  );
+}
+
+/**
+ * One tag per medicine line: where its packs are now. "Shipped" once every pack is on its
+ * way, "1 of 2 packs shipped" while part of it is, so a count always names what it counts.
+ */
+function productLineStatus(line: { orderedPacks: number; allocatedPacks: number; dispatchedPacks: number; receivedPacks: number; collectedPacks: number; cancelledRemainderPacks: number }): string {
+  const expected = Math.max(1, line.orderedPacks - line.cancelledRemainderPacks);
+  const stage = (count: number, done: string, partial: string) => (count >= expected ? done : `${count} of ${packLabel(expected)} ${partial}`);
+  if (line.collectedPacks > 0) return stage(line.collectedPacks, 'Collected', 'collected');
+  if (line.receivedPacks > 0) return stage(line.receivedPacks, 'Received', 'received');
+  if (line.dispatchedPacks > 0) return stage(line.dispatchedPacks, 'Shipped', 'shipped');
+  if (line.allocatedPacks > 0) return stage(line.allocatedPacks, 'Lab accepted', 'lab accepted');
+  return 'Awaiting Curaleaf';
+}
+
 function PrescriptionCard({ order, prescription, index, busy, onReceiptDraftChange, onConfirmDelivery, onManualPlace, onChaseCuraleaf, onOpenHandout }: {
   order: PatientOrder;
   prescription: Prescription;
@@ -2863,6 +2994,7 @@ function PrescriptionCard({ order, prescription, index, busy, onReceiptDraftChan
       consignmentPacks,
       receivedPacks,
       inTransitPacks,
+      collectedPacks: matchingLine?.collected ?? 0,
       awaitingDispatchPacks,
       cancelledRemainderPacks,
       remainingExpectedPacks,
@@ -2917,18 +3049,17 @@ function PrescriptionCard({ order, prescription, index, busy, onReceiptDraftChan
               <span>
                 <strong>{line.displayName}</strong>
                 <small>
-                  {line.orderedPacks} pack{line.orderedPacks === 1 ? '' : 's'}
+                  {packLabel(line.orderedPacks)}
                   {line.item.retail ? ` · ${money(lineRevenue(line.item))}` : ''}
-                  {placed ? ` · ${line.allocatedPacks > 0 ? `${line.allocatedPacks} allocated` : 'Awaiting clinic allocation'} · ${line.inTransitPacks} in transit · ${line.receivedPacks} arrived` : ''}
                 </small>
                 {line.quantityMismatch ? (
-                  <span className="mismatch-tag">PO reports {line.supplierReportedOrdered} pk (mismatch)</span>
+                  <span className="mismatch-tag">Curaleaf PO says {packLabel(line.supplierReportedOrdered ?? 0)}</span>
                 ) : null}
                 {line.cancelledRemainderPacks > 0 ? (
-                  <span className="order-rx-line-note">{line.cancelledRemainderPacks} pack{line.cancelledRemainderPacks === 1 ? '' : 's'} cancelled by Curaleaf</span>
+                  <span className="order-rx-line-note">{packLabel(line.cancelledRemainderPacks)} cancelled by Curaleaf</span>
                 ) : null}
               </span>
-              <span className="pack-qty-badge">{line.orderedPacks} pack{line.orderedPacks === 1 ? '' : 's'}</span>
+              {placed && !isCancelled ? <span className="pack-qty-badge">{productLineStatus(line)}</span> : null}
             </div>
           ))}
         </div>
