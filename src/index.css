@@ -7862,6 +7862,27 @@ html.modal-open .page-container{ overflow: hidden; }
   font-weight: 700;
 }
 
+/* Icon then name. The icon takes the lane's accent only where the header is already
+   tinted (Needs action, Ready To Collect); the name still says what the lane is. */
+.crm-lane__header .crm-lane__title{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.crm-lane__title svg{
+  flex: 0 0 auto;
+  color: var(--text-secondary);
+}
+
+.crm-lane--needs-action .crm-lane__title svg{
+  color: var(--color-danger);
+}
+
+.crm-lane--ready .crm-lane__title svg{
+  color: var(--color-success);
+}
+
 .crm-lane__header small{
   color: var(--text-tertiary);
   font-size: 11.5px;
@@ -8515,7 +8536,7 @@ html.modal-open .page-container{ overflow: hidden; }
 }
 .patient-order-lines thead th{
   color: var(--text-tertiary);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: .04em;
   text-transform: uppercase;
@@ -15048,14 +15069,22 @@ a.eligibility-brand__identity:focus-visible strong{ color: var(--green); }
 .order-crm-record__value > small{ color: var(--text-tertiary); font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
 .order-crm-record__value > strong{ color: var(--text-primary); font-size: 24px; font-weight: 650; letter-spacing: -.04em; }
 .order-crm-record__opened{ color: var(--text-secondary); font-size: 11px; font-weight: 550; }
-.order-crm-record__items{ display: grid; gap: 8px; min-width: 0; padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--border) 80%, transparent); }
+/* The medicines of the prescription chosen in the switcher, as the patient record lists them. */
+.order-crm-record__items{ display: grid; gap: 8px; min-width: 0; margin: 16px 16px 0; }
 .order-crm-record__items-head{ display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; }
 .order-crm-record__items-head > small{ color: var(--text-tertiary); font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
 .order-crm-record__items-head > span{ color: var(--text-secondary); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.order-crm-record__items ul{ display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
-.order-crm-record__items li{ display: flex; align-items: baseline; justify-content: space-between; gap: 4px 12px; min-width: 0; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-elevated); color: var(--text-primary); font-size: 14px; font-weight: 600; line-height: 1.35; }
-.order-crm-record__items li > span{ min-width: 0; overflow-wrap: anywhere; }
-.order-crm-record__items li strong{ flex: 0 0 auto; color: var(--text-secondary); font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Tables clip by default; this one lets a medicine's facts card hang below its row. Its
+   cells have no fill, so the rounded corners still read cleanly without clipping. */
+table.order-crm-record__lines{ overflow: visible !important; }
+.order-crm-record__lines :is(th, td){ vertical-align: middle; }
+/* The facts card sits inside the row's header cell; it keeps its own type, not the cell's. */
+.order-crm-record__lines .medicine-tip{ text-align: left; text-transform: none; letter-spacing: normal; font-weight: 500; }
+/* Without clipping, round the corner cells so their fill follows the table's corners. */
+.order-crm-record__lines thead tr > :first-child{ border-top-left-radius: 9px; }
+.order-crm-record__lines thead tr > :last-child{ border-top-right-radius: 9px; }
+.order-crm-record__lines tbody tr:last-child > :first-child{ border-bottom-left-radius: 9px; }
+.order-crm-record__lines tbody tr:last-child > :last-child{ border-bottom-right-radius: 9px; }
 .order-crm-legacy-po{
   margin: 0 0 12px;
   color: var(--text-secondary);
@@ -22862,4 +22891,71 @@ html[data-theme='dark'] .wpa-optional.wpa-optional{ color: #c5d4cc; background: 
   .confirm-dialog-backdrop{ padding: 12px; align-items: end; }
   .confirm-dialog footer{ flex-direction: column-reverse; }
   .confirm-dialog footer .btn{ width: 100%; justify-content: center; }
+}
+
+/* Hover or focus a medicine in an order to see its price and what it is. The card hangs
+   off the item, so moving the pointer onto it keeps it open; the padding bridges the gap. */
+.medicine-line{
+  position: relative;
+  min-height: 44px;
+  align-items: center !important;
+  cursor: help;
+  outline-offset: 2px;
+}
+.medicine-line:hover,
+.medicine-line:focus-visible{
+  border-color: var(--border-strong, var(--border));
+}
+.medicine-tip{
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 40;
+  display: block;
+  width: max-content;
+  max-width: min(340px, 86vw);
+  padding-top: 6px;
+  cursor: default;
+}
+.medicine-tip[hidden]{ display: none; }
+/* In a table cell the trigger is just the medicine's name, stacked over its strength. */
+.medicine-line.medicine-line--inline{
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start !important;
+  max-width: 100%;
+  border-radius: 6px;
+}
+.medicine-line .medicine-tip__card{
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  box-shadow: 0 10px 28px rgba(20, 32, 29, .16);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: normal;
+}
+.medicine-line .medicine-tip__name{
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.medicine-line .medicine-tip__row{
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+}
+.medicine-line .medicine-tip__row > span{ color: var(--text-secondary); }
+.medicine-line .medicine-tip__row > b{
+  color: var(--text-primary);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }

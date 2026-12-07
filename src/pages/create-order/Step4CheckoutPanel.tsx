@@ -375,7 +375,7 @@ export default function Step4CheckoutPanel({
                   <span>
                     {replacementPreview.carriesCharges
                       ? 'Dispensing and delivery, carried with the last prescription to leave the order'
-                      : `Dispensing ${money(replacementPreview.charges.dispensing.remainingPence / 100)} and delivery ${money(replacementPreview.charges.delivery.remainingPence / 100)} stay on ${orderReference(redoSourceOrder)} — still covering ${replacementPreview.siblings.filter(sibling => sibling.state === 'live').map(sibling => sibling.customerReference).join(', ') || 'its other prescription'}`}
+                      : sharedChargesHeldLabel(replacementPreview, orderReference(redoSourceOrder))}
                   </span>
                   <strong>{money(replacementPreview.carriedChargesPence / 100)}</strong>
                 </li>
@@ -464,4 +464,23 @@ export default function Step4CheckoutPanel({
       </div>
     </section>
   );
+}
+
+/**
+ * Why a replacement carries no shared charges. Only the charges the order actually made are
+ * named; new orders have no dispensing charge, so it is left out at £0.
+ */
+function sharedChargesHeldLabel(preview: import('../../shared/contracts').PrescriptionReplacementPreview, orderRef: string) {
+  const held = [
+    preview.charges.dispensing.remainingPence > 0 ? `dispensing ${money(preview.charges.dispensing.remainingPence / 100)}` : null,
+    preview.charges.delivery.remainingPence > 0 ? `delivery ${money(preview.charges.delivery.remainingPence / 100)}` : null,
+  ].filter((part): part is string => Boolean(part));
+  if (!held.length) return 'No dispensing or delivery charge to carry';
+  const refs = (state: string) => preview.siblings.filter(sibling => sibling.state === state).map(sibling => sibling.customerReference).join(', ');
+  const phrase = held.join(' and ');
+  const charges = `${phrase.charAt(0).toUpperCase()}${phrase.slice(1)} ${held.length === 1 ? 'stays' : 'stay'} on ${orderRef}`;
+  // The last prescription to leave takes them, unless part of the order already shipped.
+  if (refs('live')) return `${charges}, still covering ${refs('live')}`;
+  if (refs('cancelled_open')) return `${charges} until ${refs('cancelled_open')} is replaced or refunded`;
+  return `${charges}: part of the order already shipped, so they were earned`;
 }

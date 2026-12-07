@@ -94,6 +94,25 @@ export function orderPackTotals(order: PatientOrder) {
   }, { ordered: 0, shipped: 0, received: 0, collected: 0, remaining: 0 });
 }
 
+/**
+ * Curaleaf's lab has accepted packs for this prescription and they have not shipped yet:
+ * the order is being packed and waits for the courier. Curaleaf has no "packing" state;
+ * allocation is the signal (PO PROCESSING or FULLY_ALLOCATED, packsAllocatedCount > 0).
+ * A purchase order with nothing allocated beyond what already shipped is still awaiting
+ * the lab. Older records without pack lines fall back to an approved prescription.
+ */
+export function prescriptionWaitingToShip(prescription: PatientOrder['prescriptions'][number]) {
+  const lines = prescription.fulfilmentLines ?? [];
+  if (lines.length) return lines.some(line => Math.min(line.allocated ?? 0, line.ordered) > line.shipped);
+  const items = prescription.supplierItems ?? [];
+  if (items.length) return prescription.status === 'processing' && items.some(item => (item.packsAllocatedCount ?? 0) > 0);
+  return prescription.status === 'approved';
+}
+
+export function orderWaitingToShip(order: PatientOrder) {
+  return order.prescriptions.some(prescriptionWaitingToShip);
+}
+
 export function orderAllocatedPacks(order: PatientOrder) {
   return order.prescriptions.reduce((sum, prescription) => {
     const lines = prescription.fulfilmentLines ?? [];
@@ -189,7 +208,7 @@ export function prescriptionStatusLabel(prescription: OrderPrescription) {
     return 'Part Collected';
   }
   if (prescription.status === 'partially-received' && !hasCheckedInPacks && totals.shipped > 0) {
-    return prescription.dispatchStatus === 'partial' ? 'Part Stock Shipped' : 'Stock Shipped';
+    return prescription.dispatchStatus === 'partial' ? 'Part Stock Shipped' : 'Out for Delivery';
   }
   if (!prescription.placed && ['draft', 'awaiting-approval'].includes(prescription.status)) {
     return 'Waiting for Curaleaf';
@@ -198,12 +217,14 @@ export function prescriptionStatusLabel(prescription: OrderPrescription) {
     return totals.received < totals.ordered ? 'Part Ready To Collect' : 'Ready To Collect';
   }
 
+  // The board's words: accepted packs wait to be shipped; a shipped parcel is out for delivery.
+  const atLab = prescriptionWaitingToShip(prescription) ? 'Waiting to be Shipped' : 'Awaiting Lab Acceptance';
   return ({
     draft: 'Draft',
     'awaiting-approval': 'Waiting for Curaleaf',
-    processing: 'Curaleaf Lab Acceptance',
-    approved: 'Curaleaf Lab Acceptance',
-    dispatched: prescription.dispatchStatus === 'partial' ? 'Part Stock Shipped' : 'Stock Shipped',
+    processing: atLab,
+    approved: atLab,
+    dispatched: prescription.dispatchStatus === 'partial' ? 'Part Stock Shipped' : 'Out for Delivery',
     'partially-received': 'Part Stock Received',
     received: 'Stock Received',
     ready: 'Ready To Collect',
@@ -232,8 +253,7 @@ export function orderFulfilmentHeadline(order: PatientOrder): OrderFulfilmentHea
   const displayLabel = (prescription: OrderPrescription) => {
     const label = prescriptionStatusLabel(prescription);
     return ({
-      'Part Stock Shipped': 'Stock Shipped',
-      'Stock Shipped': 'Stock Shipped',
+      'Part Stock Shipped': 'Out for Delivery',
       'Part Stock Received': 'Stock Received',
       'Stock Received': 'Stock Received',
       'Part Ready To Collect': 'Ready To Collect',
@@ -373,6 +393,16 @@ export function orderRequiresCuraleafCancel(order: PatientOrder): boolean {
   });
 }
 
+/**
+ * The patient's money is still held after a cancellation: HHH's own cancel writes
+ * `refund_required`, and the Curaleaf poller writes `resolution_required` when Curaleaf
+ * cancels the purchase order. Either way the pharmacy replaces or refunds.
+ */
+export function cancellationRefundDue(order: Pick<PatientOrder, 'cancellation'>) {
+  const status = order.cancellation?.status;
+  return status === 'refund_required' || status === 'resolution_required';
+}
+
 /** HHH started cancel/refund while Rocky still has a live PO or accepted prescription. */
 export function orderAwaitingCuraleafCancel(order: PatientOrder): boolean {
   if (!orderRequiresCuraleafCancel(order)) return false;
@@ -390,7 +420,7 @@ export function orderAwaitingCuraleafCancel(order: PatientOrder): boolean {
  */
 function supplierCancelled(order: PatientOrder) {
   return order.unresolvedReason === 'cancelled'
-    || order.cancellation?.status === 'refund_required'
+    || cancellationRefundDue(order)
     || order.curaleafCancellation?.status === 'confirmed'
     || order.prescriptions.some(rx => rx.status === 'cancelled' || rx.purchaseOrderState === 'CANCELLED');
 }
@@ -406,7 +436,7 @@ export function orderCancellationResolution(order: PatientOrder): CancellationRe
 
   const supplierActionOutstanding = ['contact_required', 'awaiting_confirmation'].includes(order.curaleafCancellation?.status ?? '')
     || ['curaleaf_contact_required', 'awaiting_curaleaf_confirmation'].includes(order.cancellation?.status ?? '');
-  const refundActionOutstanding = order.cancellation?.status === 'refund_required'
+  const refundActionOutstanding = cancellationRefundDue(order)
     || Boolean(order.refund)
     || order.payment.status === 'paid';
 

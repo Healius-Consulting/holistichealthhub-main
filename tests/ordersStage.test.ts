@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { hasDispatchedRemainder, orderAwaitingSupplierShipmentProductNames, orderAwaitingCuraleafCancel, orderCancellationResolution, orderFulfilmentHeadline, orderHasInTransitPacks, orderHasPartialCollection, orderHasPartialCuraleafDispense, orderHasPartialPharmacyReceipt, orderHasUncollectedReceivedPacks, orderIsSplitFulfilment, orderPaymentAllowsManualCancellation, orderRequiresCuraleafCancel, orderSplitPackSnapshot, orderStage, prescriptionStatusChipTone, prescriptionStatusLabel, stageMatchesFilter, unpaidCancellationConfirmation, type OrderStage, type StageFilter } from '../src/utils/orderStage.ts';
+import { cancellationRefundDue, hasDispatchedRemainder, orderAwaitingSupplierShipmentProductNames, orderAwaitingCuraleafCancel, orderCancellationResolution, orderFulfilmentHeadline, orderHasInTransitPacks, orderHasPartialCollection, orderHasPartialCuraleafDispense, orderHasPartialPharmacyReceipt, orderHasUncollectedReceivedPacks, orderIsSplitFulfilment, orderPaymentAllowsManualCancellation, orderRequiresCuraleafCancel, orderSplitPackSnapshot, orderStage, prescriptionStatusChipTone, prescriptionStatusLabel, stageMatchesFilter, unpaidCancellationConfirmation, type OrderStage, type StageFilter } from '../src/utils/orderStage.ts';
 import type { PatientOrder } from '../src/context/AppContext.tsx';
 
 const taxonomy: Array<[OrderStage, StageFilter]> = [
@@ -58,6 +58,12 @@ test('cancelled orders distinguish outstanding work from closed outcomes', () =>
   assert.equal(orderCancellationResolution({ ...base, payment: { status: 'cancelled', paidAt: null }, cancellation: { status: 'cancelled' }, refund: undefined } as PatientOrder), 'resolved');
   assert.equal(orderCancellationResolution({ ...base, payment: { status: 'paid' }, cancellation: { status: 'refund_required' } } as PatientOrder), 'needs-action');
   assert.equal(orderCancellationResolution({ ...base, payment: { status: 'paid' }, cancellation: { status: 'refund_required' }, refund: { status: 'completed' } } as PatientOrder), 'refunded');
+  // What the Curaleaf poller writes when Curaleaf cancels: the money is still held, the same as refund_required.
+  assert.equal(orderCancellationResolution({ ...base, payment: { status: 'paid' }, cancellation: { status: 'resolution_required' } } as PatientOrder), 'needs-action');
+  assert.equal(cancellationRefundDue({ cancellation: { status: 'resolution_required' } } as PatientOrder), true);
+  assert.equal(cancellationRefundDue({ cancellation: { status: 'refund_required' } } as PatientOrder), true);
+  assert.equal(cancellationRefundDue({ cancellation: { status: 'curaleaf_contact_required' } } as PatientOrder), false);
+  assert.equal(cancellationRefundDue({} as PatientOrder), false);
   assert.equal(orderCancellationResolution({
     ...base,
     payment: { status: 'paid' },
@@ -117,7 +123,7 @@ test('mixed ready and in-flight prescriptions prioritise collectable packs', () 
   assert.deepEqual(orderFulfilmentHeadline(order), {
     label: 'Split fulfilment',
     mixedPrescriptions: true,
-    prescriptionSummaries: ['Prescription 1: Curaleaf Lab Acceptance', 'Prescription 2: Ready To Collect', 'Prescription 3: Stock Shipped'],
+    prescriptionSummaries: ['Prescription 1: Awaiting Lab Acceptance', 'Prescription 2: Ready To Collect', 'Prescription 3: Out for Delivery'],
   });
 });
 
@@ -125,9 +131,12 @@ test('order header uses one stable prescription stage and reserves split deliver
   const uniform = {
     date: new Date(),
     payment: { status: 'paid' },
-    prescriptions: [{ status: 'processing' }, { status: 'approved' }, { status: 'processing' }],
+    prescriptions: [{ status: 'processing' }, { status: 'processing' }, { status: 'processing' }],
   } as PatientOrder;
-  assert.equal(orderFulfilmentHeadline(uniform)?.label, 'Curaleaf Lab Acceptance');
+  assert.equal(orderFulfilmentHeadline(uniform)?.label, 'Awaiting Lab Acceptance');
+  // An approved prescription with no pack lines yet counts as accepted by the lab.
+  const accepted = { ...uniform, prescriptions: [{ status: 'approved' }, { status: 'approved' }] } as PatientOrder;
+  assert.equal(orderFulfilmentHeadline(accepted)?.label, 'Waiting to be Shipped');
 
   const splitDelivery = {
     date: new Date(),
@@ -486,7 +495,7 @@ test('a CANCELLED purchase order is labelled cancelled even if rx status lagged'
   assert.equal(prescriptionStatusChipTone(prescription), 'cancelled');
 });
 
-test('prescription chips use the same Stock Shipped and Stock Received language as the order pills', () => {
+test('prescription chips use the board wording: Out for Delivery and Stock Received', () => {
   const inTransit = {
     status: 'dispatched',
     dispatchStatus: 'complete',
@@ -504,7 +513,7 @@ test('prescription chips use the same Stock Shipped and Stock Received language 
     items: [],
     fulfilmentLines: [],
   } as PatientOrder['prescriptions'][number];
-  assert.equal(prescriptionStatusLabel(inTransit), 'Stock Shipped');
+  assert.equal(prescriptionStatusLabel(inTransit), 'Out for Delivery');
   assert.equal(prescriptionStatusLabel(partInTransit), 'Part Stock Shipped');
   assert.equal(prescriptionStatusLabel(checkedIn), 'Stock Received');
   assert.equal(prescriptionStatusLabel({

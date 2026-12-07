@@ -36,6 +36,7 @@ import { curaleafPlacementUnlocked, snapshotQuoteFromCatalogue } from '../../uti
 import { formatPatientDob } from '../../utils/patientDob';
 import { canCreateOrderForPatient, canLinkPatientOnOrderDraft } from '../../utils/patientOrderEligibility';
 import { discountFloorError, discountPence } from '../../utils/commercial';
+import { demoPrescriptionReplacementPreview } from '../../utils/demoPrescriptionResolution';
 import { MAX_PRESCRIPTION_FILE_BYTES, isPersistedPrescriptionFileId, resolvePrescriptionContentType } from '../../utils/prescriptionFile';
 import { draftAllowsAdditionalPrescriptions } from '../../utils/replacementPrescriptionCopy';
 import { draftPrescriptionClientKey, flattenPrescriptionLines } from './prescriptionLineOwnership';
@@ -99,12 +100,28 @@ export default function CreateOrderPage() {
         if (!current) return;
         setReplacementPreview(preview);
         // The replacement never re-charges dispensing or delivery; it shows what the source still carries.
-        dispatch({ type: 'SET_ORDER_DISPENSING_FEE', orderId: replacementDraftId, amount: preview.carried.dispensingPence / 100 });
-        dispatch({ type: 'SET_ORDER_PHARMACY_DELIVERY', orderId: replacementDraftId, amount: preview.carried.deliveryPence / 100 });
+        dispatch({ type: 'SET_REPLACEMENT_CARRIED_CHARGES', orderId: replacementDraftId, dispensingPence: preview.carried.dispensingPence, deliveryPence: preview.carried.deliveryPence });
       })
       .catch(error => { if (current) setReplacementPreviewError(error instanceof Error ? error.message : 'The carry-over could not be prepared.'); });
     return () => { current = false; };
   }, [replacementSourceBackendId, replacementPrescriptionBackendId, replacementDraftId, replacementPreviewNonce, dispatch, sandboxPortal]);
+  // Demo and local preview have no server, so the carry-over is worked out from the source
+  // order by the same rule: only this prescription's unshipped medicines, and the shared
+  // charges only when it is the last prescription to leave the order.
+  const replacementOriginalRxId = activeOrder?.redoContext?.isPaidRedo ? activeOrder.redoContext.originalPrescriptionId : undefined;
+  const sandboxReplacementPreview = useMemo(() => {
+    if (!sandboxPortal || !activeOrder?.redoContext?.isPaidRedo || !redoSourceOrder) return null;
+    const sourceRx = redoSourceOrder.prescriptions.find(rx => rx.id === replacementOriginalRxId)
+      ?? (redoSourceOrder.prescriptions.length === 1 ? redoSourceOrder.prescriptions[0] : undefined);
+    return sourceRx ? demoPrescriptionReplacementPreview(redoSourceOrder, sourceRx) : null;
+  }, [sandboxPortal, activeOrder?.redoContext?.isPaidRedo, redoSourceOrder, replacementOriginalRxId]);
+  const sandboxCarriedDispensingPence = sandboxReplacementPreview?.carried.dispensingPence;
+  const sandboxCarriedDeliveryPence = sandboxReplacementPreview?.carried.deliveryPence;
+  useEffect(() => {
+    if (replacementDraftId == null || sandboxCarriedDispensingPence === undefined || sandboxCarriedDeliveryPence === undefined) return;
+    dispatch({ type: 'SET_REPLACEMENT_CARRIED_CHARGES', orderId: replacementDraftId, dispensingPence: sandboxCarriedDispensingPence, deliveryPence: sandboxCarriedDeliveryPence });
+  }, [replacementDraftId, sandboxCarriedDispensingPence, sandboxCarriedDeliveryPence, dispatch]);
+  const carryOverPreview = sandboxPortal ? sandboxReplacementPreview : replacementPreview;
   const patient = activeOrder?.patientId ? organisationPatients.find(candidate => candidate.id === activeOrder.patientId) ?? null : null;
   const [selectedRxId, setSelectedRxId] = useState<number | null>(null);
   const [changingPatient, setChangingPatient] = useState(false);
@@ -398,7 +415,7 @@ export default function CreateOrderPage() {
   const quoteGateComplete = !requiresLiveCuraleafEvidence || quoteAvailable;
   const paidRedo = Boolean(activeOrder?.redoContext?.isPaidRedo);
   const paymentRouteReady = paidRedo || selectedPaymentRoute === 'manual' || canUseWorldpay;
-  const carriedOverAmount = replacementPreview ? replacementPreview.transferPence / 100 : redoSourceOrder?.payment.amount ?? 0;
+  const carriedOverAmount = carryOverPreview ? carryOverPreview.transferPence / 100 : redoSourceOrder?.payment.amount ?? 0;
   const paidRedoAmountDifference = activeOrder?.redoContext?.isPaidRedo && redoSourceOrder
     ? Math.round((orderRevenue(activeOrder) - carriedOverAmount) * 100) / 100
     : 0;
@@ -710,7 +727,8 @@ export default function CreateOrderPage() {
           };
         }));
         const dispensingFeePence = 0;
-        const pharmacyDeliveryPence = Math.round((activeOrder.pharmacyDelivery || 0) * 100);
+        // A paid replacement's charges are set by the server from what the source carries.
+        const pharmacyDeliveryPence = paidRedo ? 0 : Math.round((activeOrder.pharmacyDelivery || 0) * 100);
         const discountPenceAmount = Math.round(discountPounds * 100);
         const medicineTotalPence = Math.max(0, Math.round(medicinePounds * 100) - discountPenceAmount);
         const totalPence = medicineTotalPence + pharmacyDeliveryPence;
@@ -829,8 +847,22 @@ export default function CreateOrderPage() {
           dispatch({ type: 'ADD_TOAST', message: 'Order saved. Confirm the pharmacy payment before sending its prescriptions to Curaleaf.', toastType: 'success' });
         }
       } else if (paidRedo) {
-        dispatch({ type: 'CARRY_OVER_PAYMENT', orderId: activeOrder.id, sourceOrderId: activeOrder.redoContext!.originalOrderId, sourcePrescriptionBackendId: activeOrder.redoContext!.originalPrescriptionBackendId, sourceResolved: redoSourceOrder ? redoSourceOrder.prescriptions.length <= 1 : true });
-        dispatch({ type: 'ADD_TOAST', message: 'Demo payment carry-over recorded. No second payment request was created.', toastType: 'info' });
+        dispatch({
+          type: 'CARRY_OVER_PAYMENT',
+          orderId: activeOrder.id,
+          sourceOrderId: activeOrder.redoContext!.originalOrderId,
+          carriedPence: sandboxReplacementPreview?.transferPence,
+          carriedChargesPence: sandboxReplacementPreview?.carriedChargesPence,
+          sourcePrescriptionBackendId: activeOrder.redoContext!.originalPrescriptionBackendId,
+          sourceResolved: sandboxReplacementPreview ? sandboxReplacementPreview.sourceResolvedAfter : redoSourceOrder ? redoSourceOrder.prescriptions.length <= 1 : true,
+        });
+        dispatch({
+          type: 'ADD_TOAST',
+          message: sandboxReplacementPreview && !sandboxReplacementPreview.sourceResolvedAfter
+            ? `Demo carry-over: ${money(sandboxReplacementPreview.transferPence / 100)} moved to the replacement. The other prescription keeps the rest of the payment.`
+            : 'Demo payment carry-over recorded. No second payment request was created.',
+          toastType: 'info',
+        });
       } else if (selectedPaymentRoute === 'worldpay') {
         if (!canUseWorldpay) return;
         dispatch({ type: 'SEND_PAYMENT_LINK', orderId: activeOrder.id });
@@ -1369,7 +1401,7 @@ export default function CreateOrderPage() {
                   paidRedo={paidRedo}
                   paidRedoAmountMatches={paidRedoAmountMatches}
                   paidRedoAmountDifference={paidRedoAmountDifference}
-                  replacementPreview={replacementPreview}
+                  replacementPreview={carryOverPreview}
                   replacementPreviewError={replacementPreviewError}
                   onRetryReplacementPreview={() => setReplacementPreviewNonce(value => value + 1)}
                   wholesaleKnown={wholesaleKnown}

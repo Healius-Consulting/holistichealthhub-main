@@ -1,5 +1,5 @@
 import { formatUkDate, formatUkDateTime, formatUkDayDate } from '../utils/ukDates';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { curaleafDeliveryGuidance } from '@hhh/domain/delivery';
 import { collectionEmailNotice } from '@hhh/domain/collection-window';
@@ -39,6 +39,7 @@ import {
   rxRevenue,
   useApp,
   type CRMPatient,
+  type LineItem,
   type ManualTender,
   type PatientOrder,
   type PaymentStatus,
@@ -46,9 +47,11 @@ import {
 } from '../context/AppContext';
 import { useModalFocus } from '../accessibility/useModalFocus';
 import { isLocalPortalPreview } from '../dev/localPortalPreview';
+import { medicineFacts } from '../utils/medicineFacts';
 import { isOpenPharmacyWorkspace } from '../training/workspace';
 import { ApiRequestError, confirmPortalOrderRefund, createPortalOrderRefund, getPrescriptionFileDownloadUrl, handoutPortalOrder, placePrescriptionManually, recordPortalGoodsReceipt, recordPortalManualPayment, requestPortalOrderCancellation, resolvePortalQuoteReview, resendWorldpayPaymentLink } from '../shared/api';
 import { PrescriptionRefundPanel } from './orders/PrescriptionRefundPanel';
+import OrderLinesTable from '../components/OrderLinesTable';
 import { OrderRefundDialog } from './orders/OrderRefundDialog';
 import { catalogFromPatientOrder, type RefundRequestInput } from '../utils/orderRefundCatalog';
 import { composeRefund } from '../utils/refundComposition';
@@ -57,6 +60,7 @@ import { prescriptionReference } from '../utils/orderReference';
 import { compactPatientName } from '../utils/patientName';
 import { canCreateOrderForPatient } from '../utils/patientOrderEligibility';
 import {
+  cancellationRefundDue,
   orderCancellationResolution,
   orderFulfilmentHeadline,
   orderPaymentAllowsManualCancellation,
@@ -78,6 +82,7 @@ import { orderPhase, supplierCancelledAfterCall, type OrderPhase, type OrderPhas
 import {
   ORDER_BOARD_LANES,
   orderBoardLane,
+  orderBoardStatusLabel,
   orderCardStageLabel,
   orderBoardSection,
   orderBoardSlug,
@@ -146,8 +151,8 @@ const STAGE_META: Record<OrderStage, { label: string; description: string; tone:
   'awaiting-payment': { label: 'Awaiting Payment', description: 'Payment link active with patient', tone: 'warning', icon: Clock3 },
   paid: { label: 'Awaiting Placement', description: 'Payment cleared; ready for Curaleaf placement', tone: 'paid', icon: CreditCard },
   'curaleaf-pending': { label: 'Curaleaf Review', description: 'Prescription in pharmacist validation queue', tone: 'curaleaf-review', icon: CircleDot },
-  'curaleaf-approved': { label: 'Curaleaf Lab Acceptance', description: 'Order accepted by Curaleaf; clinic allocating packs', tone: 'curaleaf-picking', icon: Package },
-  dispatched: { label: 'Stock Shipped', description: 'Dispatched with courier to the pharmacy', tone: 'dispatched', icon: Truck },
+  'curaleaf-approved': { label: 'Curaleaf Lab Acceptance', description: 'Purchase order with Curaleaf’s lab', tone: 'curaleaf-picking', icon: Package },
+  dispatched: { label: 'Out for Delivery', description: 'Shipped by Curaleaf and with the courier to the pharmacy', tone: 'dispatched', icon: Truck },
   delivered: { label: 'Stock Received', description: 'Arrived at pharmacy; not yet ready to collect', tone: 'delivered', icon: PackageCheck },
   ready: { label: 'Ready To Collect', description: 'Verified by pharmacy; patient notified', tone: 'ready', icon: Package },
   collected: { label: 'Collected', description: 'Medicine collected by the patient', tone: 'collected', icon: Check },
@@ -224,7 +229,7 @@ function recordMatchesFilter(record: OrderRecord, filter: StageFilter) {
 
 function recordStageMeta(record: OrderRecord) {
   const resolution = orderCancellationResolution(record.order);
-  const refundDue = record.order.refund?.status === 'pending_confirmation' || record.order.cancellation?.status === 'refund_required';
+  const refundDue = record.order.refund?.status === 'pending_confirmation' || cancellationRefundDue(record.order);
   // Until a refund is started, staff can still replace the order from the paid balance,
   // so the label names both choices instead of promising a refund.
   const refundLabel = !record.order.refund && !orderRequiresCuraleafCancel(record.order) ? 'Replace or Refund' : 'Refund Due';
@@ -286,6 +291,18 @@ function recordStageMeta(record: OrderRecord) {
       description: splitDescription,
       tone: 'partial',
       icon: Layers2,
+    };
+  }
+  // At the lab or on the road: the board's own words, so the card, the section and the
+  // order dialog chip all say the same thing.
+  const boardLabel = orderBoardStatusLabel(record);
+  if (boardLabel && boardLabel !== STAGE_META[record.stage].label) {
+    return {
+      ...STAGE_META[record.stage],
+      label: boardLabel,
+      description: boardLabel === 'Waiting to be Shipped'
+        ? 'Accepted by Curaleaf’s lab and being packed; not shipped yet'
+        : 'Purchase order sent; Curaleaf’s lab has not accepted it yet',
     };
   }
   return STAGE_META[record.stage];
@@ -980,11 +997,11 @@ export default function Orders() {
   // Tiles speak the lane language and only appear when they have something to report,
   // so an empty queue costs no screen space instead of showing a decorative zero.
   const tiles = [
-    { key: 'needs-action', label: 'Needs action', value: String(liveLaneCount('needs-action')), icon: AlertTriangle, tone: 'warning', show: liveLaneCount('needs-action') > 0 },
-    { key: 'outstanding', label: 'Awaiting payment', value: money(outstandingValue), icon: CreditCard, tone: 'warning', show: liveLaneCount('awaiting-payment') > 0 },
-    { key: 'in-fulfilment', label: 'In fulfilment', value: String(liveLaneCount('curaleaf')), icon: Package, tone: 'primary', show: liveLaneCount('curaleaf') > 0 },
-    { key: 'split', label: 'Split delivery', value: String(liveLaneCount('split')), icon: Layers2, tone: 'primary', show: liveLaneCount('split') > 0 },
-    { key: 'ready', label: 'Ready To Collect', value: String(liveLaneCount('ready')), icon: PackageCheck, tone: 'success', show: liveLaneCount('ready') > 0 },
+    { key: 'needs-action', label: 'Needs action', value: String(liveLaneCount('needs-action')), icon: LANE_ICONS['needs-action']!, tone: 'warning', show: liveLaneCount('needs-action') > 0 },
+    { key: 'outstanding', label: 'Awaiting payment', value: money(outstandingValue), icon: LANE_ICONS['awaiting-payment']!, tone: 'warning', show: liveLaneCount('awaiting-payment') > 0 },
+    { key: 'in-fulfilment', label: 'With Curaleaf', value: String(liveLaneCount('curaleaf')), icon: LANE_ICONS.curaleaf!, tone: 'primary', show: liveLaneCount('curaleaf') > 0 },
+    { key: 'delivery', label: 'Delivery', value: String(liveLaneCount('delivery')), icon: LANE_ICONS.delivery!, tone: 'primary', show: liveLaneCount('delivery') > 0 },
+    { key: 'ready', label: 'Ready To Collect', value: String(liveLaneCount('ready')), icon: LANE_ICONS.ready!, tone: 'success', show: liveLaneCount('ready') > 0 },
   ].filter(tile => tile.show);
   const callModalPrescriptions = callCuraleafModal
     ? callCuraleafModal.scope === 'selected' && callCuraleafModal.prescriptionId !== null
@@ -1047,12 +1064,9 @@ export default function Orders() {
           <div className={`crm-lane-board order-board crm-lane-board--count-${boardLanes.length}`}>
             {boardLanes.map(lane => (
               <section className={`crm-lane crm-lane--${lane.key}`} key={lane.key} aria-label={`${lane.label}, ${lane.items.length} work item${lane.items.length === 1 ? '' : 's'}`}>
-                <header className="crm-lane__header" title={lane.detail}>
-                  <span><strong>{lane.label}</strong></span>
-                  <b>{lane.items.length}</b>
-                </header>
+                <LaneHeader laneKey={lane.key} label={lane.label} detail={lane.detail} count={lane.items.length} />
                 <div className="crm-lane__rows">
-                  {lane.sections.length > 1
+                  {lane.sections.length > 1 || lane.alwaysShowSections
                     ? lane.sections.map(section => (
                       <div className="crm-lane__section" key={section.key} role="group" aria-label={`${section.label}, ${section.items.length} work item${section.items.length === 1 ? '' : 's'}`}>
                         <h3><span>{section.label}</span><b>{section.items.length}</b></h3>
@@ -1078,10 +1092,7 @@ export default function Orders() {
               : [{ key: 'all', label: FILTER_LABELS[activeFilter], detail: `${filtered.length} result${filtered.length === 1 ? '' : 's'}`, records: filtered }]
             ).map(lane => (
               <section className={`crm-lane crm-lane--${lane.key}`} key={lane.key} aria-label={`${lane.label}, ${lane.records.length} order${lane.records.length === 1 ? '' : 's'}`}>
-                <header className="crm-lane__header" title={lane.detail}>
-                  <span><strong>{lane.label}</strong></span>
-                  <b>{lane.records.length}</b>
-                </header>
+                <LaneHeader laneKey={lane.key} label={lane.label} detail={lane.detail} count={lane.records.length} />
                 <div className="crm-lane__rows">
                   {lane.records.map(record => (
                     <OrderListRow key={record.order.id} item={buildPrescriptionWorkItems(record)[0]!} selected={selectedOrderId === record.order.id} now={now} laneLabel={lane.label} onSelect={() => openOrderFromBoard(record.order.id, null)} />
@@ -1379,6 +1390,27 @@ function SummaryMetric({ label, value, icon: Icon, tone }: { label: string; valu
   return <article className={`order-crm-metric order-crm-metric--${tone}`}><span className="order-crm-metric__icon"><Icon size={15} aria-hidden="true" /></span><span><small>{label}</small><strong>{value}</strong></span></article>;
 }
 
+/** One icon per lane, shared by the summary tiles and the lane headings so each tile
+ *  and its column read as a pair. Filtered views fall back to the filter icon. */
+const LANE_ICONS: Record<string, LucideIcon> = {
+  'needs-action': AlertTriangle,
+  'awaiting-payment': CreditCard,
+  curaleaf: Package,
+  delivery: Truck,
+  ready: PackageCheck,
+  resolved: CheckCircle2,
+};
+
+function LaneHeader({ laneKey, label, detail, count }: { laneKey: string; label: string; detail: string; count: number }) {
+  const Icon = LANE_ICONS[laneKey] ?? ListFilter;
+  return (
+    <header className="crm-lane__header" title={detail}>
+      <span className="crm-lane__title"><Icon size={16} aria-hidden="true" /><strong>{label}</strong></span>
+      <b>{count}</b>
+    </header>
+  );
+}
+
 /** Header button text: the full words, or a shorter form when the dialog is phone width. */
 function ActionLabel({ long, short }: { long: string; short: string }) {
   return (
@@ -1669,16 +1701,34 @@ function OrderDetail({ record, selectedPrescriptionId, onSelectPrescription, now
   // The chip uses the same label as the board card for this prescription.
   const pillLabel = phase ? recordStatusLabel(selectedPrescriptionItem?.record ?? record) : headerStatusLabel;
   const pillTone = phase ? selectedMeta.tone : headerStatusTone;
-  // What is in the order, in every phase: each medicine and its packs. One payment covers
-  // every prescription, so a multi-prescription order lists them all, marked by Rx.
-  const orderItems = order.prescriptions.flatMap((prescription, index) => prescription.items.map((item, itemIndex) => ({
-    key: `${prescription.id}-${item.productId}-${itemIndex}`,
-    name: `${resolveProductName(item)}${order.prescriptions.length > 1 ? ` (Rx ${index + 1})` : ''}`,
-    qty: item.qty,
-    packs: `${item.qty} pack${item.qty === 1 ? '' : 's'}`,
-  })));
-  const orderPackTotal = orderItems.reduce((sum, item) => sum + item.qty, 0);
-  const orderItemsSummary = `${orderItems.length} medicines, ${orderPackTotal} pack${orderPackTotal === 1 ? '' : 's'}`;
+  // What is in the order, as the patient record shows it. Once a multi-prescription order
+  // is paid, the switcher picks a prescription and only its medicines are listed; before
+  // that it is one basket, so every medicine shows, marked by Rx.
+  const showsOnePrescription = Boolean(selectedPrescription) && order.prescriptions.length > 1;
+  const orderLines: LineItem[] = (showsOnePrescription ? [selectedPrescription!] : order.prescriptions).flatMap(prescription => {
+    const rxIndex = order.prescriptions.indexOf(prescription);
+    return prescription.items.map(item => ({
+      ...item,
+      name: `${resolveProductName(item)}${!showsOnePrescription && order.prescriptions.length > 1 ? ` (Rx ${rxIndex + 1})` : ''}`,
+    }));
+  });
+  const orderPackTotal = orderLines.reduce((sum, item) => sum + item.qty, 0);
+  const orderItemsSummary = `${orderLines.length} medicine${orderLines.length === 1 ? '' : 's'}, ${orderPackTotal} pack${orderPackTotal === 1 ? '' : 's'}`;
+  const orderLinesHeading = showsOnePrescription ? `In Rx ${selectedPrescriptionIndex + 1}` : 'In this order';
+  const orderLinesBlock = orderLines.length ? (
+    <section className="order-crm-record__items" aria-labelledby={`order-items-${order.id}`}>
+      <p className="order-crm-record__items-head">
+        <small id={`order-items-${order.id}`}>{orderLinesHeading}</small>
+        <span>{orderItemsSummary}</span>
+      </p>
+      <OrderLinesTable
+        className="order-crm-record__lines"
+        lines={orderLines}
+        labelledBy={`order-items-${order.id}`}
+        renderName={(item, label) => <MedicineFacts name={item.name} item={item}>{label}</MedicineFacts>}
+      />
+    </section>
+  ) : null;
   // Cancelling replaces the task that offered it, so the question opens where it was asked.
   const cancelPanel = !cancellationClosed && cancellationEditorOpen && mayCancel ? (
     <OrderCancellationPanel
@@ -1742,19 +1792,6 @@ function OrderDetail({ record, selectedPrescriptionId, onSelectPrescription, now
             ) : null}
           </div>
         </div>
-        {orderItems.length ? (
-          <div className="order-crm-record__items">
-            <p className="order-crm-record__items-head">
-              <small id={`order-items-${order.id}`}>In this order</small>
-              {orderItems.length > 1 ? <span>{orderItemsSummary}</span> : null}
-            </p>
-            <ul aria-labelledby={`order-items-${order.id}`}>
-              {orderItems.map(item => (
-                <li key={item.key}><span>{item.name}</span><strong>{item.packs}</strong></li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
       </header>
 
       {placementConfirmation ? <div className="order-placement-confirmation"><CheckCircle2 size={17} /><span><strong>Order placed with Curaleaf</strong><small>{placementConfirmation}</small></span></div> : null}
@@ -1771,6 +1808,7 @@ function OrderDetail({ record, selectedPrescriptionId, onSelectPrescription, now
 
       {phase && phasePrescription ? (
         <div role="tabpanel" id={`order-rx-panel-${phasePrescription.id}`} aria-labelledby={order.prescriptions.length > 1 ? `order-rx-tab-${phasePrescription.id}` : undefined}>
+          {orderLinesBlock}
           <OrderPhaseView
             key={phasePrescription.id}
             order={order}
@@ -2098,18 +2136,68 @@ function PhaseIdle({ children, action }: { children: ReactNode; action?: ReactNo
   );
 }
 
+/** `key` is the product id, so a line can be matched to what was ordered and priced. */
 type PackListLine = { key: string; name: string; packs: number };
 
-function PackList({ id, heading, lines, later = false }: { id: string; heading: string; lines: PackListLine[]; later?: boolean }) {
+function PackList({ id, heading, lines, items, later = false }: { id: string; heading: string; lines: PackListLine[]; items?: readonly LineItem[]; later?: boolean }) {
   return (
     <>
       <h4 id={id}>{heading}</h4>
       <ul className={later ? 'order-task__later' : undefined} aria-labelledby={id}>
         {lines.map(line => (
-          <li key={line.key}><span>{line.name}</span><strong>{packLabel(line.packs)}</strong></li>
+          <MedicineLine key={line.key} name={line.name} packs={packLabel(line.packs)} item={items?.find(item => item.productId === line.key)} />
         ))}
       </ul>
     </>
+  );
+}
+
+/** One medicine in a list, with its facts card. */
+function MedicineLine({ name, packs, item }: { name: string; packs: string; item?: LineItem }) {
+  return (
+    <MedicineFacts element="li" name={name} item={item}>
+      <span>{name}</span><strong>{packs}</strong>
+    </MedicineFacts>
+  );
+}
+
+/**
+ * Hovering or focusing a medicine shows its price and what it is; Escape hides the card
+ * without closing the order. Screen readers hear the same facts as the item's description,
+ * so nothing is hover-only. `element` lets it be a list item or a name inside a table cell.
+ */
+function MedicineFacts({ element: Tag = 'span', name, item, children }: { element?: 'li' | 'span'; name: string; item?: LineItem; children: ReactNode }) {
+  const { state } = useApp();
+  const tipId = useId();
+  const [open, setOpen] = useState(false);
+  const facts = medicineFacts(item, state.catalogue);
+  if (!facts.length) return <Tag>{children}</Tag>;
+  return (
+    <Tag
+      className={`medicine-line${Tag === 'span' ? ' medicine-line--inline' : ''}`}
+      tabIndex={0}
+      aria-describedby={tipId}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+      onFocus={() => setOpen(true)}
+      onBlur={() => setOpen(false)}
+      onKeyDown={event => {
+        if (event.key === 'Escape' && open) {
+          event.stopPropagation();
+          setOpen(false);
+        }
+      }}
+    >
+      {children}
+      <span role="tooltip" id={tipId} className="medicine-tip" hidden={!open}>
+        <span className="medicine-tip__card">
+          <span className="medicine-tip__name">{name}</span>
+          {facts.map(([label, value]) => (
+            <span className="medicine-tip__row" key={label}><span>{label}</span><b>{value}</b></span>
+          ))}
+        </span>
+      </span>
+    </Tag>
   );
 }
 
@@ -2231,6 +2319,7 @@ function ParcelTask({ prescription, parcel, now, overdue, busy, nameFor, onAccep
         <PackList
           id={`parcel-in-${prescription.id}`}
           heading="In this parcel"
+          items={prescription.items}
           lines={parcel.arriving.map(line => ({ key: line.productId, name: nameFor(line.productId), packs: line.packs }))}
         />
         {parcel.stillToCome.length ? (
@@ -2239,6 +2328,7 @@ function ParcelTask({ prescription, parcel, now, overdue, busy, nameFor, onAccep
               id={`parcel-later-${prescription.id}`}
               heading="Not in this parcel"
               later
+              items={prescription.items}
               lines={parcel.stillToCome.map(line => ({ key: line.productId, name: nameFor(line.productId), packs: line.packs }))}
             />
             <p className="order-task__later-note">
@@ -2847,7 +2937,11 @@ function OrderPhaseView(props: OrderPhaseViewProps) {
             <PhoneCall size={14} aria-hidden="true" /> Chase Curaleaf
           </button>
         ) : undefined}>
-          {collected > 0 ? 'Curaleaf sends the rest next.' : 'Curaleaf ships it next. Check it in when it arrives.'}
+          {collected > 0
+            ? 'Curaleaf sends the rest next.'
+            : accepted > 0
+              ? 'Curaleaf ships it next. Check it in when it arrives.'
+              : 'Curaleaf’s lab accepts it next, then ships it. Check it in when it arrives.'}
         </PhaseIdle>
       );
       break;
@@ -2910,7 +3004,7 @@ function OrderPhaseView(props: OrderPhaseViewProps) {
           >
             {lines.length ? (
               <div className="order-task__list">
-                <PackList id={`shelf-${prescription.id}`} heading="On the shelf" lines={lines} />
+                <PackList id={`shelf-${prescription.id}`} heading="On the shelf" lines={lines} items={prescription.items} />
               </div>
             ) : null}
           </PhaseTask>

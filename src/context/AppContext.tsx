@@ -27,7 +27,7 @@ import { formatShippingAddress } from '../utils/shippingAddress';
 import { nextDraftIdAfterDeletion, preferredDraftIndex, preferredDraftPaymentRoute } from '../utils/createOrderDraft';
 import { purchaseOrderReference } from '../utils/purchaseOrderReference';
 import { replacementPrescriptionCopy, replacementSourcePrescriptions } from '../utils/replacementPrescriptionCopy';
-import { orderRequiresCuraleafCancel, orderSupplyIncomplete } from '../utils/orderStage';
+import { cancellationRefundDue, orderRequiresCuraleafCancel, orderSupplyIncomplete } from '../utils/orderStage';
 import { PHARMACY_REVIEWER_DISPLAY, isNegativeEligibilityStatus } from '../utils/eligibilityPresentation';
 import { businessOrderReference } from '../utils/orderReference';
 import { formatPounds } from '../utils/pricing';
@@ -273,7 +273,7 @@ export function getUnresolvedReason(order: PatientOrder, now = new Date()): Unre
   if (order.payment.status === 'none') return null;
   if (order.prescriptions.length > 0 && order.prescriptions.every(prescription => prescription.status === 'collected')) return null;
   if (order.redoneByOrderId) return null;
-  if (order.unresolvedReason === 'cancelled' || order.cancellation?.status === 'refund_required' || order.curaleafCancellation?.status === 'confirmed' || order.prescriptions.some(rx => rx.status === 'cancelled' || rx.purchaseOrderState === 'CANCELLED')) return 'cancelled';
+  if (order.unresolvedReason === 'cancelled' || cancellationRefundDue(order) || order.curaleafCancellation?.status === 'confirmed' || order.prescriptions.some(rx => rx.status === 'cancelled' || rx.purchaseOrderState === 'CANCELLED')) return 'cancelled';
   if (order.unresolvedReason === 'expired' || order.unresolvedReason === 'rejected') return order.unresolvedReason;
   if (order.redoEligible === false) return null;
   if (order.quoteReview?.status === 'recreate_required') return 'rejected';
@@ -691,6 +691,7 @@ export type Action =
   | { type: 'SET_ORDER_DISCOUNT'; orderId: number; discount: { mode: 'amount' | 'percent'; amount: number } | null }
   | { type: 'SET_LINE_PRICE'; orderId: number; rxId: number; productId: string; retail: number }
   | { type: 'SET_ORDER_PHARMACY_DELIVERY'; orderId: number; amount: number }
+  | { type: 'SET_REPLACEMENT_CARRIED_CHARGES'; orderId: number; dispensingPence: number; deliveryPence: number }
   | { type: 'SET_ORDER_PAYMENT_ROUTE'; orderId: number; paymentRoute: 'manual' | 'worldpay' }
   | { type: 'ADD_RX'; orderId: number }
   | { type: 'SET_RX_ENTRY_MODE'; orderId: number; rxId: number; mode: 'clinic' | 'manual' }
@@ -1880,6 +1881,13 @@ function reducer(state: AppState, action: Action): AppState {
       })) : order);
     case 'SET_ORDER_PHARMACY_DELIVERY':
       return mapOrder(state, action.orderId, order => ({ ...order, pharmacyDelivery: order.pharmacyDeliveryAllowed ? Math.max(0, action.amount) : 0 }));
+    case 'SET_REPLACEMENT_CARRIED_CHARGES':
+      // A paid replacement never charges its own dispensing or delivery. It shows what the
+      // cancelled prescription carries: nothing while another prescription is live, and the
+      // order's remaining charges when it is the last one to leave. Staff can't edit these.
+      return mapOrder(state, action.orderId, order => order.payment.status === 'none' && order.redoContext?.isPaidRedo
+        ? { ...order, dispensingFee: Math.max(0, action.dispensingPence) / 100, pharmacyDelivery: Math.max(0, action.deliveryPence) / 100 }
+        : order);
     case 'SET_ORDER_PAYMENT_ROUTE':
       return mapOrder(state, action.orderId, order => order.payment.status === 'none' ? { ...order, paymentRoute: action.paymentRoute } : order);
     case 'ADD_RX': {

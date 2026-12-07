@@ -8,6 +8,7 @@ import {
   orderHasUncollectedReceivedPacks,
   orderIsSplitFulfilment,
   orderSplitPackSnapshot,
+  orderWaitingToShip,
   type OrderStage,
 } from './orderStage.ts';
 
@@ -52,18 +53,25 @@ export type OrderBoardLane =
   | 'needs-action'
   | 'awaiting-payment'
   | 'curaleaf'
-  | 'split'
+  | 'delivery'
   | 'ready';
 
 /**
  * Left-to-right reading order of the live board. Lanes with no records are not
  * rendered, so this is the maximum set rather than what is always on screen.
  */
-export const ORDER_BOARD_LANES: Array<{ key: OrderBoardLane; label: string; detail: string }> = [
+export const ORDER_BOARD_LANES: Array<{
+  key: OrderBoardLane;
+  label: string;
+  detail: string;
+  /** Show the sub-headings even when only one has cards: in Delivery the heading is what
+   *  says whether a parcel is still being packed or already with the courier. */
+  alwaysShowSections?: boolean;
+}> = [
   { key: 'needs-action', label: 'Needs action', detail: 'Exceptions, quote reviews and cancellations' },
   { key: 'awaiting-payment', label: 'Awaiting payment', detail: 'Payment link is with the patient' },
-  { key: 'curaleaf', label: 'With Curaleaf', detail: 'Placement, prescription check, dispensing and transit' },
-  { key: 'split', label: 'Split delivery', detail: 'Arriving in more than one consignment' },
+  { key: 'curaleaf', label: 'With Curaleaf', detail: 'Sending, prescription check and awaiting lab acceptance' },
+  { key: 'delivery', label: 'Delivery', detail: 'Accepted by Curaleaf: being packed or with the courier', alwaysShowSections: true },
   { key: 'ready', label: 'Ready To Collect', detail: 'Verified and waiting for the patient' },
 ];
 
@@ -74,13 +82,16 @@ export const ORDER_BOARD_LANES: Array<{ key: OrderBoardLane; label: string; deta
  *   1. needs-action   — an exception outranks wherever the packs happen to be.
  *   2. awaiting-payment — no money, no pipeline position worth showing.
  *   3. ready          — only while a pack can be handed over now. Once arrived
- *                       packs are collected, a supplier remainder is With Curaleaf.
+ *                       packs are collected, a supplier remainder follows rules 4 and 5.
  *                       The split fraction stays on the card.
- *   4. split          — inbound split only (none of it here yet). After a partial
- *                       collection the live wait is With Curaleaf, not Split delivery.
- *   5. goods-in / curaleaf — plain stage buckets. Placement and dispensing sit in one
- *                       lane: from the counter they are the same wait, and splitting
- *                       them cost a whole column that the board has to scroll past.
+ *   4. delivery       — Curaleaf has accepted it. Out for Delivery once a shipment exists
+ *                       (packs with the courier); Waiting to be Shipped while accepted packs
+ *                       are being packed. Curaleaf has no "packing" state: packs allocated
+ *                       and not yet shipped are the signal. A split sits where its most
+ *                       advanced packs are, and its tag says how many.
+ *   5. curaleaf       — sending, prescription check and awaiting lab acceptance (purchase
+ *                       order sent, nothing allocated yet) sit in one lane: from the
+ *                       counter they are the same wait on Curaleaf.
  *
  * The default is `curaleaf`: a live order with no other signal is paid and sitting with
  * the supplier, which is exactly what that lane means.
@@ -93,18 +104,18 @@ export function orderBoardLane(record: OrderLaneInput): OrderBoardLane {
   if (!remainderAwaitingSupplier && (record.stage === 'ready' || record.stage === 'delivered')) {
     return 'ready';
   }
-  const split = orderIsSplitFulfilment(record.order);
-  const snapshot = split ? orderSplitPackSnapshot(record.order) : null;
-  // Inbound split only: nothing collected, nothing on the shelf. After a partial
-  // collection the remainder is a Curaleaf wait.
-  if (split && !remainderAwaitingSupplier && (snapshot?.collected ?? 0) === 0) return 'split';
+  // On the road. A split with any pack in transit counts, even after part of it was
+  // collected: the next thing to happen is a parcel arriving.
+  if (record.stage === 'dispatched' || orderHasInTransitPacks(record.order)) return 'delivery';
+  // Accepted by the lab and being packed: waiting for the courier.
+  if (record.stage === 'curaleaf-approved' && orderWaitingToShip(record.order)) return 'delivery';
   return 'curaleaf';
 }
 
 /**
  * Sub-sections inside a lane. A lane answers "how urgent is this?"; a section answers
- * "what exactly is it?" — "Needs action" is really five different jobs, and "With
- * Curaleaf" is four different waits. Without sections a busy lane is an undifferentiated
+ * "what exactly is it?" — "Needs action" is really five different jobs, "With Curaleaf"
+ * is three different waits and "Delivery" is packing or on the road. Without sections a busy lane is an undifferentiated
  * pile that a card tag has to re-explain on every single row.
  *
  * Total function: every record in a lane lands in exactly one section, so sectioning
@@ -118,21 +129,16 @@ export interface OrderBoardSection {
 }
 
 /*
- * Split delivery is inbound only: nothing collected, nothing on the shelf. Collectable
- * packs sit in Ready to collect and a post-handover remainder sits With Curaleaf, so
- * this lane never needs "part here" / "part already collected" headings.
+ * Section keys are the slug of the card tag under them, so the board can hide a tag that
+ * only repeats its heading ("Packing" under Waiting to be Shipped).
  */
-const SPLIT_INBOUND_SECTION: OrderBoardSection = {
-  key: 'split-inbound',
-  label: 'None arrived yet',
-  rank: 0,
-};
+const WAITING_TO_SHIP_SECTION: OrderBoardSection = { key: 'packing', label: 'Waiting to be Shipped', rank: 0 };
+const OUT_FOR_DELIVERY_SECTION: OrderBoardSection = { key: 'shipped', label: 'Out for Delivery', rank: 1 };
 
 const CURALEAF_SECTIONS: Partial<Record<OrderStage, OrderBoardSection>> = {
   paid: { key: 'to-send', label: 'To send', rank: 0 },
   'curaleaf-pending': { key: 'rx-check', label: 'Prescription check', rank: 1 },
-  'curaleaf-approved': { key: 'lab-accept', label: 'Curaleaf Lab Acceptance', rank: 2 },
-  dispatched: { key: 'shipped', label: 'Stock Shipped', rank: 3 },
+  'curaleaf-approved': { key: 'awaiting-lab', label: 'Awaiting Lab Acceptance', rank: 2 },
 };
 
 /**
@@ -146,9 +152,11 @@ export function orderBoardSection(record: OrderLaneInput, lane: OrderBoardLane, 
     return { key: orderBoardSlug(actionLabel), label: actionLabel, rank: 0 };
   }
   if (lane === 'curaleaf') {
-    return CURALEAF_SECTIONS[record.stage] ?? { key: 'with-supplier', label: 'With Curaleaf', rank: 4 };
+    return CURALEAF_SECTIONS[record.stage] ?? { key: 'with-supplier', label: 'With Curaleaf', rank: 3 };
   }
-  if (lane === 'split') return SPLIT_INBOUND_SECTION;
+  if (lane === 'delivery') {
+    return record.stage === 'dispatched' || orderHasInTransitPacks(record.order) ? OUT_FOR_DELIVERY_SECTION : WAITING_TO_SHIP_SECTION;
+  }
   const meta = ORDER_BOARD_LANES.find(entry => entry.key === lane);
   return { key: lane, label: meta?.label ?? lane, rank: 0 };
 }
@@ -170,7 +178,7 @@ const CARD_STAGE_LABELS: Partial<Record<OrderStage, string>> = {
   paid: 'Ready to send',
   'curaleaf-pending': 'Prescription check',
   'curaleaf-approved': 'Curaleaf Lab Acceptance',
-  dispatched: 'Stock Shipped',
+  dispatched: 'Out for Delivery',
   delivered: 'Stock Received',
   ready: 'Ready To Collect',
   collected: 'Collected',
@@ -184,6 +192,16 @@ export function orderCardStageLabel(stage: OrderStage, fallback: string) {
 }
 
 /**
+ * The board's status for an order at Curaleaf's lab or on the road, in the lane's own
+ * words: the card tag, and the chip on the order dialog. Null for every other stage.
+ */
+export function orderBoardStatusLabel(record: OrderLaneInput): string | null {
+  if (record.stage === 'dispatched') return 'Out for Delivery';
+  if (record.stage === 'curaleaf-approved') return orderWaitingToShip(record.order) ? 'Waiting to be Shipped' : 'Awaiting Lab Acceptance';
+  return null;
+}
+
+/**
  * Card-only shortenings, applied last. A lane card gives a tag roughly 100px, and the
  * board reads as a mess when half the tags wrap to two lines and the casing switches
  * between Title Case and sentence case mid-column. The record dialog keeps the long
@@ -194,6 +212,9 @@ const CARD_TAG_SHORTENINGS: Record<string, string> = {
   'Prescription issue': 'Rx issue',
   'Ready to send': 'To send',
   'Curaleaf Lab Acceptance': 'Lab accept',
+  'Awaiting Lab Acceptance': 'Awaiting lab',
+  'Waiting to be Shipped': 'Packing',
+  'Out for Delivery': 'Shipped',
   'Part Stock Received': 'Part received',
   'Stock Received': 'Received',
   'Stock Shipped': 'Shipped',
@@ -237,7 +258,7 @@ export function orderSplitCardLabel(record: OrderLaneInput): string | null {
   if (split.atPharmacy > 0) return `${ofPacks(split.atPharmacy, total)} received`;
   if (split.collected > 0 && split.collected < total) return `${ofPacks(split.collected, total)} collected`;
   if (split.inTransit > 0) return `${ofPacks(split.inTransit, total)} shipped`;
-  if (split.dispensedAtCuraleaf > 0 && split.awaitingDispense > 0) return `${ofPacks(split.dispensedAtCuraleaf, total)} lab accepted`;
+  if (split.dispensedAtCuraleaf > 0 && split.awaitingDispense > 0) return `${ofPacks(split.dispensedAtCuraleaf, total)} accepted`;
   return 'Split delivery';
 }
 

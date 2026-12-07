@@ -1,4 +1,5 @@
 import type {
+  CatalogueItem,
   CRMPatient,
   LineItem,
   PatientOrder,
@@ -22,7 +23,9 @@ export const TRAINING_PRODUCT = {
   id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
   formulaId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2',
   name: 'Curaleaf flower 10g',
+  type: 'flos',
   packSize: 10,
+  unit: 'g',
   retail: 85,
   cost: 42,
   supplierState: 'ACTIVE',
@@ -38,7 +41,9 @@ export const TRAINING_PRODUCTS = {
     id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab1',
     formulaId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab2',
     name: 'Curaleaf oil 30ml',
+    type: 'oil',
     packSize: 30,
+    unit: 'ml',
     retail: 120,
     cost: 62,
     supplierState: 'ACTIVE',
@@ -47,7 +52,9 @@ export const TRAINING_PRODUCTS = {
     id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaac1',
     formulaId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaac2',
     name: 'Curaleaf vape cartridge 1g',
+    type: 'vape',
     packSize: 1,
+    unit: 'g',
     retail: 60,
     cost: 31,
     supplierState: 'ACTIVE',
@@ -55,6 +62,20 @@ export const TRAINING_PRODUCTS = {
 } as const;
 
 type ProductKey = keyof typeof TRAINING_PRODUCTS;
+
+/** The demo medicines as catalogue entries, so an order can say what each one is. */
+export const TRAINING_CATALOGUE: CatalogueItem[] = Object.values(TRAINING_PRODUCTS).map(product => ({
+  id: product.id,
+  formulaId: product.formulaId,
+  name: product.name,
+  cost: product.cost,
+  retail: product.retail,
+  availability: 'in',
+  type: product.type,
+  packSize: product.packSize,
+  unit: product.unit,
+  source: 'training',
+}));
 type DemoLine = [ProductKey, number?];
 
 export const TRAINING_PRESCRIBER = {
@@ -276,8 +297,9 @@ function rx(id: number, status: Prescription['status'], lines: DemoLine[], issue
   };
 }
 
-type Progress = 'allocated' | 'shipped' | 'received' | 'collected';
-const PROGRESS_ORDER: Progress[] = ['allocated', 'shipped', 'received', 'collected'];
+/** How far Curaleaf has got: `ordered` is a purchase order its lab has not accepted yet. */
+type Progress = 'ordered' | 'allocated' | 'shipped' | 'received' | 'collected';
+const PROGRESS_ORDER: Progress[] = ['ordered', 'allocated', 'shipped', 'received', 'collected'];
 
 /**
  * A prescription Curaleaf has accepted, with its pack counts and the times each step
@@ -296,7 +318,7 @@ function placedRx(
   const items = lines.map(lineItem);
   const perLine = items.map(item => counts ?? {
     ordered: item.qty,
-    allocated: item.qty,
+    allocated: reached('allocated') ? item.qty : 0,
     shipped: reached('shipped') ? item.qty : 0,
     received: reached('received') ? item.qty : 0,
     collected: reached('collected') ? item.qty : 0,
@@ -308,7 +330,8 @@ function placedRx(
     placed: true,
     placedAt: times.placed,
     purchaseOrderId: `PO-SBX-${id}`,
-    purchaseOrderState: allocated >= ordered ? 'FULLY_ALLOCATED' : 'PROCESSING',
+    // Curaleaf's own states: nothing picked yet, part picked, every pack picked.
+    purchaseOrderState: allocated === 0 ? 'CREATED' : allocated >= ordered ? 'FULLY_ALLOCATED' : 'PROCESSING',
     curaleafPrescriptionState: 'ACTIVE',
     dispatchStatus: shipped === 0 ? 'not_dispatched' : shipped < ordered ? 'partial' : 'complete',
     latestShipmentAt: shipped > 0 && times.shipped ? times.shipped.toISOString() : null,
@@ -439,7 +462,8 @@ function sandboxOrders(organisationId: string, now: Date): PatientOrder[] {
       pharmacyDelivery: 5,
       pharmacyDeliveryAllowed: true,
       cancellation: {
-        status: 'refund_required',
+        // What the Curaleaf poller writes when Curaleaf cancels the purchase order.
+        status: 'resolution_required',
         reason: 'other',
         note: 'Supplier cancelled the purchase order.',
         requestedAt: tick(1, '11:25').toISOString(),
@@ -481,6 +505,46 @@ function sandboxOrders(organisationId: string, now: Date): PatientOrder[] {
     order(ctx, 112, 'ellis', tick(1, '09:20'), paid(112, tick(1, '09:20', 4), linesTotal([['flower'], ['oil']]), 'Paid. Prescription is ready to send to Curaleaf.'), [
       rx(1121, 'draft', [['flower'], ['oil']], tick(1, '09:20')),
     ]),
+    // Purchase order sent, but Curaleaf's lab has not picked anything yet (PO CREATED).
+    order(ctx, 113, 'taylor', tick(1, '15:20'), paid(113, tick(1, '15:20', 6), flower, 'Purchase order sent. Waiting for Curaleaf’s lab to accept it.'), [
+      placedRx(1131, 'processing', [['flower']], 'ordered', { placed: tick(1, '15:20', 12) }),
+    ]),
+    // Two prescriptions that went different ways, so each gets its own card: one of the two
+    // flower packs is on its way, and Curaleaf's lab turned the oil down before picking it.
+    // A rejection reaches us as a cancelled purchase order; Curaleaf has no REJECTED state.
+    // The cancellation fields match what the Curaleaf poller writes on a live order. The £5
+    // delivery was paid once for both, so it stays with the flower if the oil is replaced.
+    order(ctx, 114, 'morgan', tick(4, '11:30'), paid(114, tick(4, '11:30', 5), linesTotal([['flower', 2], ['oil']]) + 5, 'Two prescriptions. Curaleaf cancelled the oil; one flower pack is on its way.'), [
+      placedRx(1141, 'dispatched', [['flower', 2]], 'shipped', { placed: tick(4, '11:30', 12), shipped: tick(1, '14:40') }, {
+        backendId: 'sandbox-rx-1141',
+        counts: { ordered: 2, allocated: 2, shipped: 1, received: 0, collected: 0 },
+        dispatchStatus: 'partial',
+      }),
+      placedRx(1142, 'cancelled', [['oil']], 'ordered', { placed: tick(4, '11:30', 14) }, {
+        backendId: 'sandbox-rx-1142',
+        purchaseOrderState: 'CANCELLED',
+        curaleafPrescriptionState: 'CANCELLED',
+      }),
+    ], {
+      curaleafApprovedAt: tick(3, '09:30'),
+      pharmacyDelivery: 5,
+      pharmacyDeliveryAllowed: true,
+      prescriptionRefundsEnabled: true,
+      cancellation: {
+        status: 'resolution_required',
+        reason: 'other',
+        note: 'Curaleaf cancelled the oil purchase order.',
+        requestedAt: tick(1, '10:15').toISOString(),
+        requestedBy: null,
+        paymentLinkStatus: 'not_applicable',
+      },
+      curaleafCancellation: {
+        status: 'confirmed',
+        purchaseOrderId: 'PO-SBX-1142',
+        requestedAt: tick(1, '10:15').toISOString(),
+        confirmedAt: tick(1, '10:15').toISOString(),
+      },
+    }),
   ];
 
   // History: most of today's patients are regulars on a monthly repeat, so each has the
@@ -499,7 +563,7 @@ function sandboxOrders(organisationId: string, now: Date): PatientOrder[] {
     ['riley', [['oil']], '11:10', [32, 62, 92]],
     ['jordan', [['flower']], '14:30', [155, 185]],
   ];
-  let nextId = 113;
+  let nextId = 115;
   const history = regulars.flatMap(([slug, lines, time, days]) => days.map((day, index) => (
     collectedOrder(ctx, nextId++, slug, day, time, lines, index % 3 === 2 ? 'cash' : 'epos-card')
   )));

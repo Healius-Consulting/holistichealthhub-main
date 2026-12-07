@@ -412,19 +412,27 @@ test('zero allocation shows the full remainder awaiting at clinic', () => {
   assert.equal(rail.dispensing?.find(step => step.key === 'checked-in')?.detail, '');
 });
 
-test('lab acceptance: accepted packs read as packing, not awaiting', () => {
+test('lab acceptance: every pack allocated ticks the step and the order waits to be shipped', () => {
   const accepted = {
     ...tenPackPrescription,
     fulfilmentLines: tenPackPrescription.fulfilmentLines?.map(line => ({ ...line, allocated: 10, shipped: 0, received: 0, collected: 0, remaining: 10 })),
   };
-  const lab = buildPrescriptionStageRail(partialOrder, accepted).dispensing?.find(step => step.key === 'dispensed');
-  assert.equal(lab?.detail, 'Accepted, packing');
-  assert.equal(lab?.state, 'active');
+  const rail = buildPrescriptionStageRail(partialOrder, accepted).dispensing;
+  const lab = rail?.find(step => step.key === 'dispensed');
+  const shipped = rail?.find(step => step.key === 'in-transit');
+  assert.equal(lab?.detail, 'Accepted');
+  assert.equal(lab?.state, 'complete');
+  assert.equal(shipped?.detail, 'Waiting to be shipped');
+  assert.equal(shipped?.state, 'active');
   const partAccepted = {
     ...accepted,
     fulfilmentLines: accepted.fulfilmentLines?.map(line => ({ ...line, allocated: 4 })),
   };
-  assert.equal(buildPrescriptionStageRail(partialOrder, partAccepted).dispensing?.find(step => step.key === 'dispensed')?.detail, '4 of 10 packs accepted');
+  const partRail = buildPrescriptionStageRail(partialOrder, partAccepted).dispensing;
+  assert.equal(partRail?.find(step => step.key === 'dispensed')?.detail, '4 of 10 packs accepted');
+  assert.equal(partRail?.find(step => step.key === 'dispensed')?.state, 'partial');
+  // The accepted packs are already waiting for the courier.
+  assert.equal(partRail?.find(step => step.key === 'in-transit')?.detail, 'Waiting to be shipped');
 });
 
 test('before the purchase order the tracker keeps all six steps', () => {

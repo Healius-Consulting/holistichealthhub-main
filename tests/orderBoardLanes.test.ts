@@ -5,6 +5,7 @@ import {
   orderBoardLane,
   orderBoardSection,
   orderBoardSlug,
+  orderBoardStatusLabel,
   orderCardStageLabel,
   orderCardTagLabel,
   orderSplitCardLabel,
@@ -54,7 +55,7 @@ test('lane assignment follows the documented stage mapping', () => {
     ['paid', 'curaleaf'],
     ['curaleaf-pending', 'curaleaf'],
     ['curaleaf-approved', 'curaleaf'],
-    ['dispatched', 'curaleaf'],
+    ['dispatched', 'delivery'],
     ['delivered', 'ready'],
     ['ready', 'ready'],
     ['rejected', 'needs-action'],
@@ -116,21 +117,57 @@ test('a split order with collectable packs stays in the handout queue', () => {
   assert.equal(orderSplitCardLabel({ order, stage }), '2 of 5 packs ready');
 });
 
-test('partial collection with remainder awaiting dispatch sits with Curaleaf, not ready to collect', () => {
-  const order = {
+test('after a part collection the remainder follows the lab: accepted waits to ship, otherwise with Curaleaf', () => {
+  const remainder = (allocated: number) => ({
     date: new Date(),
     payment: { status: 'paid' },
     prescriptions: [{
       status: 'partially-received',
-      fulfilmentLines: [line({ ordered: 2, shipped: 1, received: 1, remaining: 1, allocated: 2, collected: 1 })],
+      fulfilmentLines: [line({ ordered: 2, shipped: 1, received: 1, remaining: 1, allocated, collected: 1 })],
     }],
-  } as PatientOrder;
-  const stage = orderStage(order).stage;
+  } as PatientOrder);
+  const accepted = remainder(2);
+  const stage = orderStage(accepted).stage;
   assert.equal(stage, 'curaleaf-approved');
-  assert.equal(orderBoardLane({ order, stage }), 'curaleaf');
-  assert.equal(recordReadyToCollect({ order, stage }), false);
-  assert.equal(orderBoardSection({ order, stage }, 'curaleaf', 'x').key, 'lab-accept');
-  assert.equal(orderSplitCardLabel({ order, stage }), '1 of 2 packs collected');
+  assert.equal(recordReadyToCollect({ order: accepted, stage }), false);
+  assert.equal(orderBoardLane({ order: accepted, stage }), 'delivery');
+  assert.equal(orderBoardSection({ order: accepted, stage }, 'delivery', 'x').label, 'Waiting to be Shipped');
+  assert.equal(orderSplitCardLabel({ order: accepted, stage }), '1 of 2 packs collected');
+
+  const notYet = remainder(1);
+  assert.equal(orderBoardLane({ order: notYet, stage: orderStage(notYet).stage }), 'curaleaf');
+  assert.equal(orderBoardSection({ order: notYet, stage: orderStage(notYet).stage }, 'curaleaf', 'x').label, 'Awaiting Lab Acceptance');
+});
+
+test('Curaleaf allocation decides lab acceptance: nothing allocated waits for the lab, any allocation waits to ship', () => {
+  const placed = (allocated: number) => ({
+    date: new Date(),
+    payment: { status: 'paid' },
+    prescriptions: [{
+      status: 'processing',
+      placed: true,
+      purchaseOrderId: 'PO-1',
+      fulfilmentLines: [line({ ordered: 2, shipped: 0, received: 0, remaining: 2, allocated, collected: 0 })],
+    }],
+  } as PatientOrder);
+  const where = (order: PatientOrder) => {
+    const stage = orderStage(order).stage;
+    const lane = orderBoardLane({ order, stage });
+    return [lane, orderBoardSection({ order, stage }, lane, 'x').label, orderBoardStatusLabel({ order, stage })];
+  };
+  // PO CREATED: the lab has not picked anything.
+  assert.deepEqual(where(placed(0)), ['curaleaf', 'Awaiting Lab Acceptance', 'Awaiting Lab Acceptance']);
+  // PO PROCESSING: part picked. Accepted, and the card says how much.
+  assert.deepEqual(where(placed(1)), ['delivery', 'Waiting to be Shipped', 'Waiting to be Shipped']);
+  assert.equal(orderSplitCardLabel({ order: placed(1), stage: 'curaleaf-approved' }), '1 of 2 packs accepted');
+  // PO FULLY_ALLOCATED: every pack picked.
+  assert.deepEqual(where(placed(2)), ['delivery', 'Waiting to be Shipped', 'Waiting to be Shipped']);
+  // A shipment exists: on the road.
+  assert.equal(orderBoardStatusLabel({ order: placed(2), stage: 'dispatched' }), 'Out for Delivery');
+});
+
+test('the Delivery lane always shows whether a parcel is packing or on the road', () => {
+  assert.equal(ORDER_BOARD_LANES.find(lane => lane.key === 'delivery')?.alwaysShowSections, true);
 });
 
 test('split card label names the stage the fraction refers to', () => {
@@ -185,25 +222,26 @@ test('sectioning is total: every live stage gets a section inside its own lane',
   }
 });
 
-test('the With Curaleaf lane breaks down into its four real waits', () => {
+test('the With Curaleaf lane breaks down into its three real waits', () => {
   const seen = new Map<string, string>();
-  for (const stage of ['paid', 'curaleaf-pending', 'curaleaf-approved', 'dispatched'] as OrderStage[]) {
+  for (const stage of ['paid', 'curaleaf-pending', 'curaleaf-approved'] as OrderStage[]) {
     const section = orderBoardSection(record({}, stage), 'curaleaf', 'unused');
     seen.set(section.key, section.label);
   }
-  assert.deepEqual([...seen.keys()], ['to-send', 'rx-check', 'lab-accept', 'shipped']);
+  assert.deepEqual([...seen.keys()], ['to-send', 'rx-check', 'awaiting-lab']);
 });
 
 test('a section heading and the card tag under it never say the same thing twice', () => {
   // The board hides a tag whose slug matches its section key, so these must agree.
   assert.equal(orderBoardSection(record({}, 'curaleaf-pending'), 'curaleaf', 'unused').key, orderBoardSlug(orderCardTagLabel('Prescription check')));
-  assert.equal(orderBoardSection(record({}, 'curaleaf-approved'), 'curaleaf', 'unused').key, orderBoardSlug(orderCardTagLabel('Curaleaf Lab Acceptance')));
-  assert.equal(orderBoardSection(record({}, 'dispatched'), 'curaleaf', 'unused').key, orderBoardSlug(orderCardTagLabel('Stock Shipped')));
+  assert.equal(orderBoardSection(record({}, 'curaleaf-approved'), 'curaleaf', 'unused').key, orderBoardSlug(orderCardTagLabel('Awaiting Lab Acceptance')));
+  assert.equal(orderBoardSection(record({}, 'curaleaf-approved'), 'delivery', 'unused').key, orderBoardSlug(orderCardTagLabel('Waiting to be Shipped')));
+  assert.equal(orderBoardSection(record({}, 'dispatched'), 'delivery', 'unused').key, orderBoardSlug(orderCardTagLabel('Out for Delivery')));
   // Exceptions section on the card's own status, so they always match by construction.
   assert.equal(orderBoardSection(record({}, 'rejected'), 'needs-action', 'Quote review').key, orderBoardSlug('Quote review'));
 });
 
-test('the split lane is inbound only and does not invent part-here headings', () => {
+test('a shipped split order sits in Delivery and keeps its pack count on the card', () => {
   const noneHere = {
     date: new Date(),
     payment: { status: 'paid' },
@@ -214,9 +252,11 @@ test('the split lane is inbound only and does not invent part-here headings', ()
     payment: { status: 'paid' },
     prescriptions: [{ status: 'partially-received', fulfilmentLines: [line({ ordered: 2, shipped: 1, received: 1, remaining: 1, allocated: 1 })] }],
   } as PatientOrder;
-  assert.equal(orderBoardLane({ order: noneHere, stage: 'dispatched' }), 'split');
-  assert.equal(orderBoardSection({ order: noneHere, stage: 'dispatched' }, 'split', 'x').key, 'split-inbound');
-  // Packs on the shelf leave Split delivery, so those headings never appear live.
+  assert.equal(orderBoardLane({ order: noneHere, stage: 'dispatched' }), 'delivery');
+  assert.equal(orderBoardSection({ order: noneHere, stage: 'dispatched' }, 'delivery', 'x').key, 'shipped');
+  // The tag is not the hidden "Shipped": it says how much of the order is on the way.
+  assert.equal(orderSplitCardLabel({ order: noneHere, stage: 'dispatched' }), '1 of 2 packs shipped');
+  // Packs on the shelf leave Delivery for Ready To Collect.
   assert.equal(orderBoardLane({ order: someHere, stage: 'ready' }), 'ready');
   assert.notEqual(orderBoardSection({ order: someHere, stage: 'ready' }, orderBoardLane({ order: someHere, stage: 'ready' }), 'x').key, 'split-here');
 });

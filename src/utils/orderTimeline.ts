@@ -428,31 +428,35 @@ function buildDispensingSteps(input: {
   const packs = (n: number) => `${n} pack${n === 1 ? '' : 's'}`;
   const packCount = (n: number) => (ordered > 0 && n >= ordered ? packs(ordered) : `${n} of ${packs(ordered)}`);
 
-  const dispensedComplete = ordered > 0 && input.allocated >= ordered && atClinic === 0;
+  // Accepted once Curaleaf has allocated every pack (it has the stock and is packing), or
+  // once everything has left the lab. Packs accepted but not shipped wait for the courier.
+  const accepted = Math.min(input.allocated, ordered);
+  const dispensedComplete = ordered > 0 && (accepted >= ordered || atClinic === 0);
+  const waitingToShip = Math.max(0, accepted - input.shipped);
   const shippedComplete = ordered > 0 && input.shipped >= ordered;
   const receivedComplete = ordered > 0 && input.received >= ordered;
   const collectedComplete = ordered > 0 && input.collected >= ordered;
   const readyComplete = ordered > 0 && input.readyPacks >= ordered && onShelf === 0;
   const readySome = input.readyPacks > 0 || onShelf > 0;
 
-  // The lab step names what Curaleaf has done, not a count with no verb: accepted and
-  // packing, part accepted, or packs still with them after part of the order shipped.
+  // The lab step names what Curaleaf has done, not a count with no verb: accepted, part
+  // accepted, or packs still with them after part of the order shipped.
   const dispensedDetail = dispensedComplete
     ? 'Accepted'
     : ordered <= 0
       ? ''
-      : input.shipped > 0 && atClinic > 0
+      : input.shipped > 0 && waitingToShip === 0
         ? `${packCount(atClinic)} with Curaleaf`
-        : input.allocated >= ordered
-          ? 'Accepted, packing'
-          : input.allocated > 0
-            ? `${input.allocated} of ${packs(ordered)} accepted`
-            : 'Waiting for the lab';
+        : accepted > 0
+          ? `${accepted} of ${packs(ordered)} accepted`
+          : 'Waiting for the lab';
   const inTransitDetail = shippedComplete
     ? 'Dispatched'
     : inTransit > 0 && ordered > 0
       ? packCount(inTransit)
-      : '';
+      : waitingToShip > 0
+        ? 'Waiting to be shipped'
+        : '';
   const arrivedDetail = inTransit > 0
     ? 'Awaiting delivery'
     : '';
@@ -475,14 +479,14 @@ function buildDispensingSteps(input: {
       'dispensed',
       'Curaleaf Lab Acceptance',
       dispensedDetail,
-      // Current step until anything ships; part done once some packs have left the lab.
-      dispensingStepState(dispensedComplete, input.shipped > 0, true),
+      // Current step until the lab accepts; part done once some packs are accepted or gone.
+      dispensingStepState(dispensedComplete, accepted > 0 || input.shipped > 0, true),
     ),
     step(
       'in-transit',
       'Stock Shipped',
       inTransitDetail,
-      dispensingStepState(shippedComplete, input.shipped > 0, dispensedComplete || atClinic === 0),
+      dispensingStepState(shippedComplete, input.shipped > 0, dispensedComplete || waitingToShip > 0),
     ),
     step(
       'checked-in',

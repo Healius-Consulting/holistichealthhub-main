@@ -10,8 +10,9 @@ import {
   setWorkspaceTourCompleted,
   workspaceTourCompleted,
 } from '../src/training/workspaceTourPreferences.ts';
-import { orderBoardLane } from '../src/utils/orderBoardLanes.ts';
-import { orderCancellationResolution, orderIsSplitFulfilment, orderStage } from '../src/utils/orderStage.ts';
+import { orderBoardLane, orderBoardSection, orderSplitCardLabel } from '../src/utils/orderBoardLanes.ts';
+import { cancellationRefundDue, orderCancellationResolution, orderIsSplitFulfilment, orderStage } from '../src/utils/orderStage.ts';
+import { buildPrescriptionWorkItems } from '../src/utils/prescriptionWorkItems.ts';
 import { DEFAULT_ACCESSIBILITY_PREFERENCES } from '../src/accessibility/preferences.ts';
 
 const organisationId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -27,10 +28,11 @@ const laneFor = (id: number) => {
   return orderBoardLane({ order, stage: orderStage(order, frozen).stage });
 };
 const stageFor = (id: number) => orderStage(byId(id), frozen).stage;
+const sectionFor = (id: number) => orderBoardSection({ order: byId(id), stage: stageFor(id) }, laneFor(id), 'unused').label;
 
 test('sandbox pack matches the fill-list people: twelve orders on the board and their history', () => {
-  assert.equal(workspace.orders.filter(order => order.id <= 112).length, 12);
-  assert.equal(workspace.orders.length, 35);
+  assert.equal(workspace.orders.filter(order => order.id <= 114).length, 14);
+  assert.equal(workspace.orders.length, 37);
   assert.equal(workspace.crm.length, 14);
   assert.equal(workspace.enquiries.length, 1);
   assert.equal(workspace.enquiries[0]?.caseReference, 'SBX-ENQ-01');
@@ -54,26 +56,61 @@ test('fill-list orders sit in the live lanes the tour points at', () => {
   assert.equal(stageFor(102), 'curaleaf-pending');
   assert.equal(laneFor(102), 'curaleaf');
   assert.equal(stageFor(103), 'dispatched');
-  assert.equal(laneFor(103), 'curaleaf');
+  assert.equal(laneFor(103), 'delivery');
   assert.equal(byId(104).prescriptions[0]?.status, 'received');
   assert.ok(byId(104).prescriptions[0]?.goodsInAt);
   assert.equal(laneFor(104), 'ready');
   assert.equal(stageFor(105), 'ready');
   assert.equal(laneFor(105), 'ready');
+  // Accepted by the lab and being packed: Delivery, waiting to be shipped.
   assert.equal(stageFor(106), 'curaleaf-approved');
-  assert.equal(laneFor(106), 'curaleaf');
+  assert.equal(laneFor(106), 'delivery');
+  assert.equal(sectionFor(106), 'Waiting to be Shipped');
+  assert.equal(sectionFor(103), 'Out for Delivery');
+  assert.equal(sectionFor(111), 'Out for Delivery');
   assert.equal(laneFor(108), 'needs-action');
   assert.equal(byId(108).quoteReview?.type, 'patient_price_changed');
   assert.equal(orderCancellationResolution(byId(109)), 'needs-action');
   assert.equal(byId(109).prescriptions[0]?.purchaseOrderState, 'CANCELLED');
+  assert.equal(byId(109).cancellation?.status, 'resolution_required', 'as the Curaleaf poller writes it');
+  assert.equal(cancellationRefundDue(byId(109)), true);
   assert.equal(byId(110).refund?.status, 'pending_confirmation');
   assert.equal(orderCancellationResolution(byId(110)), 'needs-action');
   assert.equal(orderIsSplitFulfilment(byId(111)), true);
-  assert.equal(laneFor(111), 'split');
+  assert.equal(laneFor(111), 'delivery');
   assert.equal(byId(111).prescriptions.length, 1);
   assert.equal(stageFor(112), 'paid');
   assert.equal(laneFor(112), 'curaleaf');
   assert.ok(byId(112).prescriptions[0]?.items.length);
+  // Purchase order sent, nothing allocated: still with Curaleaf, awaiting the lab.
+  assert.equal(byId(113).prescriptions[0]?.purchaseOrderState, 'CREATED');
+  assert.equal(stageFor(113), 'curaleaf-approved');
+  assert.equal(laneFor(113), 'curaleaf');
+  assert.equal(sectionFor(113), 'Awaiting Lab Acceptance');
+});
+
+test('a two-prescription order splits into a card per prescription', () => {
+  const order = byId(114);
+  assert.equal(order.prescriptions.length, 2);
+  assert.equal(order.prescriptionRefundsEnabled, true);
+  // Stage at the frozen date, as the board would see it on the demo day.
+  const [flower, oil] = buildPrescriptionWorkItems({ order, patient: null })
+    .map(item => ({ ...item, record: { ...item.record, stage: orderStage(item.record.order, frozen).stage } }));
+  assert.ok(flower && oil);
+
+  // Rx 1: one of two flower packs shipped.
+  assert.equal(flower.record.stage, 'dispatched');
+  assert.equal(orderBoardLane(flower.record), 'delivery');
+  assert.equal(orderBoardSection(flower.record, 'delivery', 'unused').label, 'Out for Delivery');
+  assert.equal(orderSplitCardLabel(flower.record), '1 of 2 packs shipped');
+  assert.equal(flower.record.order.cancellation, undefined, 'the cancellation stays with the oil');
+
+  // Rx 2: Curaleaf's lab turned the oil down, which arrives as a cancelled purchase order.
+  assert.equal(oil.prescription?.purchaseOrderState, 'CANCELLED');
+  assert.equal(oil.prescription?.fulfilmentLines?.[0]?.allocated, 0);
+  assert.equal(orderBoardLane(oil.record), 'needs-action');
+  assert.equal(orderCancellationResolution(oil.record.order), 'needs-action');
+  assert.equal(oil.record.order.cancellation?.status, 'resolution_required');
 });
 
 test('sandbox pack is honest: no empty To send draft, Training flower, or fake GMC wall', () => {

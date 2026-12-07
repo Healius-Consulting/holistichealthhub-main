@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Banknote, CheckCircle2, Clock, X } from 'lucide-react';
 import { money, useApp, type PatientOrder, type Prescription } from '../../context/AppContext';
@@ -7,6 +7,8 @@ import { useConfirmStep } from '../../components/ConfirmDialog';
 import { ApiRequestError, getPrescriptionRefundPreview, createPrescriptionRefund, confirmPrescriptionRefund } from '../../shared/api';
 import type { PrescriptionRefundPreview, PrescriptionRefundRequest } from '../../shared/contracts';
 import { prescriptionReference } from '../../utils/orderReference';
+import { demoPrescriptionRefund, demoPrescriptionRefundPreview } from '../../utils/demoPrescriptionResolution';
+import { isLocalPortalPreview } from '../../dev/localPortalPreview';
 
 const REFUND_PERCENT_OPTIONS = [0, 25, 50, 75, 100] as const;
 
@@ -135,7 +137,13 @@ export function PrescriptionRefundDialog({ order, prescription, index, onClose }
   index: number;
   onClose: () => void;
 }) {
-  const { dispatch } = useApp();
+  const { state, dispatch } = useApp();
+  // Demo data never reaches the server, so its numbers are worked out from the order here.
+  const demo = state.demoMode || isLocalPortalPreview;
+  // The latest order for the demo preview. The order object is rebuilt on every render, so
+  // keying the load on it would reset the composer each time.
+  const latest = useRef({ order, prescription });
+  latest.current = { order, prescription };
   const [preview, setPreview] = useState<PrescriptionRefundPreview | null>(null);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [dispensing, setDispensing] = useState(0);
@@ -156,7 +164,11 @@ export function PrescriptionRefundDialog({ order, prescription, index, onClose }
   useEffect(() => {
     let current = true;
     setLoading(true);
-    getPrescriptionRefundPreview(orderId, prescriptionId)
+    // Runs again on each refresh, after a demo refund has updated the order.
+    const load = demo
+      ? Promise.resolve(demoPrescriptionRefundPreview(latest.current.order, latest.current.prescription))
+      : getPrescriptionRefundPreview(orderId, prescriptionId);
+    load
       .then(value => {
         if (!current) return;
         setPreview(value);
@@ -167,7 +179,7 @@ export function PrescriptionRefundDialog({ order, prescription, index, onClose }
       .catch(err => { if (current) setError(err instanceof Error ? err.message : 'Could not load the refund breakdown.'); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [orderId, prescriptionId, refresh]);
+  }, [demo, orderId, prescriptionId, refresh]);
 
   const reserved = Boolean(preview?.pendingRefundId);
   const locked = busy || reserved || Boolean(pendingRequest);
@@ -194,7 +206,9 @@ export function PrescriptionRefundDialog({ order, prescription, index, onClose }
     setError('');
     setNotice('');
     try {
-      const refund = await createPrescriptionRefund(orderId, prescriptionId, input);
+      const refund = demo
+        ? demoPrescriptionRefund(order, prescription, preview, input)
+        : await createPrescriptionRefund(orderId, prescriptionId, input);
       dispatch({ type: 'SET_ORDER_REFUND', orderId: order.id, refund });
       setPendingRequest(null);
       setNotice(`${money(refund.amountPence / 100)} reserved against this payment for ${label}.`);
@@ -216,7 +230,11 @@ export function PrescriptionRefundDialog({ order, prescription, index, onClose }
     setError('');
     setNotice('');
     try {
-      const refund = await confirmPrescriptionRefund(orderId, prescriptionId, id, (references[id] || '').trim());
+      const reference = (references[id] || '').trim();
+      const reserved = (order.prescriptionRefunds ?? []).find(row => row.id === id);
+      const refund = demo && reserved
+        ? { ...reserved, status: 'completed' as const, externalReference: reference, confirmedAt: new Date().toISOString() }
+        : await confirmPrescriptionRefund(orderId, prescriptionId, id, reference);
       dispatch({ type: 'SET_ORDER_REFUND', orderId: order.id, refund });
       setNotice('The refund is confirmed and the remaining balance is updated.');
       setRefresh(value => value + 1);

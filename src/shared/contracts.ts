@@ -1014,7 +1014,11 @@ export interface CuraleafCancellationState {
 }
 
 export interface OrderCancellationState {
-  status: 'curaleaf_contact_required' | 'awaiting_curaleaf_confirmation' | 'refund_required' | 'cancelled';
+  /**
+   * `refund_required` comes from HHH's own cancel. `resolution_required` is what the Curaleaf
+   * poller writes when Curaleaf cancels a purchase order. Both mean the money is still held.
+   */
+  status: 'curaleaf_contact_required' | 'awaiting_curaleaf_confirmation' | 'refund_required' | 'resolution_required' | 'cancelled';
   reason: 'added_in_error' | 'patient_request' | 'other';
   note?: string | null;
   requestedAt: string;

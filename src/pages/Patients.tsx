@@ -1,7 +1,7 @@
 import { formatUkDate, formatUkDateTime } from '../utils/ukDates';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SlidersHorizontal, AlertTriangle, ArrowDownWideNarrow, ArrowUpNarrowWide, CheckCircle, History, Stethoscope, UserRound, ChevronDown, ChevronRight, Clock3, Inbox, Lock, Mail, MapPin, Package, Pencil, Phone, Plus, RefreshCw, Search, Users, X, XCircle, type LucideIcon } from 'lucide-react';
-import { PATIENT_PRICE_LABEL, WHOLESALE_LABEL, formatMargin, getUnresolvedReason, marginPercent, marginToneClass, orderReference, useApp, money, orderRevenue, RX_STATUS_LABELS } from '../context/AppContext';
+import { getUnresolvedReason, orderReference, useApp, money, orderRevenue, RX_STATUS_LABELS } from '../context/AppContext';
 import type { CRMPatient, EligibilitySubmission, PatientOrder, PendingEnquiry } from '../context/AppContext';
 import { onboardingStatusLabel, onboardingStatusPillClass } from '../utils/onboardingStatus';
 import { compactPatientName } from '../utils/patientName';
@@ -11,7 +11,7 @@ import RecordDialog, { allocateRecordLayer, RecordDialogClose } from '../compone
 import ConditionList from '../components/ConditionList';
 import ConditionEditor from '../components/ConditionEditor';
 import { markEnquiryOpened, updatePatientConditions } from '../shared/api';
-import MedicineLabel from '../components/MedicineLabel';
+import OrderLinesTable from '../components/OrderLinesTable';
 import { CopyFact, Fact, RecordCard } from '../components/admin/RecordParts';
 import { canCreateOrderForPatient } from '../utils/patientOrderEligibility';
 import { isLocalPortalPreview } from '../dev/localPortalPreview';
@@ -25,7 +25,7 @@ import {
   portalSourceLabel,
   type PatientJourneyStage,
 } from '../utils/pharmacyPatientDirectory';
-import { orderAwaitingCuraleafCancel, orderCancellationResolution, orderRequiresCuraleafCancel } from '../utils/orderStage';
+import { cancellationRefundDue, orderAwaitingCuraleafCancel, orderCancellationResolution, orderRequiresCuraleafCancel } from '../utils/orderStage';
 import {
   directoryContextFromHistory,
   patientCrmUrl,
@@ -124,7 +124,7 @@ const CRM_ICONS: Record<PatientCrmIcon, LucideIcon> = {
 function supplierOrderCancelled(order: PatientOrder) {
   return order.prescriptions.some(prescription => prescription.purchaseOrderState === 'CANCELLED' || prescription.status === 'cancelled')
     || order.curaleafCancellation?.status === 'confirmed'
-    || order.cancellation?.status === 'refund_required'
+    || cancellationRefundDue(order)
     || order.unresolvedReason === 'cancelled';
 }
 
@@ -153,7 +153,7 @@ function deriveStatus(p: UnifiedPatient): { label: string; compactLabel: string;
     const cancellationPending = p.orders.find(order => orderAwaitingCuraleafCancel(order) && !order.redoneByOrderId);
     if (cancellationPending) return { label: 'Supplier cancellation pending', compactLabel: 'Cancellation pending', pill: 'pill-red' };
     const cancellationAction = p.orders.find(order => orderCancellationResolution(order) === 'needs-action' && !order.redoneByOrderId);
-    if (cancellationAction?.refund?.status === 'pending_confirmation' || cancellationAction?.cancellation?.status === 'refund_required') {
+    if (cancellationAction?.refund?.status === 'pending_confirmation' || (cancellationAction && cancellationRefundDue(cancellationAction))) {
       return { label: 'Refund confirmation needed', compactLabel: 'Refund due', pill: 'pill-red' };
     }
     if (cancellationAction) return { label: 'Cancellation needs action', compactLabel: 'Action needed', pill: 'pill-red' };
@@ -1314,39 +1314,7 @@ function PatientCrmDetail({ record, workspaceLive, trainingDraft = false, onCrea
 
                     <div className="patient-chart-order__panel" id={panelId} hidden={!expanded}>
                       {lines.length ? (
-                        <table className="patient-order-lines">
-                          <thead>
-                            <tr>
-                              <th scope="col">Item</th>
-                              <th scope="col">Qty</th>
-                              <th scope="col">{PATIENT_PRICE_LABEL}</th>
-                              <th scope="col">{WHOLESALE_LABEL}</th>
-                              <th scope="col">Margin</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {lines.map((item, index) => {
-                              const quantity = item.qty || 1;
-                              const patientTotal = item.retail * quantity;
-                              // Wholesale is quote-derived; when it is missing the margin is
-                              // unknown, and an unknown margin is shown as unknown.
-                              const costKnown = typeof item.cost === 'number' && item.cost > 0;
-                              return (
-                                <tr key={`${item.productId}-${index}`}>
-                                  <th scope="row"><MedicineLabel name={item.name} static /></th>
-                                  <td>{quantity}</td>
-                                  <td>{money(patientTotal)}</td>
-                                  <td>{costKnown ? money(item.cost! * quantity) : EMPTY_FIELD}</td>
-                                  <td className={`patient-order-lines__margin ${costKnown ? marginToneClass(marginPercent(patientTotal - item.cost! * quantity, patientTotal)) : ''}`.trimEnd()}>
-                                    {costKnown
-                                      ? formatMargin(patientTotal - item.cost! * quantity, patientTotal)
-                                      : <span className="patient-order-lines__unknown">Awaiting quote</span>}
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
+                        <OrderLinesTable lines={lines} />
                       ) : (
                         <p className="patient-chart-order__no-lines">No prescription items recorded on this order.</p>
                       )}

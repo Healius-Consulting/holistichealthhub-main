@@ -4,6 +4,7 @@ import type { PatientOrder, Prescription } from '../src/context/AppContext.tsx';
 import { hydrateSandboxWorkspace } from '../src/training/sandboxPack.ts';
 import { orderPhase } from '../src/utils/orderPhase.ts';
 import { orderStage } from '../src/utils/orderStage.ts';
+import { buildPrescriptionWorkItems } from '../src/utils/prescriptionWorkItems.ts';
 
 const frozen = new Date('2026-09-02T12:00:00.000Z');
 const workspace = hydrateSandboxWorkspace('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', frozen);
@@ -18,8 +19,9 @@ const demo = (id: number) => {
 };
 
 test('every demo order lands on the phase its board card describes', () => {
-  const board = workspace.orders.filter(order => order.id <= 112);
-  const history = workspace.orders.filter(order => order.id > 112);
+  // Two-prescription orders are checked per prescription below, as the board shows them.
+  const board = workspace.orders.filter(order => order.id <= 114 && order.prescriptions.length === 1);
+  const history = workspace.orders.filter(order => order.id > 114);
   assert.ok(history.length > 0);
   assert.equal(history.every(order => phaseOf(order).kind === 'collected'), true, 'past repeats are all collected');
   const kinds = Object.fromEntries(board.map(order => [order.orderNumber, phaseOf(order).kind]));
@@ -36,7 +38,15 @@ test('every demo order lands on the phase its board card describes', () => {
     'SBX-110': 'refund-due',
     'SBX-111': 'shipped',
     'SBX-112': 'sending',
+    'SBX-113': 'lab',
   });
+});
+
+test('a two-prescription order has a phase per prescription', () => {
+  const phases = buildPrescriptionWorkItems({ order: demo(114), patient: null }).map(item => (
+    orderPhase({ order: item.record.order, prescription: item.prescription!, stage: orderStage(item.record.order, frozen).stage }).kind
+  ));
+  assert.deepEqual(phases, ['shipped', 'replace-or-refund']);
 });
 
 test('split delivery: one pack arriving, one still with Curaleaf', () => {
