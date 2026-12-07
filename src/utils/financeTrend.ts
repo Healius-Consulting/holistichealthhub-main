@@ -39,13 +39,18 @@ export function financeRowDay(row: FinanceRow) {
   return londonDay(row.paidAt ?? row.recognisedAt ?? row.financialEventAt);
 }
 
-/** Revenue and gross profit for one order, as the ledger shows them. Null profit: cost not known yet. */
+/**
+ * Revenue and gross profit for one order, before any refund, as the ledger shows them.
+ * Gross profit is everything the patient paid, fees included (no cost is recorded
+ * against them), less wholesale cost. Null profit: cost not known yet.
+ */
 export function financeRowMoney(row: FinanceRow) {
   const revenue = row.grossPatientRevenuePence ?? row.patientRevenuePence;
   const medicine = row.grossProductRevenuePence ?? row.productRevenuePence;
-  const grossProfit = row.wholesaleProductPence == null ? null : medicine - row.wholesaleProductPence;
-  const margin = grossProfit != null && medicine > 0 ? Math.round((grossProfit / medicine) * 1000) / 10 : null;
-  return { revenue, medicine, grossProfit, margin };
+  const medicineProfit = row.wholesaleProductPence == null ? null : medicine - row.wholesaleProductPence;
+  const grossProfit = row.wholesaleProductPence == null ? null : revenue - row.wholesaleProductPence;
+  const margin = grossProfit != null && revenue > 0 ? Math.round((grossProfit / revenue) * 1000) / 10 : null;
+  return { revenue, medicine, medicineProfit, grossProfit, margin };
 }
 
 /** The completed refund on an order, in pence. Older API builds only send the net figure. */
@@ -58,11 +63,10 @@ export function financeRowRefundPence(row: FinanceRow) {
 /**
  * Revenue and gross profit per day, week or month across the reporting range, on the
  * same rules as the totals: a payment counts on the day it was paid, a completed refund
- * comes off the day it was issued. Gross profit is medicines less wholesale cost, for
- * orders whose cost is known; one still awaiting its cost adds revenue only and is
- * counted in `uncosted`. The
- * unit follows the range's length so a month reads by day, a quarter by week and a
- * year by month.
+ * comes off the day it was issued. Gross profit is what the patient paid, fees
+ * included, less wholesale cost, for orders whose cost is known; one still awaiting its
+ * cost adds revenue only and is counted in `uncosted`. The unit follows the range's
+ * length so a month reads by day, a quarter by week and a year by month.
  */
 export function financeTrendBuckets(rows: readonly FinanceRow[], range: { from?: string | null; to?: string | null }, today: string): { unit: TrendUnit; buckets: TrendBucket[] } {
   const days = rows.filter(row => row.paidAt).map(financeRowDay).sort();
@@ -110,21 +114,21 @@ export function financeTrendBuckets(rows: readonly FinanceRow[], range: { from?:
   const inRange = (day: string) => day >= from && day <= to;
   const byKey = new Map(buckets.map(bucket => [bucket.key, bucket]));
   for (const row of rows) {
-    const { revenue, medicine } = financeRowMoney(row);
+    const { revenue, grossProfit } = financeRowMoney(row);
     const paidDay = row.paidAt ? londonDay(row.paidAt) : null;
     const paid = paidDay && inRange(paidDay) ? byKey.get(keyOf(paidDay)) : undefined;
     if (paid) {
       paid.revenuePence += revenue;
       paid.orders += 1;
-      if (row.wholesaleProductPence == null) paid.uncosted += 1;
-      else paid.grossProfitPence += medicine - row.wholesaleProductPence;
+      if (grossProfit == null) paid.uncosted += 1;
+      else paid.grossProfitPence += grossProfit;
     }
     const refund = financeRowRefundPence(row);
     const refundDay = refund > 0 && row.refundedAt ? londonDay(row.refundedAt) : null;
     const refunded = refundDay && inRange(refundDay) ? byKey.get(keyOf(refundDay)) : undefined;
     if (refunded) {
       refunded.revenuePence -= refund;
-      if (row.wholesaleProductPence != null) refunded.grossProfitPence -= Math.min(refund, medicine);
+      if (grossProfit != null) refunded.grossProfitPence -= refund;
     }
   }
   return { unit, buckets };

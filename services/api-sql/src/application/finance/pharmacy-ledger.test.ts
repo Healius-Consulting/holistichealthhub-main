@@ -196,7 +196,7 @@ describe('the Overview this-month cash snapshot', () => {
     assert.equal(snapshot.awaitingPaymentValuePence, 8_000);
   });
 
-  it('keeps delivery out of gross profit and weights margin across orders', () => {
+  it('counts delivery and dispensing in gross profit and weights margin across orders', () => {
     const snapshot = overviewFinanceSnapshot([
       row({
         grossPatientRevenuePence: 10_500,
@@ -218,9 +218,27 @@ describe('the Overview this-month cash snapshot', () => {
       }),
     ], NOW);
     assert.equal(snapshot.revenuePence, 40_500);
-    assert.equal(snapshot.grossProfitPence, 11_000);
-    assert.equal(snapshot.marginPercent, 27.5);
+    // Everything the patients paid, £5 delivery included, less wholesale for the medicines.
+    assert.equal(snapshot.grossProfitPence, 40_500 - 29_000);
+    assert.equal(snapshot.marginPercent, 28.4);
     assert.equal(snapshot.averageItemPricePence, Math.round(40_000 / 3));
+  });
+
+  it('takes the whole refund off gross profit when it reaches the fees', () => {
+    const snapshot = overviewFinanceSnapshot([
+      row({
+        grossPatientRevenuePence: 10_750,
+        grossProductRevenuePence: 10_000,
+        wholesaleProductPence: 6_000,
+        wholesalePence: 6_000,
+        wholesaleComplete: true,
+        refundedAt: '2026-09-02T12:00:00.000Z',
+        refundAmountPence: 10_250,
+      }),
+    ], NOW);
+    assert.equal(snapshot.revenuePence, 500);
+    assert.equal(snapshot.grossProfitPence, 10_750 - 10_250 - 6_000);
+    assert.equal(snapshot.medicineRevenuePence, 0);
   });
 
   it('ignores payments and refunds with blank dates instead of dating them today', () => {

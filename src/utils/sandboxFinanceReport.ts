@@ -11,7 +11,8 @@ const pence = (pounds: number) => Math.round(pounds * 100);
  * the board, so Financials, Orders and Overview tell one story. Nothing here reaches a
  * server. Same rules as the server's settlement snapshot (api-sql pharmacy-ledger): a
  * payment counts in the period it was paid, a completed refund comes off the period it
- * was issued in, and gross profit is medicines less wholesale cost.
+ * was issued in, and gross profit is what the patient paid, fees included, less
+ * wholesale cost.
  */
 export function sandboxFinanceReport(input: {
   organisationId: string;
@@ -38,11 +39,12 @@ export function sandboxFinanceReport(input: {
   const revenue = sum(rows, gross) - refundPence;
   const refundedMedicine = (row: FinanceRow) => Math.min(row.refundAmountPence ?? 0, medicine(row));
   const medicineRevenue = sum(rows, medicine) - sum(refundsIssued, refundedMedicine);
-  // Gross profit covers costed orders only: one awaiting its cost adds revenue, not profit.
+  // Gross profit is what patients paid, fees included, less wholesale; costed orders
+  // only, so one awaiting its cost adds revenue, not profit.
   const costed = (row: FinanceRow) => row.wholesaleProductPence != null;
   const costedPayments = rows.filter(costed);
-  const costedMedicine = sum(costedPayments, medicine) - sum(refundsIssued.filter(costed), refundedMedicine);
-  const grossProfit = costedMedicine - sum(costedPayments, row => row.wholesaleProductPence ?? 0);
+  const costedRevenue = sum(costedPayments, gross) - sum(refundsIssued.filter(costed), row => row.refundAmountPence ?? 0);
+  const grossProfit = costedRevenue - sum(costedPayments, row => row.wholesaleProductPence ?? 0);
   const packs = sum(rows, packsOf);
   const costedPacks = sum(costedPayments, packsOf);
   const costedPatients = new Set(costedPayments.map(row => row.patientId)).size;
@@ -84,7 +86,7 @@ export function sandboxFinanceReport(input: {
       patientRevenuePence: revenue,
       revenuePence: revenue,
       grossProfitPence: grossProfit,
-      marginPercent: costedMedicine > 0 ? Math.round((grossProfit / costedMedicine) * 1000) / 10 : null,
+      marginPercent: costedRevenue > 0 ? Math.round((grossProfit / costedRevenue) * 1000) / 10 : null,
       averageRevenuePerPatientPence: payingPatients ? Math.round(payingNets.reduce((total, net) => total + net, 0) / payingPatients) : 0,
       averageGrossProfitPerPatientPence: costedPatients ? Math.round(grossProfit / costedPatients) : 0,
       averageItemPricePence: packs ? Math.round(medicineRevenue / packs) : 0,

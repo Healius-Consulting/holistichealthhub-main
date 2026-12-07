@@ -274,7 +274,7 @@ export default function PharmacyFinance() {
               <small>Gross profit</small>
               <strong>{totals ? pounds(totals.grossProfitPence ?? totals.productMarginPence) : 'Loading'}</strong>
               <em>
-                {totals?.marginPercent == null ? 'Margin shows once costs are in' : `${totals.marginPercent}% margin on medicines`}
+                {totals?.marginPercent == null ? 'Margin shows once costs are in' : `${totals.marginPercent}% margin`}
                 {uncosted ? ` · ${uncosted} awaiting cost` : ''}
               </em>
             </span>
@@ -441,7 +441,7 @@ export default function PharmacyFinance() {
 
       {totals ? (
         <p className="pharmacy-finance__footnote">
-          Figures follow the date the patient paid. Revenue is what patients paid, including any delivery charge or dispensing fee. Gross profit is medicines after any discount, less wholesale cost excluding VAT, for orders whose cost is known; fees are not in it.
+          Figures follow the date the patient paid. Revenue is what patients paid, including any delivery charge or dispensing fee. Gross profit is what patients paid, less wholesale cost excluding VAT, for orders whose cost is known. Delivery charges and dispensing fees have no cost recorded against them, so they count in full.
           {(totals.refundsIssuedPence ?? 0) > 0 ? ` Refunds issued in this period: ${pounds(totals.refundsIssuedPence ?? 0)}, taken off the period they were issued in.` : ' A refund comes off the period it is issued in.'}
         </p>
       ) : null}
@@ -451,7 +451,7 @@ export default function PharmacyFinance() {
 
 function FinanceOrderRecord({ row, onOpenOrder }: { row: LedgerRow; onOpenOrder?: () => void }) {
   const status = ledgerStatus(row);
-  const { revenue, medicine, grossProfit, margin } = financeRowMoney(row);
+  const { revenue, medicine, medicineProfit, grossProfit, margin } = financeRowMoney(row);
   const refund = financeRowRefundPence(row);
   const packs = row.lines.reduce((total, line) => total + line.quantity, 0);
   // Fees as paid. After a refund the API only sends what is left of each fee, so the
@@ -522,12 +522,12 @@ function FinanceOrderRecord({ row, onOpenOrder }: { row: LedgerRow; onOpenOrder?
           <div className="pharmacy-summary__metric">
             <small>Gross profit</small>
             <strong>{grossProfit == null ? 'Awaiting' : pounds(grossProfit)}</strong>
-            <span>Medicines less wholesale cost</span>
+            <span>{fees.length ? 'Patient paid less wholesale cost' : 'Medicines less wholesale cost'}</span>
           </div>
           <div className="pharmacy-summary__metric">
             <small>Margin</small>
             <strong>{margin == null ? '—' : `${margin}%`}</strong>
-            <span>Gross profit as a share of medicines</span>
+            <span>Gross profit as a share of what the patient paid</span>
           </div>
         </div>
 
@@ -570,13 +570,13 @@ function FinanceOrderRecord({ row, onOpenOrder }: { row: LedgerRow; onOpenOrder?
                 ) : null}
               </tbody>
               <tfoot>
-                {/* Medicines: price less cost is gross profit, on this row and every row above. */}
+                {/* Price less cost is gross profit on every row; the fees have no cost against them. */}
                 <tr>
                   <th scope="row">{fees.length || refund > 0 ? 'Medicines' : 'Total'}</th>
                   <td>{packs}</td>
                   <td>{pounds(medicine)}</td>
                   <td className="pharmacy-finance__cost-col">{costText(row.wholesaleProductPence)}</td>
-                  <td>{grossProfit == null ? '—' : pounds(grossProfit)}</td>
+                  <td>{medicineProfit == null ? '—' : pounds(medicineProfit)}</td>
                 </tr>
                 {fees.map(fee => (
                   <tr key={fee.label} className="is-fee">
@@ -584,7 +584,7 @@ function FinanceOrderRecord({ row, onOpenOrder }: { row: LedgerRow; onOpenOrder?
                     <td />
                     <td>{pounds(fee.pence)}</td>
                     <td className="pharmacy-finance__cost-col" />
-                    <td />
+                    <td>{pounds(fee.pence)}</td>
                   </tr>
                 ))}
                 {fees.length ? (
@@ -592,8 +592,8 @@ function FinanceOrderRecord({ row, onOpenOrder }: { row: LedgerRow; onOpenOrder?
                     <th scope="row">Patient paid</th>
                     <td />
                     <td>{pounds(revenue)}</td>
-                    <td className="pharmacy-finance__cost-col" />
-                    <td />
+                    <td className="pharmacy-finance__cost-col">{costText(row.wholesaleProductPence)}</td>
+                    <td>{grossProfit == null ? '—' : pounds(grossProfit)}</td>
                   </tr>
                 ) : null}
                 {refund > 0 ? (
@@ -603,14 +603,14 @@ function FinanceOrderRecord({ row, onOpenOrder }: { row: LedgerRow; onOpenOrder?
                       <td />
                       <td>−{pounds(refund)}</td>
                       <td className="pharmacy-finance__cost-col" />
-                      <td>−{pounds(Math.min(refund, medicine))}</td>
+                      <td>{grossProfit == null ? '—' : `−${pounds(refund)}`}</td>
                     </tr>
                     <tr className="is-paid">
                       <th scope="row">After refund</th>
                       <td />
                       <td>{pounds(revenue - refund)}</td>
                       <td className="pharmacy-finance__cost-col" />
-                      <td>{grossProfit == null ? '—' : pounds(grossProfit - Math.min(refund, medicine))}</td>
+                      <td>{grossProfit == null ? '—' : pounds(grossProfit - refund)}</td>
                     </tr>
                   </>
                 ) : null}
@@ -618,7 +618,7 @@ function FinanceOrderRecord({ row, onOpenOrder }: { row: LedgerRow; onOpenOrder?
             </table>
           </div>
           {fees.length ? (
-            <p className="pharmacy-finance__lines-note">Gross profit counts medicines only. The {fees.map(fee => fee.label.toLowerCase()).join(' and ')} {fees.length === 1 ? 'is' : 'are'} in what the patient paid, not in gross profit.</p>
+            <p className="pharmacy-finance__lines-note">No cost is recorded against the {fees.map(fee => fee.label.toLowerCase()).join(' or ')}, so {fees.length === 1 ? 'it counts' : 'they count'} in full as gross profit.</p>
           ) : null}
         </RecordCard>
       </div>

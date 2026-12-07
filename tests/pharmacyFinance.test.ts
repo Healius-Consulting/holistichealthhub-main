@@ -86,10 +86,13 @@ test('a payment counts on the day it was paid and a refund comes off the day it 
   assert.equal(chartProfit, built.totals.grossProfitPence);
   assert.equal(built.totals.revenuePence, 10_500 * 2);
   assert.equal(built.totals.refundsIssuedPence, 10_500);
-  // Gross profit is the two costed orders only: +£40, then +£40 and the £100 of medicines
-  // refunded. The order awaiting its cost adds revenue but no profit.
+  // Gross profit is the two costed orders only: £105 paid, £5 dispensing fee included,
+  // less £60 cost is +£45 each, and the £105 refund comes off in full. The order
+  // awaiting its cost adds revenue but no profit.
+  assert.equal(day('2026-12-02').grossProfitPence, 4_500);
   assert.equal(day('2026-12-03').grossProfitPence, 0);
-  assert.equal(built.totals.grossProfitPence, 4_000 + 4_000 - 10_000);
+  assert.equal(day('2026-12-05').grossProfitPence, -10_500);
+  assert.equal(built.totals.grossProfitPence, 4_500 + 4_500 - 10_500);
 });
 
 test('demo finance keeps to the paid date, this pharmacy and the period', () => {
@@ -104,9 +107,9 @@ test('demo finance keeps to the paid date, this pharmacy and the period', () => 
   assert.equal(built.rows[0]!.patientName, 'Name of patient-1');
   assert.equal(built.totals.awaitingPaymentCount, 1);
   assert.equal(built.totals.awaitingPaymentValuePence, 8_500);
-  // £100 medicine at £60 cost.
-  assert.equal(built.totals.grossProfitPence, 4_000);
-  assert.equal(built.totals.marginPercent, 40);
+  // £100 medicine at £60 cost, plus the £5 dispensing fee, which has no cost against it.
+  assert.equal(built.totals.grossProfitPence, 4_500);
+  assert.equal(built.totals.marginPercent, 42.9);
 });
 
 test('a refund in progress keeps the payment in the period and marks the order', () => {
@@ -129,10 +132,13 @@ test('Financials is built from the shared CRM pieces and the admin chart, with n
   assert.doesNotMatch(page, /localPreviewFinanceReport/);
   // Status is said in words on every row, not by colour alone.
   assert.match(page, /<span className=\{`order-stage-pill order-tone--\$\{status\.tone\}`\}>\{status\.label\}<\/span>/);
-  // A £0 fee is not listed, and fees sit below the medicines subtotal so price less cost is gross profit.
+  // A £0 fee is not listed. Fees sit below the medicines subtotal and count in full in
+  // gross profit, so price less cost is gross profit on every row.
   assert.match(page, /\]\.filter\(fee => fee\.pence > 0\)/);
   assert.match(page, /fees\.length \|\| refund > 0 \? 'Medicines' : 'Total'/);
   assert.doesNotMatch(page, /<th scope="row">Dispensing fee<\/th>/);
+  assert.match(page, /<td>\{pounds\(fee\.pence\)\}<\/td>\n\s*<td className="pharmacy-finance__cost-col" \/>\n\s*<td>\{pounds\(fee\.pence\)\}<\/td>/);
+  assert.doesNotMatch(page, /not in gross profit|fees are not in it|margin on medicines/);
   assert.match(chart, /from '\.\.\/admin\/FeeChart'/);
   assert.match(chart, /Show table/);
 });
