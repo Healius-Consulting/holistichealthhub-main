@@ -189,24 +189,24 @@ export function prescriptionStatusLabel(prescription: OrderPrescription) {
     return 'Part Collected';
   }
   if (prescription.status === 'partially-received' && !hasCheckedInPacks && totals.shipped > 0) {
-    return prescription.dispatchStatus === 'partial' ? 'Part In Transit' : 'In Transit';
+    return prescription.dispatchStatus === 'partial' ? 'Part Stock Shipped' : 'Stock Shipped';
   }
   if (!prescription.placed && ['draft', 'awaiting-approval'].includes(prescription.status)) {
     return 'Waiting for Curaleaf';
   }
   if (hasCheckedInPacks && totals.received > totals.collected) {
-    return totals.received < totals.ordered ? 'Part Ready to Collect' : 'Ready to Collect';
+    return totals.received < totals.ordered ? 'Part Ready To Collect' : 'Ready To Collect';
   }
 
   return ({
     draft: 'Draft',
     'awaiting-approval': 'Waiting for Curaleaf',
-    processing: 'Dispensed by Clinic',
-    approved: 'Dispensed by Clinic',
-    dispatched: prescription.dispatchStatus === 'partial' ? 'Part In Transit' : 'In Transit',
-    'partially-received': 'Part Arrived at Pharmacy',
-    received: 'Arrived at Pharmacy',
-    ready: 'Ready to Collect',
+    processing: 'Curaleaf Lab Acceptance',
+    approved: 'Curaleaf Lab Acceptance',
+    dispatched: prescription.dispatchStatus === 'partial' ? 'Part Stock Shipped' : 'Stock Shipped',
+    'partially-received': 'Part Stock Received',
+    received: 'Stock Received',
+    ready: 'Ready To Collect',
     collected: 'Collected',
     cancelled: 'Cancelled Purchase Order',
   } as const)[prescription.status];
@@ -232,18 +232,17 @@ export function orderFulfilmentHeadline(order: PatientOrder): OrderFulfilmentHea
   const displayLabel = (prescription: OrderPrescription) => {
     const label = prescriptionStatusLabel(prescription);
     return ({
-      'Part In Transit': 'In transit',
-      'In Transit': 'In transit',
-      'Part Arrived at Pharmacy': 'Arrived at Pharmacy',
-      'Arrived at Pharmacy': 'Arrived at Pharmacy',
-      'Part Ready to Collect': 'Ready',
-      'Ready to Collect': 'Ready',
+      'Part Stock Shipped': 'Stock Shipped',
+      'Stock Shipped': 'Stock Shipped',
+      'Part Stock Received': 'Stock Received',
+      'Stock Received': 'Stock Received',
+      'Part Ready To Collect': 'Ready To Collect',
+      'Ready To Collect': 'Ready To Collect',
     } as Record<string, string>)[label] ?? label;
   };
 
   const summaryLabel = (prescription: OrderPrescription) => {
-    const label = displayLabel(prescription);
-    return label === 'Dispensed by Clinic' ? 'Being prepared' : label;
+    return displayLabel(prescription);
   };
 
   const prescriptionSummaries = prescriptions.map(({ prescription, number }) =>

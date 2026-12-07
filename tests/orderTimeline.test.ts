@@ -397,8 +397,8 @@ test('a placed sibling shows dispensing while an unplaced sibling keeps its own 
   assert.equal(placed.route, 'manual');
   const chrome = `${pending.placement?.map(step => `${step.label} ${step.detail}`).join(' ')} ${placed.dispensing?.map(step => `${step.label} ${step.detail}`).join(' ')}`;
   assert.doesNotMatch(chrome, /All prescriptions|remaining prescriptions|RX-|serial|file-2|S2|dispensar/i);
-  assert.equal(placed.dispensing?.find(step => step.key === 'dispensed')?.label, 'Dispensed by Clinic');
-  assert.equal(placed.dispensing?.find(step => step.key === 'checked-in')?.label, 'Arrived at Pharmacy');
+  assert.equal(placed.dispensing?.find(step => step.key === 'dispensed')?.label, 'Curaleaf Lab Acceptance');
+  assert.equal(placed.dispensing?.find(step => step.key === 'checked-in')?.label, 'Stock Received');
 });
 
 test('zero allocation shows the full remainder awaiting at clinic', () => {

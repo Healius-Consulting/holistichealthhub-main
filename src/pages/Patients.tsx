@@ -169,7 +169,7 @@ function deriveStatus(p: UnifiedPatient): { label: string; compactLabel: string;
     }
     const operational = p.orders.filter(operationalOrder);
     if (operational.some(o => o.payment.status === 'paid' && o.prescriptions.some(rx => rx.status === 'ready')))
-      return { label: 'Ready for collection', compactLabel: 'Ready', pill: 'pill-green' };
+      return { label: 'Ready To Collect', compactLabel: 'Ready To Collect', pill: 'pill-green' };
     if (operational.some(o => o.payment.status === 'paid' && o.prescriptions.some(rx => rx.status !== 'ready' && rx.status !== 'collected')))
       return { label: 'In fulfilment', compactLabel: 'Fulfilment', pill: 'pill-info' };
     if (operational.some(o => o.payment.status === 'paid' && o.prescriptions.every(rx => rx.status === 'collected')))

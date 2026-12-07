@@ -129,7 +129,7 @@ test('partial collection with remainder awaiting dispatch sits with Curaleaf, no
   assert.equal(stage, 'curaleaf-approved');
   assert.equal(orderBoardLane({ order, stage }), 'curaleaf');
   assert.equal(recordReadyToCollect({ order, stage }), false);
-  assert.equal(orderBoardSection({ order, stage }, 'curaleaf', 'x').key, 'preparing');
+  assert.equal(orderBoardSection({ order, stage }, 'curaleaf', 'x').key, 'lab-accept');
   assert.equal(orderSplitCardLabel({ order, stage }), '1/2 collected');
 });
 
@@ -162,10 +162,14 @@ test('split card label names the stage the fraction refers to', () => {
   assert.equal(orderSplitCardLabel({ order: notSplit, stage: 'delivered' }), null);
 });
 
-test('card stage copy never names the supplier', () => {
+test('card stage copy only names Curaleaf on lab acceptance', () => {
   const stages: OrderStage[] = ['awaiting-payment', 'paid', 'curaleaf-pending', 'curaleaf-approved', 'dispatched', 'delivered', 'ready', 'collected', 'rejected', 'archived', 'cancelled'];
   for (const stage of stages) {
     const label = orderCardStageLabel(stage, 'Curaleaf Fallback');
+    if (stage === 'curaleaf-approved') {
+      assert.equal(label, 'Curaleaf Lab Acceptance');
+      continue;
+    }
     assert.equal(/curaleaf/i.test(label), false, `${stage} card label leaked the supplier name: ${label}`);
   }
 });
@@ -187,14 +191,14 @@ test('the With Curaleaf lane breaks down into its four real waits', () => {
     const section = orderBoardSection(record({}, stage), 'curaleaf', 'unused');
     seen.set(section.key, section.label);
   }
-  assert.deepEqual([...seen.keys()], ['to-send', 'rx-check', 'preparing', 'in-transit']);
+  assert.deepEqual([...seen.keys()], ['to-send', 'rx-check', 'lab-accept', 'shipped']);
 });
 
 test('a section heading and the card tag under it never say the same thing twice', () => {
   // The board hides a tag whose slug matches its section key, so these must agree.
   assert.equal(orderBoardSection(record({}, 'curaleaf-pending'), 'curaleaf', 'unused').key, orderBoardSlug(orderCardTagLabel('Prescription check')));
-  assert.equal(orderBoardSection(record({}, 'curaleaf-approved'), 'curaleaf', 'unused').key, orderBoardSlug(orderCardTagLabel('Being prepared')));
-  assert.equal(orderBoardSection(record({}, 'dispatched'), 'curaleaf', 'unused').key, orderBoardSlug(orderCardTagLabel('In transit')));
+  assert.equal(orderBoardSection(record({}, 'curaleaf-approved'), 'curaleaf', 'unused').key, orderBoardSlug(orderCardTagLabel('Curaleaf Lab Acceptance')));
+  assert.equal(orderBoardSection(record({}, 'dispatched'), 'curaleaf', 'unused').key, orderBoardSlug(orderCardTagLabel('Stock Shipped')));
   // Exceptions section on the card's own status, so they always match by construction.
   assert.equal(orderBoardSection(record({}, 'rejected'), 'needs-action', 'Quote review').key, orderBoardSlug('Quote review'));
 });

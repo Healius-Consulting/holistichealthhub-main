@@ -156,10 +156,10 @@ const STAGE_META: Record<OrderStage, { label: string; description: string; tone:
   'awaiting-payment': { label: 'Awaiting Payment', description: 'Payment link active with patient', tone: 'warning', icon: Clock3 },
   paid: { label: 'Awaiting Placement', description: 'Payment cleared; ready for Curaleaf placement', tone: 'paid', icon: CreditCard },
   'curaleaf-pending': { label: 'Curaleaf Review', description: 'Prescription in pharmacist validation queue', tone: 'curaleaf-review', icon: CircleDot },
-  'curaleaf-approved': { label: 'Dispensed by Clinic', description: 'Order accepted by Curaleaf; clinic allocating packs', tone: 'curaleaf-picking', icon: Package },
-  dispatched: { label: 'In Transit', description: 'Dispatched with courier to the pharmacy', tone: 'dispatched', icon: Truck },
-  delivered: { label: 'Arrived at Pharmacy', description: 'Arrived at pharmacy; not yet ready to collect', tone: 'delivered', icon: PackageCheck },
-  ready: { label: 'Ready to Collect', description: 'Verified by pharmacy; patient notified', tone: 'ready', icon: Package },
+  'curaleaf-approved': { label: 'Curaleaf Lab Acceptance', description: 'Order accepted by Curaleaf; clinic allocating packs', tone: 'curaleaf-picking', icon: Package },
+  dispatched: { label: 'Stock Shipped', description: 'Dispatched with courier to the pharmacy', tone: 'dispatched', icon: Truck },
+  delivered: { label: 'Stock Received', description: 'Arrived at pharmacy; not yet ready to collect', tone: 'delivered', icon: PackageCheck },
+  ready: { label: 'Ready To Collect', description: 'Verified by pharmacy; patient notified', tone: 'ready', icon: Package },
   collected: { label: 'Collected', description: 'Medicine collected by the patient', tone: 'collected', icon: Check },
   rejected: { label: 'Curaleaf Exception', description: 'Order requires prescription or recipe fix', tone: 'danger', icon: ShieldAlert },
   archived: { label: 'Archived', description: 'Prescription 28-day window expired', tone: 'neutral', icon: Archive },
@@ -173,7 +173,7 @@ const FILTER_GROUPS: Array<{ label: string; filters: Array<{ key: StageFilter; l
       { key: 'current', label: 'Current' },
       { key: 'awaiting-payment', label: 'Awaiting Payment' },
       { key: 'awaiting-fulfilment', label: 'Awaiting Fulfilment' },
-      { key: 'ready', label: 'Ready to Collect' },
+      { key: 'ready', label: 'Ready To Collect' },
     ],
   },
   {
@@ -988,7 +988,7 @@ export default function Orders() {
     { key: 'outstanding', label: 'Awaiting payment', value: money(outstandingValue), icon: CreditCard, tone: 'warning', show: liveLaneCount('awaiting-payment') > 0 },
     { key: 'in-fulfilment', label: 'In fulfilment', value: String(liveLaneCount('curaleaf')), icon: Package, tone: 'primary', show: liveLaneCount('curaleaf') > 0 },
     { key: 'split', label: 'Split delivery', value: String(liveLaneCount('split')), icon: Layers2, tone: 'primary', show: liveLaneCount('split') > 0 },
-    { key: 'ready', label: 'Ready to collect', value: String(liveLaneCount('ready')), icon: PackageCheck, tone: 'success', show: liveLaneCount('ready') > 0 },
+    { key: 'ready', label: 'Ready To Collect', value: String(liveLaneCount('ready')), icon: PackageCheck, tone: 'success', show: liveLaneCount('ready') > 0 },
   ].filter(tile => tile.show);
   const callModalPrescriptions = callCuraleafModal
     ? callCuraleafModal.scope === 'selected' && callCuraleafModal.prescriptionId !== null
@@ -2043,7 +2043,7 @@ function FulfilmentDeliveryStatus({ order, now }: { order: PatientOrder; now: Da
       <SplitOrderDeliveryBanner
         tone={overdue ? 'overdue' : 'partial'}
         icon={overdue ? AlertTriangle : Truck}
-        eyebrow={overdue ? 'Delivery Overdue' : 'Part In Transit'}
+        eyebrow={overdue ? 'Delivery Overdue' : 'Part Stock Shipped'}
         title={overdue
           ? `${inTransit} of ${splitSnapshot.total} packs overdue · expected by ${formatDeliveryDate(guidance.windowEnd)}`
           : `${inTransit} of ${splitSnapshot.total} packs in transit · expected ${range}`}
@@ -2114,7 +2114,7 @@ function FulfilmentDeliveryStatus({ order, now }: { order: PatientOrder; now: Da
           </div>
           <div className="order-delivery-banner__content">
             <div className="order-delivery-banner__eyebrow">
-              <span>{overdue ? 'Delivery Overdue' : 'In Transit with Courier'}</span>
+              <span>{overdue ? 'Delivery Overdue' : 'Stock Shipped with Courier'}</span>
             </div>
             <strong className="order-delivery-banner__title">{copy}</strong>
             <p className="order-delivery-banner__desc">
@@ -2135,7 +2135,7 @@ function FulfilmentDeliveryStatus({ order, now }: { order: PatientOrder; now: Da
           </div>
           <div className="order-delivery-banner__content">
             <div className="order-delivery-banner__eyebrow">
-              <span>Dispensed by Clinic</span>
+              <span>Curaleaf Lab Acceptance</span>
             </div>
             <strong className="order-delivery-banner__title">
               Expected delivery {range} ({serviceWindow})
@@ -2964,7 +2964,7 @@ function PrescriptionCard({ order, prescription, index, busy, onReceiptDraftChan
                     {isCancelled
                       ? 'Curaleaf cancelled this purchase order'
                       : isCollected
-                      ? 'Arrived at Pharmacy'
+                      ? 'Stock Received'
                       : isPartiallyDelivered
                         ? 'Partial check-in — remainder awaiting dispatch'
                         : hasShippedNotCheckedIn && prescription.dispatchStatus === 'partial'
@@ -2978,7 +2978,7 @@ function PrescriptionCard({ order, prescription, index, busy, onReceiptDraftChan
                                 : isDispatchedPhase
                                   ? 'Dispatched with courier — check in arriving consignment'
                                   : prescription.purchaseOrderState === 'FULLY_ALLOCATED'
-                                    ? 'Dispensed by Clinic'
+                                    ? 'Curaleaf Lab Acceptance'
                                     : prescription.purchaseOrderState === 'PROCESSING'
                                       ? 'Dispensing at Clinic'
                                       : 'Curaleaf purchase order active'}

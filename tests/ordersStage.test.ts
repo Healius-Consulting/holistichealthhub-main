@@ -117,7 +117,7 @@ test('mixed ready and in-flight prescriptions prioritise collectable packs', () 
   assert.deepEqual(orderFulfilmentHeadline(order), {
     label: 'Split fulfilment',
     mixedPrescriptions: true,
-    prescriptionSummaries: ['Prescription 1: Being prepared', 'Prescription 2: Ready', 'Prescription 3: In transit'],
+    prescriptionSummaries: ['Prescription 1: Curaleaf Lab Acceptance', 'Prescription 2: Ready To Collect', 'Prescription 3: Stock Shipped'],
   });
 });
 
@@ -127,7 +127,7 @@ test('order header uses one stable prescription stage and reserves split deliver
     payment: { status: 'paid' },
     prescriptions: [{ status: 'processing' }, { status: 'approved' }, { status: 'processing' }],
   } as PatientOrder;
-  assert.equal(orderFulfilmentHeadline(uniform)?.label, 'Dispensed by Clinic');
+  assert.equal(orderFulfilmentHeadline(uniform)?.label, 'Curaleaf Lab Acceptance');
 
   const splitDelivery = {
     date: new Date(),
@@ -486,7 +486,7 @@ test('a CANCELLED purchase order is labelled cancelled even if rx status lagged'
   assert.equal(prescriptionStatusChipTone(prescription), 'cancelled');
 });
 
-test('prescription chips use the same In Transit and Arrived at Pharmacy language as the order pills', () => {
+test('prescription chips use the same Stock Shipped and Stock Received language as the order pills', () => {
   const inTransit = {
     status: 'dispatched',
     dispatchStatus: 'complete',
@@ -504,9 +504,9 @@ test('prescription chips use the same In Transit and Arrived at Pharmacy languag
     items: [],
     fulfilmentLines: [],
   } as PatientOrder['prescriptions'][number];
-  assert.equal(prescriptionStatusLabel(inTransit), 'In Transit');
-  assert.equal(prescriptionStatusLabel(partInTransit), 'Part In Transit');
-  assert.equal(prescriptionStatusLabel(checkedIn), 'Arrived at Pharmacy');
+  assert.equal(prescriptionStatusLabel(inTransit), 'Stock Shipped');
+  assert.equal(prescriptionStatusLabel(partInTransit), 'Part Stock Shipped');
+  assert.equal(prescriptionStatusLabel(checkedIn), 'Stock Received');
   assert.equal(prescriptionStatusLabel({
     status: 'awaiting-approval',
     placed: false,

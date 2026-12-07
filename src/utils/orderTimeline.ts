@@ -127,7 +127,7 @@ export function buildPrescriptionTimelineEvents(
         ? `${totals.received} pack${totals.received === 1 ? '' : 's'} checked in; ${awaitingAtCuraleaf} remain with Curaleaf`
         : prescription.goodsInBy
           ? `Checked in by ${prescription.goodsInBy}`
-          : 'Arrived at Pharmacy',
+          : 'Stock Received',
       date: prescription.goodsInAt ?? null,
       source: 'Pharmacy',
     });
@@ -461,28 +461,28 @@ function buildDispensingSteps(input: {
         : '';
 
   return [
-    step('ordered', 'Ordered', 'PO sent', 'complete'),
+    step('ordered', 'Stock Ordered', 'PO sent', 'complete'),
     step(
       'dispensed',
-      'Dispensed by Clinic',
+      'Curaleaf Lab Acceptance',
       dispensedDetail,
       dispensingStepState(dispensedComplete, input.allocated > 0 || atClinic > 0, true),
     ),
     step(
       'in-transit',
-      'In transit',
+      'Stock Shipped',
       inTransitDetail,
       dispensingStepState(shippedComplete, input.shipped > 0, dispensedComplete || atClinic === 0),
     ),
     step(
       'checked-in',
-      'Arrived at Pharmacy',
+      'Stock Received',
       arrivedDetail,
       dispensingStepState(receivedComplete, input.received > 0, inTransit > 0),
     ),
     step(
       'ready',
-      'Ready',
+      'Ready To Collect',
       readyDetail,
       readyComplete ? 'complete' : readySome || onShelf > 0 ? 'partial' : receivedComplete ? 'active' : 'pending',
     ),

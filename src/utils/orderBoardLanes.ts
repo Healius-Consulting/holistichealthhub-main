@@ -64,7 +64,7 @@ export const ORDER_BOARD_LANES: Array<{ key: OrderBoardLane; label: string; deta
   { key: 'awaiting-payment', label: 'Awaiting payment', detail: 'Payment link is with the patient' },
   { key: 'curaleaf', label: 'With Curaleaf', detail: 'Placement, prescription check, dispensing and transit' },
   { key: 'split', label: 'Split delivery', detail: 'Arriving in more than one consignment' },
-  { key: 'ready', label: 'Ready to collect', detail: 'Verified and waiting for the patient' },
+  { key: 'ready', label: 'Ready To Collect', detail: 'Verified and waiting for the patient' },
 ];
 
 /**
@@ -131,8 +131,8 @@ const SPLIT_INBOUND_SECTION: OrderBoardSection = {
 const CURALEAF_SECTIONS: Partial<Record<OrderStage, OrderBoardSection>> = {
   paid: { key: 'to-send', label: 'To send', rank: 0 },
   'curaleaf-pending': { key: 'rx-check', label: 'Prescription check', rank: 1 },
-  'curaleaf-approved': { key: 'preparing', label: 'Being prepared', rank: 2 },
-  dispatched: { key: 'in-transit', label: 'In transit', rank: 3 },
+  'curaleaf-approved': { key: 'lab-accept', label: 'Curaleaf Lab Acceptance', rank: 2 },
+  dispatched: { key: 'shipped', label: 'Stock Shipped', rank: 3 },
 };
 
 /**
@@ -162,17 +162,17 @@ export function orderLaneRank(record: OrderLaneInput) {
 }
 
 /**
- * Card-facing stage copy. Lane headers may name the supplier; a card should read as
- * pharmacy work ("Being prepared"), not as a vendor's internal queue name.
+ * Card-facing stage copy. Lane headers may name the supplier; cards use the same
+ * fulfilment language as the order record (Stock Ordered → Ready To Collect).
  */
 const CARD_STAGE_LABELS: Partial<Record<OrderStage, string>> = {
   'awaiting-payment': 'Awaiting payment',
   paid: 'Ready to send',
   'curaleaf-pending': 'Prescription check',
-  'curaleaf-approved': 'Being prepared',
-  dispatched: 'In transit',
-  delivered: 'Arrived at Pharmacy',
-  ready: 'Ready to collect',
+  'curaleaf-approved': 'Curaleaf Lab Acceptance',
+  dispatched: 'Stock Shipped',
+  delivered: 'Stock Received',
+  ready: 'Ready To Collect',
   collected: 'Collected',
   rejected: 'Prescription issue',
   archived: 'Archived',
@@ -193,8 +193,12 @@ const CARD_TAG_SHORTENINGS: Record<string, string> = {
   'Prescription check': 'Rx check',
   'Prescription issue': 'Rx issue',
   'Ready to send': 'To send',
-  'Being prepared': 'Preparing',
-  'Part Arrived at Pharmacy': 'Part arrived',
+  'Curaleaf Lab Acceptance': 'Lab accept',
+  'Part Stock Received': 'Part received',
+  'Stock Received': 'Received',
+  'Stock Shipped': 'Shipped',
+  'Part Stock Shipped': 'Part shipped',
+  'Ready To Collect': 'Ready',
   'Quote Review': 'Quote review',
   'Refund Due': 'Refund due',
   'Stock Hold': 'Stock hold',

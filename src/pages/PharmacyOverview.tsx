@@ -436,7 +436,7 @@ export default function PharmacyOverview() {
             <li>
               <button type="button" onClick={() => openOrders('ready')}>
                 <strong>{overview.summary.readyForCollection}</strong>
-                <span>Ready to collect</span>
+                <span>Ready To Collect</span>
               </button>
             </li>
           </ul>

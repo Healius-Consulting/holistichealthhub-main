@@ -24,13 +24,13 @@ const COURIER_LABELS: Record<string, string> = {
 };
 
 const SHIPMENT_STATE_LABELS: Record<string, string> = {
-  partially_dispatched_to_pharmacy: 'Part In Transit',
-  dispatched_to_pharmacy: 'In Transit',
-  in_transit: 'In Transit',
-  dispatched: 'In Transit',
-  partially_received: 'Part Arrived at Pharmacy',
-  received: 'Arrived at Pharmacy',
-  ready_for_collection: 'Ready to Collect',
+  partially_dispatched_to_pharmacy: 'Part Stock Shipped',
+  dispatched_to_pharmacy: 'Stock Shipped',
+  in_transit: 'Stock Shipped',
+  dispatched: 'Stock Shipped',
+  partially_received: 'Part Stock Received',
+  received: 'Stock Received',
+  ready_for_collection: 'Ready To Collect',
   collected: 'Collected',
 };
 
@@ -46,7 +46,7 @@ export function formatCourierLabel(courier: string | null | undefined) {
 
 export function consignmentStatusLabel(state: string | null | undefined, hasShipment: boolean) {
   if (state && SHIPMENT_STATE_LABELS[state]) return SHIPMENT_STATE_LABELS[state];
-  if (hasShipment) return 'In Transit';
+  if (hasShipment) return 'Stock Shipped';
   return 'Awaiting Dispatch';
 }
 

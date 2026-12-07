@@ -12,7 +12,7 @@ export const PATIENT_CRM_PRIMARY_FILTERS: Array<{ key: PatientDirectoryFilter; l
 
 export const PATIENT_CRM_SECONDARY_FILTERS: Array<{ key: PatientDirectoryFilter; label: string }> = [
   { key: 'needs-action', label: 'Needs action' },
-  { key: 'ready', label: 'Ready to collect' },
+  { key: 'ready', label: 'Ready To Collect' },
   { key: 'declined', label: 'Declined' },
 ];
 
@@ -67,7 +67,7 @@ export type PatientCrmLane = 'needs-action' | 'enquiries' | 'ready' | 'on-order'
 export const PATIENT_CRM_LANES: Array<{ key: PatientCrmLane; label: string; detail: string }> = [
   { key: 'needs-action', label: 'Needs action', detail: 'Exceptions, refunds and cancellations' },
   { key: 'enquiries', label: 'New enquiries', detail: 'Assigned to you; HHH may still move them' },
-  { key: 'ready', label: 'Ready to collect', detail: 'Arrived at pharmacy and waiting for the patient' },
+  { key: 'ready', label: 'Ready To Collect', detail: 'Arrived at pharmacy and waiting for the patient' },
   { key: 'on-order', label: 'On order', detail: 'Draft, payment or fulfilment' },
   { key: 'care', label: 'Referred & active', detail: 'In care after HHH referral' },
 ];
@@ -191,7 +191,7 @@ export function patientCrmStatusMeta(input: PatientCrmFilterInput & { statusLabe
       : { label: 'Declined', description: 'HHH declined this enquiry. It will not be referred.', tone: 'neutral' as const, icon: 'lock' as const };
   }
   if (group === 'ready') {
-    return { label: 'Ready to collect', description: 'Medicine is checked in and waiting for patient collection.', tone: 'ready' as const, icon: 'package' as const };
+    return { label: 'Ready To Collect', description: 'Medicine is checked in and waiting for patient collection.', tone: 'ready' as const, icon: 'package' as const };
   }
   if (group === 'on-order') {
     if (label.includes('awaiting payment')) {
