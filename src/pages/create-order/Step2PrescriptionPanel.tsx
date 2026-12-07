@@ -71,10 +71,12 @@ export default function Step2PrescriptionPanel({
   onUpdateUnits,
 }: Step2PrescriptionPanelProps) {
   const uploaded = Boolean(selectedRx.copyFileName || selectedRx.clinicScanId);
-  // Partner Terms 3.3: confirmed afresh for each upload, replacements included. Unticked
-  // by default, cleared once a file is chosen, and never carried to another prescription.
+  const copyAttached = Boolean(selectedRx.copyFileName || selectedRx.fileId);
+  // Partner Terms 3.3: confirmed afresh for each upload, replacements included. The tick is
+  // spent when a file is chosen, so a failed upload needs a fresh tick. It shows ticked and
+  // locked while that file uploads and stays attached; Remove copy brings it back unticked.
   const [redactionConfirmedRxId, setRedactionConfirmedRxId] = useState<number | null>(null);
-  const redactionConfirmed = redactionConfirmedRxId === selectedRx.id;
+  const redactionConfirmed = copyAttached || uploadingRxId === selectedRx.id || redactionConfirmedRxId === selectedRx.id;
   const showUpload = routeChosen;
   const showDetails = uploaded;
 
@@ -135,14 +137,14 @@ export default function Step2PrescriptionPanel({
               </button>
             ) : (
               <>
-                <label className="rx-redaction-confirm">
-                  <input type="checkbox" checked={redactionConfirmed} disabled={uploadingRxId !== null} onChange={event => setRedactionConfirmedRxId(event.target.checked ? selectedRx.id : null)} />
-                  <span><strong>I confirm I have redacted everything that directly identifies the patient.</strong><small>Confirm this before each upload, including a replacement copy.</small></span>
+                <label className={`rx-redaction-confirm${copyAttached ? ' is-locked' : ''}`}>
+                  <input type="checkbox" checked={redactionConfirmed} disabled={copyAttached || uploadingRxId !== null} onChange={event => setRedactionConfirmedRxId(event.target.checked ? selectedRx.id : null)} />
+                  <span><strong>I confirm I have redacted everything that directly identifies the patient.</strong><small>{copyAttached ? 'Locked while this copy is attached. Remove it to upload a replacement.' : 'Confirm this before each upload, including a replacement copy.'}</small></span>
                 </label>
-                <label className={`rx-document-control${selectedRx.copyFileName ? ' uploaded' : ''}${readingRxId === selectedRx.id ? ' scanning' : ''}${redactionConfirmed ? '' : ' is-locked'}`}>
-                  <input className="sr-only" type="file" accept={PRESCRIPTION_FILE_ACCEPT} disabled={uploadingRxId !== null || !redactionConfirmed} onChange={event => { const file = event.target.files?.[0]; event.currentTarget.value = ''; if (file) { setRedactionConfirmedRxId(null); onAttachFile(file); } }} />
-                  {selectedRx.clinicScanId ? <CheckCircle size={18} /> : readingRxId === selectedRx.id ? <RefreshCw size={18} className="spin" /> : <Upload size={18} />}
-                  <span><strong>{uploadingRxId === selectedRx.id ? 'Uploading securely…' : readingRxId === selectedRx.id ? 'Curaleaf is reading its barcode…' : selectedRx.copyFileName ?? (selectedRx.entryMode === 'manual' ? 'Attach signed prescription' : 'Attach barcode prescription')}</strong><small>{selectedRx.clinicScanId ? 'Barcode verified and linked to this prescription' : selectedRx.fileId ? 'Uploaded and server-verified' : redactionConfirmed ? 'PDF, JPG or PNG · maximum 16 MB' : 'Tick the confirmation above to upload · PDF, JPG or PNG'}</small></span>
+                <label className={`rx-document-control${selectedRx.copyFileName ? ' uploaded' : ''}${copyAttached ? ' is-attached' : ''}${readingRxId === selectedRx.id ? ' scanning' : ''}${redactionConfirmed ? '' : ' is-locked'}`}>
+                  <input className="sr-only" type="file" accept={PRESCRIPTION_FILE_ACCEPT} disabled={copyAttached || uploadingRxId !== null || !redactionConfirmed} onChange={event => { const file = event.target.files?.[0]; event.currentTarget.value = ''; if (file) { setRedactionConfirmedRxId(null); onAttachFile(file); } }} />
+                  {selectedRx.clinicScanId ? <CheckCircle size={18} /> : readingRxId === selectedRx.id ? <RefreshCw size={18} className="spin" /> : copyAttached ? <CheckCircle size={18} /> : <Upload size={18} />}
+                  <span><strong>{uploadingRxId === selectedRx.id ? 'Uploading securely…' : readingRxId === selectedRx.id ? 'Curaleaf is reading its barcode…' : selectedRx.copyFileName ?? (selectedRx.entryMode === 'manual' ? 'Attach signed prescription' : 'Attach barcode prescription')}</strong><small>{selectedRx.clinicScanId ? 'Barcode verified and linked to this prescription' : copyAttached ? 'Uploaded. Remove this copy to attach a different file.' : redactionConfirmed ? 'PDF, JPG or PNG · maximum 16 MB' : 'Tick the confirmation above to upload · PDF, JPG or PNG'}</small></span>
                 </label>
               </>
             )}
@@ -151,7 +153,7 @@ export default function Step2PrescriptionPanel({
             ) : null}
             {selectedRx.copyFileName ? (
               <div className="rx-document-actions">
-                <span>Choose the upload control above to replace this copy.</span>
+                <span>Remove this copy before uploading a replacement.</span>
                 <button type="button" className="btn btn-sm btn-danger" disabled={fileRemovalBusyRxId === selectedRx.id} onClick={onRequestRemoveFile}><Trash2 size={13} /> Remove copy</button>
               </div>
             ) : null}

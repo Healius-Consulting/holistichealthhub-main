@@ -90,8 +90,9 @@ function packItem(qty = 1): LineItem {
     name: TRAINING_PRODUCT.name,
     qty,
     unitsNeededCount: TRAINING_PRODUCT.packSize * qty,
-    cost: TRAINING_PRODUCT.cost * qty,
-    retail: TRAINING_PRODUCT.retail * qty,
+    // Per-pack prices: the app multiplies by qty (lineRevenue), so a 2-pack line is £170, not £340.
+    cost: TRAINING_PRODUCT.cost,
+    retail: TRAINING_PRODUCT.retail,
   };
 }
 

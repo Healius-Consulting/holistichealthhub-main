@@ -231,9 +231,9 @@ export function orderSplitCardLabel(record: OrderLaneInput): string | null {
   // and it stays short enough to sit on one line in a lane card. The transit-versus-
   // awaiting-dispatch breakdown lives in the tooltip and the record dialog.
   if (stage === 'ready' && split.atPharmacy > 0) return `${split.atPharmacy}/${total} ready`;
-  if (split.atPharmacy > 0) return `${split.atPharmacy}/${total} arrived`;
+  if (split.atPharmacy > 0) return `${split.atPharmacy}/${total} received`;
   if (split.collected > 0 && split.collected < total) return `${split.collected}/${total} collected`;
-  if (split.inTransit > 0) return `${split.inTransit}/${total} in transit`;
+  if (split.inTransit > 0) return `${split.inTransit}/${total} shipped`;
   if (split.dispensedAtCuraleaf > 0 && split.awaitingDispense > 0) return `${split.dispensedAtCuraleaf}/${total} prepared`;
   return 'Split delivery';
 }

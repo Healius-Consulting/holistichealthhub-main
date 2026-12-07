@@ -823,7 +823,7 @@ export default function Orders() {
     try {
       if (!sandboxPortal && isOpenPharmacyWorkspace(state.workspaceMode)) {
         if (!order.backendId) throw new Error('This order has not finished saving. Refresh and try again.');
-        if (!form.reference.trim()) throw new Error('Enter the pharmacy receipt reference before recording a live payment.');
+        if (!form.reference.trim()) throw new Error('Enter the receipt reference for this payment.');
         const tender = ({ 'epos-card': 'epos', cash: 'cash', 'bank-transfer': 'bank_transfer', other: 'other' } as const)[form.tender];
         await recordPortalManualPayment(order.backendId, {
           organisationId: state.currentOrganisationId,
@@ -1534,6 +1534,8 @@ function OrderDetail({ record, selectedPrescriptionId, onSelectPrescription, now
   const [showOrderDetails, setShowOrderDetails] = useState(false);
   const [copiedDetailKey, setCopiedDetailKey] = useState<string | null>(null);
   const [viewingPrescriptionCopy, setViewingPrescriptionCopy] = useState(false);
+  const [paymentFieldError, setPaymentFieldError] = useState<string | null>(null);
+  const paymentReferenceRef = useRef<HTMLInputElement>(null);
   const { state, dispatch } = useApp();
   // Demo mode and local preview both run on the demo data set, so neither writes to the server.
   const sandboxPortal = isLocalPortalPreview || state.demoMode;
@@ -1814,11 +1816,35 @@ function OrderDetail({ record, selectedPrescriptionId, onSelectPrescription, now
               <div className="order-crm-section-heading"><span><small>Pharmacy-managed payment</small><strong>Confirm funds received</strong></span><Banknote size={16} /></div>
               <div className="order-crm-manual-payment__fields">
                 <label><span>Payment method</span><select className="input select" value={manualForm.tender} onChange={event => onManualFormChange({ tender: event.target.value as ManualTender })}><option value="epos-card">EPOS card</option><option value="cash">Cash</option><option value="bank-transfer">Bank transfer</option><option value="other">Other</option></select></label>
-                <label><span>Receipt reference</span><input className="input" value={manualForm.reference} onChange={event => onManualFormChange({ reference: event.target.value })} placeholder="TILL-1048" /></label>
+                <label>
+                  <span id="manual-payment-reference-label">Receipt reference</span>
+                  <input
+                    ref={paymentReferenceRef}
+                    className="input"
+                    value={manualForm.reference}
+                    aria-labelledby="manual-payment-reference-label"
+                    aria-invalid={paymentFieldError ? true : undefined}
+                    aria-describedby={paymentFieldError ? 'manual-payment-reference-error' : undefined}
+                    onChange={event => {
+                      if (paymentFieldError) setPaymentFieldError(null);
+                      onManualFormChange({ reference: event.target.value });
+                    }}
+                    placeholder="TILL-1048"
+                  />
+                  {paymentFieldError ? <small id="manual-payment-reference-error" className="order-field-error">{paymentFieldError}</small> : null}
+                </label>
               </div>
               <label><span>Note (Optional)</span><textarea className="input" value={manualForm.notes} onChange={event => onManualFormChange({ notes: event.target.value })} /></label>
               <label className="payment-confirmation"><input type="checkbox" checked={manualForm.confirmed} onChange={event => onManualFormChange({ confirmed: event.target.checked })} /><span><strong>I confirm {money(order.payment.amount)} has been received</strong><small>This creates the pharmacy payment record.</small></span></label>
-              <button type="button" className="btn btn-primary btn-sm" disabled={!manualForm.confirmed || busy} onClick={onRecordManual}><CheckCircle2 size={13} /> {busy ? 'Saving…' : 'Payment taken'}</button>
+              <button type="button" className="btn btn-primary btn-sm" disabled={!manualForm.confirmed || busy} onClick={() => {
+                if (!manualForm.reference.trim()) {
+                  setPaymentFieldError('Enter the receipt reference for this payment.');
+                  paymentReferenceRef.current?.focus();
+                  return;
+                }
+                setPaymentFieldError(null);
+                onRecordManual();
+              }}><CheckCircle2 size={13} /> {busy ? 'Saving…' : 'Payment taken'}</button>
             </section>
           ) : null}
 
@@ -1897,12 +1923,13 @@ function PrePlacementDeliveryGuidance({ now }: { now: Date }) {
 }
 
 function splitPackStatItems(snapshot: ReturnType<typeof orderSplitPackSnapshot>) {
+  const packs = (count: number) => (count === 1 ? 'pack' : 'packs');
   return [
-    { value: snapshot.collected, label: 'packs collected' },
-    { value: snapshot.atPharmacy, label: 'packs arrived at pharmacy' },
-    { value: snapshot.inTransit, label: 'packs in transit' },
-    { value: snapshot.dispensedAtCuraleaf, label: 'packs dispensed by Clinic' },
-    { value: snapshot.awaitingDispense, label: 'packs awaiting dispense' },
+    { value: snapshot.collected, label: `${packs(snapshot.collected)} collected` },
+    { value: snapshot.atPharmacy, label: `${packs(snapshot.atPharmacy)} arrived at pharmacy` },
+    { value: snapshot.inTransit, label: `${packs(snapshot.inTransit)} in transit` },
+    { value: snapshot.dispensedAtCuraleaf, label: `${packs(snapshot.dispensedAtCuraleaf)} dispensed by Clinic` },
+    { value: snapshot.awaitingDispense, label: `${packs(snapshot.awaitingDispense)} awaiting dispense` },
   ].filter(stat => stat.value > 0);
 }
 
@@ -3074,7 +3101,7 @@ function PrescriptionCard({ order, prescription, index, busy, onReceiptDraftChan
               </div>
             ) : null}
             {!isCancelled && partialReadyControl ? (
-              <div className="order-ready-control order-ready-control--notified" style={{ background: 'color-mix(in srgb, #f59e0b 8%, var(--bg-surface))', borderColor: 'color-mix(in srgb, #f59e0b 30%, var(--border))' }}>
+              <div className="order-ready-control order-ready-control--notified">
                 <span>
                   <Mail size={16} style={{ color: '#d97706' }} />
                   <span>
@@ -3085,7 +3112,7 @@ function PrescriptionCard({ order, prescription, index, busy, onReceiptDraftChan
               </div>
             ) : null}
             {!isCancelled && readyControl ? (
-              <div className="order-ready-control order-ready-control--notified" style={{ background: 'color-mix(in srgb, var(--tenant-primary) 6%, var(--bg-surface))', borderColor: 'color-mix(in srgb, var(--tenant-primary) 25%, var(--border))' }}>
+              <div className="order-ready-control order-ready-control--notified">
                 <span>
                   <CheckCircle2 size={18} style={{ color: 'var(--tenant-primary)' }} />
                   <span>
@@ -3096,7 +3123,7 @@ function PrescriptionCard({ order, prescription, index, busy, onReceiptDraftChan
               </div>
             ) : null}
             {!isCancelled && partialHandoutControl && onOpenHandout ? (
-              <div className="order-ready-control" style={{ background: 'color-mix(in srgb, var(--tenant-primary) 6%, var(--bg-surface))', borderColor: 'color-mix(in srgb, var(--tenant-primary) 25%, var(--border))' }}>
+              <div className="order-ready-control">
                 <span>
                   <PackageCheck size={16} style={{ color: 'var(--tenant-primary)' }} />
                   <span>

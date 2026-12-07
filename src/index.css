@@ -4934,17 +4934,21 @@ html[data-theme='dark'] .accessibility-panel{
 
 .rx-document-control small{ margin-top: 3px; color: var(--text-tertiary); font-size: 9px; font-weight: 450; }
 
-.rx-document-control.is-locked{ cursor: not-allowed; opacity: 0.6; }
+.rx-document-control.is-locked{ cursor: not-allowed; opacity: 0.72; }
+.rx-document-control.is-attached{ cursor: default; }
+.rx-document-control.is-attached input{ pointer-events: none; }
 
-.rx-redaction-confirm{ display: flex; align-items: flex-start; gap: 9px; margin-bottom: 8px; padding: 10px 11px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-elevated); cursor: pointer; }
+.rx-redaction-confirm{ display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-elevated); cursor: pointer; }
+.rx-redaction-confirm.is-locked{ cursor: default; }
 
 .rx-redaction-confirm input{ margin-top: 2px; accent-color: var(--tenant-primary); }
+.rx-redaction-confirm.is-locked input{ cursor: not-allowed; }
 
 .rx-redaction-confirm strong, .rx-redaction-confirm small{ display: block; }
 
-.rx-redaction-confirm strong{ color: var(--text-primary); font-size: 10px; }
+.rx-redaction-confirm strong{ color: var(--text-primary); font-size: 13px; font-weight: 650; }
 
-.rx-redaction-confirm small{ margin-top: 3px; color: var(--text-tertiary); font-size: 9px; font-weight: 450; }
+.rx-redaction-confirm small{ margin-top: 4px; color: var(--text-secondary); font-size: 12px; font-weight: 450; line-height: 1.4; }
 
 .rx-line-editor{ min-width: 0; padding: 16px; }
 
@@ -5090,15 +5094,15 @@ html[data-theme='dark'] .accessibility-panel{
 
 .payment-manual-form textarea{ min-height: 70px; resize: vertical; }
 
-.payment-confirmation{ display: flex; align-items: flex-start; gap: 9px; padding: 11px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-elevated); cursor: pointer; }
+.payment-confirmation{ display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-elevated); cursor: pointer; }
 
 .payment-confirmation input{ margin-top: 2px; accent-color: var(--tenant-primary); }
 
 .payment-confirmation strong, .payment-confirmation small{ display: block; }
 
-.payment-confirmation strong{ color: var(--text-primary); font-size: 9px; }
+.payment-confirmation strong{ color: var(--text-primary); font-size: 13px; font-weight: 650; }
 
-.payment-confirmation small{ margin-top: 3px; color: var(--text-tertiary); font-size: 8px; }
+.payment-confirmation small{ margin-top: 4px; color: var(--text-secondary); font-size: 12px; line-height: 1.4; }
 
 .payment-manual-form > .btn{ justify-self: end; }
 
@@ -6419,7 +6423,7 @@ html[data-reduced-motion='true'] :is(.summary-tile, .rx-prescribed-item){ transi
   padding-bottom: max(24px, env(safe-area-inset-bottom));
 }
 
-.toast-container{ z-index: 1900; }
+.toast-container{ z-index: 4000; }
 
 html.modal-open .page-container{ overflow: hidden; }
 
@@ -8315,7 +8319,7 @@ html.modal-open .page-container{ overflow: hidden; }
 .crm-dialog .order-crm-record{
   border: 0;
   border-radius: 0;
-  background: color-mix(in srgb, var(--order-accent) 4%, var(--bg-surface));
+  background: var(--bg-surface);
 }
 
 /* Keep the stage pill clear of the floating close button. */
@@ -9066,6 +9070,13 @@ body, .app-shell, .app-main, .page-container{
   outline: none !important;
   border-color: var(--tenant-primary) !important;
   box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15) !important;
+}
+
+/* The focus ring above uses !important, so a missing-field error has to win the same way. */
+:where(input:not([type='checkbox']):not([type='radio']):not([type='file']), select, textarea)[aria-invalid='true'],
+:where(input:not([type='checkbox']):not([type='radio']):not([type='file']), select, textarea)[aria-invalid='true']:focus{
+  border-color: var(--color-danger) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger) 22%, transparent) !important;
 }
 
 .staff-login-input input,
@@ -14972,11 +14983,11 @@ a.eligibility-brand__identity:focus-visible strong{ color: var(--green); }
 
 .order-crm-record__header{
   display: grid;
-  gap: 14px;
-  padding: 20px 22px 18px;
-  border-bottom: 1px solid color-mix(in srgb, var(--order-accent) 28%, var(--border));
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--order-accent) 10%, var(--bg-surface)), color-mix(in srgb, var(--order-accent) 4%, var(--bg-surface)));
+  gap: 16px;
+  padding: 22px 22px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface);
+  box-shadow: inset 0 3px 0 var(--order-accent);
 }
 .order-crm-record--danger .order-journey-rail,
 .order-crm-record--danger .order-journey-rail--premium{
@@ -15613,22 +15624,22 @@ a.eligibility-brand__identity:focus-visible strong{ color: var(--green); }
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 750;
-  letter-spacing: .05em;
+  letter-spacing: .04em;
   text-transform: uppercase;
   color: var(--text-tertiary);
 }
 .order-delivery-banner__title{
   display: block;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 650;
   color: var(--text-primary);
   line-height: 1.4;
 }
 .order-delivery-banner__desc{
   margin: 0;
-  font-size: 10.5px;
+  font-size: 13px;
   color: var(--text-secondary);
   line-height: 1.5;
 }
@@ -15646,24 +15657,21 @@ a.eligibility-brand__identity:focus-visible strong{ color: var(--green); }
   gap: 4px;
   padding: 3px 8px;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.3;
   background: color-mix(in srgb, currentColor 8%, var(--bg-surface));
   border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
 }
 .order-delivery-banner__stats strong{
   font-weight: 750;
-  font-size: 11px;
+  font-size: 12px;
 }
 .order-delivery-banner__stats span{
   color: var(--text-secondary);
   font-weight: 600;
 }
 
-.order-delivery-banner--partial{
-  border-color: color-mix(in srgb, var(--color-warning) 34%, var(--border));
-  background: color-mix(in srgb, var(--color-warning) 6%, var(--bg-surface));
-}
+/* Tone lives on the icon tile, eyebrow and stat chips, not on the whole panel. */
 .order-delivery-banner--partial .order-delivery-banner__icon-wrap{
   background: color-mix(in srgb, var(--color-warning) 14%, var(--bg-surface));
   color: var(--color-warning);
@@ -15675,10 +15683,6 @@ a.eligibility-brand__identity:focus-visible strong{ color: var(--green); }
   color: var(--color-warning);
 }
 
-.order-delivery-banner--pending{
-  border-color: color-mix(in srgb, var(--tenant-primary) 24%, var(--border));
-  background: color-mix(in srgb, var(--tenant-primary) 4%, var(--bg-surface));
-}
 .order-delivery-banner--pending .order-delivery-banner__icon-wrap{
   background: color-mix(in srgb, var(--tenant-primary) 12%, var(--bg-surface));
   color: var(--tenant-primary-strong);
@@ -15687,10 +15691,6 @@ a.eligibility-brand__identity:focus-visible strong{ color: var(--green); }
   color: var(--tenant-primary-strong);
 }
 
-.order-delivery-banner--picking{
-  border-color: color-mix(in srgb, var(--tenant-primary) 40%, var(--border));
-  background: color-mix(in srgb, var(--tenant-primary) 7%, var(--bg-surface));
-}
 .order-delivery-banner--picking .order-delivery-banner__icon-wrap{
   background: color-mix(in srgb, var(--tenant-primary) 18%, var(--bg-surface));
   color: var(--tenant-primary-strong);
@@ -15699,10 +15699,6 @@ a.eligibility-brand__identity:focus-visible strong{ color: var(--green); }
   color: var(--tenant-primary-strong);
 }
 
-.order-delivery-banner--ready{
-  border-color: color-mix(in srgb, var(--color-success) 32%, var(--border));
-  background: color-mix(in srgb, var(--color-success) 6%, var(--bg-surface));
-}
 .order-delivery-banner--ready .order-delivery-banner__icon-wrap{
   background: color-mix(in srgb, var(--color-success) 14%, var(--bg-surface));
   color: var(--color-success);
@@ -15711,10 +15707,6 @@ a.eligibility-brand__identity:focus-visible strong{ color: var(--green); }
   color: var(--color-success);
 }
 
-.order-delivery-banner--dispatched{
-  border-color: color-mix(in srgb, var(--info-500) 32%, var(--border));
-  background: color-mix(in srgb, var(--info-500) 6%, var(--bg-surface));
-}
 .order-delivery-banner--dispatched .order-delivery-banner__icon-wrap{
   background: color-mix(in srgb, var(--info-500) 14%, var(--bg-surface));
   color: var(--info-700);
@@ -15723,10 +15715,6 @@ a.eligibility-brand__identity:focus-visible strong{ color: var(--green); }
   color: var(--info-700);
 }
 
-.order-delivery-banner--overdue{
-  border-color: color-mix(in srgb, var(--color-danger) 38%, var(--border));
-  background: color-mix(in srgb, var(--color-danger) 7%, var(--bg-surface));
-}
 .order-delivery-banner--overdue .order-delivery-banner__icon-wrap{
   background: color-mix(in srgb, var(--color-danger) 14%, var(--bg-surface));
   color: var(--color-danger);
@@ -16170,6 +16158,13 @@ a.eligibility-brand__identity:focus-visible strong{ color: var(--green); }
 .order-resolution__locked small{ color: var(--text-secondary); font-size: 9px; line-height: 1.45; }
 .order-resolution__confirm{ display: grid; grid-template-columns: minmax(250px, 1fr) minmax(220px, .8fr) auto; align-items: end; gap: 12px; padding: 12px 13px; }
 .order-resolution__confirm .order-refund-composer__breakdown{ grid-column: 1 / -1; }
+/* Three columns need about 780px. Below that the button takes its own row instead of being
+   clipped; the 620px media rule further down still stacks everything on phones. */
+.order-resolution{ container-type: inline-size; }
+@container (max-width: 780px){
+  .order-resolution__confirm{ grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .order-resolution__confirm > .btn{ grid-column: 1 / -1; justify-self: end; }
+}
 .order-resolution__confirm ol{ margin: 0; padding-left: 18px; color: var(--text-secondary); font-size: 9px; line-height: 1.55; }
 .order-resolution__confirm label{ display: grid; gap: 5px; color: var(--text-secondary); font-size: 9px; }
 .order-resolution__completed{ display: flex; align-items: center; gap: 9px; padding: 12px 13px; color: var(--color-success); }
@@ -16520,7 +16515,7 @@ a.eligibility-brand__identity:focus-visible strong{ color: var(--green); }
   color: var(--text-primary);
 }
 .order-details-drawer__content {
-  padding: 6px 18px 14px;
+  padding: 8px 20px 18px;
   border-top: 1px solid var(--border);
   background: var(--bg-surface);
 }
@@ -16542,8 +16537,8 @@ a.eligibility-brand__identity:focus-visible strong{ color: var(--green); }
 }
 .order-details-prescription-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
 }
 .order-details-prescription-card {
   min-width: 0;
@@ -16558,9 +16553,19 @@ a.eligibility-brand__identity:focus-visible strong{ color: var(--green); }
   font-size: 12px;
   font-weight: 700;
 }
+.order-details-prescription-card .order-details-kv {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 28px;
+  row-gap: 12px;
+}
 .order-details-prescription-card .order-details-kv > div {
   align-items: flex-start;
-  gap: 8px;
+  gap: 12px;
+}
+@media (max-width: 720px) {
+  .order-details-prescription-card .order-details-kv {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .order-details-prescription-card .order-details-kv dd {
   max-width: 72%;
@@ -16797,18 +16802,12 @@ a.eligibility-brand__identity:focus-visible strong{ color: var(--green); }
 .order-crm-prescriptions{ display: grid; gap: 14px; }
 .order-rx-switcher{
   display: grid;
-  gap: 8px;
-  margin: 14px 16px 0;
-  padding: 12px 14px;
-  border: 1px solid color-mix(in srgb, var(--tenant-primary) 22%, var(--border));
+  gap: 12px;
+  margin: 16px 16px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
   border-radius: 12px;
-  background:
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--tenant-primary) 8%, var(--bg-surface)) 0%,
-      var(--bg-surface) 100%
-    );
-  box-shadow: 0 1px 0 color-mix(in srgb, var(--tenant-primary) 10%, transparent);
+  background: var(--bg-surface);
 }
 .order-rx-switcher__header{
   display: flex;
@@ -16864,9 +16863,9 @@ a.eligibility-brand__identity:focus-visible strong{ color: var(--green); }
   background: color-mix(in srgb, var(--bg-surface) 80%, transparent);
 }
 .order-rx-switcher__tab.is-selected{
-  color: var(--tenant-on-primary);
-  background: var(--tenant-primary);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, .12);
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  box-shadow: inset 0 0 0 1px var(--border);
 }
 .order-rx-switcher__tab:focus-visible{
   outline: 2px solid var(--tenant-primary);
@@ -16913,31 +16912,26 @@ a.eligibility-brand__identity:focus-visible strong{ color: var(--green); }
   width: fit-content;
   max-width: 100%;
   align-items: center;
-  min-height: 18px;
-  padding: 0 6px;
+  min-height: 20px;
+  padding: 0 8px;
   overflow: hidden;
   border: 1px solid transparent;
   border-radius: 999px;
-  font-size: 9.5px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 650;
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.order-rx-switcher__tab.is-selected .order-rx-switcher__status{
-  border-color: color-mix(in srgb, #fff 45%, transparent);
-  color: #fff;
-  background: color-mix(in srgb, #000 18%, transparent);
-}
 .order-rx-switcher__packs{
   color: var(--text-tertiary);
-  font-size: 10px;
+  font-size: 12px;
   font-style: normal;
   font-weight: 650;
   white-space: nowrap;
 }
 .order-rx-switcher__tab.is-selected .order-rx-switcher__packs{
-  color: color-mix(in srgb, #fff 82%, transparent);
+  color: var(--text-secondary);
 }
 @media (max-width: 640px){
   .order-rx-switcher__header{ align-items: stretch; flex-direction: column; }
@@ -17546,14 +17540,14 @@ a.eligibility-brand__identity:focus-visible strong{ color: var(--green); }
 .order-goods-in {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 16px 18px;
+  gap: 16px;
+  padding: 18px 20px;
   border-top: 1px solid var(--border);
-  background: color-mix(in srgb, var(--tenant-primary) 3%, var(--bg-surface));
+  background: var(--bg-surface);
 }
 .order-goods-in--compact{
-  gap: 10px;
-  padding: 12px 16px 14px;
+  gap: 14px;
+  padding: 16px 18px 18px;
 }
 .order-goods-in__consignment-summary{
   display: grid;
@@ -17567,8 +17561,8 @@ a.eligibility-brand__identity:focus-visible strong{ color: var(--green); }
 }
 .order-goods-in__consignment-summary small{
   margin: 0;
-  color: var(--text-tertiary);
-  font-size: 9.5px;
+  color: var(--text-secondary);
+  font-size: 12px;
   line-height: 1.45;
 }
 .order-goods-in--compact .order-goods-in__footer{
@@ -17673,7 +17667,7 @@ a.eligibility-brand__identity:focus-visible strong{ color: var(--green); }
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 11px !important;
+  font-size: 12px !important;
   font-weight: 650 !important;
   padding: 5px 10px !important;
   color: var(--text-secondary) !important;
@@ -17955,25 +17949,26 @@ a.eligibility-brand__identity:focus-visible strong{ color: var(--green); }
   align-items: center;
   gap: 8px;
 }
-.order-ready-control{ display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px; border-top: 1px solid color-mix(in srgb, var(--color-success) 28%, var(--border)); background: color-mix(in srgb, var(--color-success) 6%, var(--bg-surface)); }
-.order-ready-control--hint{ border-top-color: color-mix(in srgb, var(--tenant-primary) 25%, var(--border)); background: color-mix(in srgb, var(--tenant-primary) 5%, var(--bg-surface)); }
-.order-ready-control--hint > span{ color: var(--tenant-primary); }
+.order-ready-control{ display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 18px; border-top: 1px solid var(--border); background: var(--bg-surface); }
+.order-ready-control--hint{ background: var(--bg-elevated); }
+.order-ready-control--hint > span{ color: var(--text-secondary); }
 .order-ready-control strong, .order-ready-control small, .order-ready-confirmed strong, .order-ready-confirmed small{ display: block; }
-.order-ready-control strong, .order-ready-confirmed strong{ color: var(--text-primary); font-size: 10px; }
-.order-ready-control small, .order-ready-confirmed small{ margin-top: 2px; color: var(--text-secondary); font-size: 9px; line-height: 1.4; }
+.order-ready-control strong, .order-ready-confirmed strong{ color: var(--text-primary); font-size: 14px; font-weight: 650; }
+.order-ready-control small, .order-ready-confirmed small{ margin-top: 4px; color: var(--text-secondary); font-size: 13px; line-height: 1.45; }
 .order-ready-control .btn{ flex: 0 0 auto; }
-.order-ready-confirmed{ display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-top: 1px solid color-mix(in srgb, var(--color-success) 25%, var(--border)); color: var(--color-success); background: color-mix(in srgb, var(--color-success) 5%, var(--bg-surface)); }
+.order-ready-confirmed{ display: flex; align-items: flex-start; gap: 10px; padding: 16px 18px; border-top: 1px solid var(--border); color: var(--text-primary); background: var(--bg-surface); }
 .order-ready-confirmed>span{flex:1}
 
 .order-crm-next-action{ align-items: center; justify-content: space-between; margin: 12px 0 0; color: var(--color-success); background: color-mix(in srgb, var(--color-success) 7%, var(--bg-surface)); }
 .order-crm-next-action--waiting{ justify-content: flex-start; color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 7%, var(--bg-surface)); }
 .order-crm-next-action .btn{ flex: 0 0 auto; }
 
-.order-crm-manual-payment{ display: grid; gap: 10px; margin-top: 12px; padding: 13px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-elevated); }
-.order-crm-manual-payment__fields{ display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
-.order-crm-manual-payment label:not(.payment-confirmation){ display: grid; gap: 5px; color: var(--text-secondary); font-size: 10px; font-weight: 650; }
-.order-crm-manual-payment textarea{ min-height: 58px; resize: vertical; }
+.order-crm-manual-payment{ display: grid; gap: 16px; margin-top: 16px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-surface); }
+.order-crm-manual-payment__fields{ display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.order-crm-manual-payment label:not(.payment-confirmation){ display: grid; gap: 8px; color: var(--text-secondary); font-size: 13px; font-weight: 600; }
+.order-crm-manual-payment textarea{ min-height: 72px; resize: vertical; }
 .order-crm-manual-payment > .btn{ justify-self: end; }
+.order-field-error{ color: var(--color-danger); font-size: 12px; font-weight: 650; line-height: 1.4; }
 
 .order-crm-facts{ margin: 0; }
 .order-crm-facts > div{ padding: 8px 0; border-bottom: 1px solid var(--border); }
@@ -22577,3 +22572,59 @@ html[data-theme='dark'] .wpa-optional.wpa-optional{ color: #c5d4cc; background: 
 .packs-admin__upload{ display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
 .packs-admin__upload .wpa-field{ flex: 1 1 160px; }
 .packs-admin__save{ display: flex; justify-content: flex-end; gap: 10px; }
+
+/* ── Order dialog: readable type and 44px targets ──────────────────────────
+   The board cards need compact chips and labels, so these are scoped to the
+   record dialog instead of changing the shared rules. Nothing below 12px. */
+.crm-dialog .btn{ min-height: 44px; }
+.crm-dialog :is(input:not([type='checkbox']):not([type='radio']):not([type='file']), select){ min-height: 44px; }
+.crm-dialog .order-activity-log > summary{ min-height: 44px; }
+/* The copy icon stays 28px to look at; its hit area is 44px. */
+.crm-dialog .order-ledger__copy-btn{ position: relative; }
+.crm-dialog .order-ledger__copy-btn::after{ content: ''; position: absolute; inset: -8px; }
+
+.crm-dialog :is(
+  .order-stage-pill,
+  .order-crm-record__value > small,
+  .order-crm-record__opened,
+  .order-resolution > header small,
+  .order-resolution__reference small,
+  .order-resolution__reference code,
+  .order-resolution__confirm ol,
+  .order-resolution__confirm label,
+  .order-resolution__locked small,
+  .order-crm-section-heading small,
+  .order-rx-card > header small,
+  .order-rx-card__header small,
+  .rx-status-chip,
+  .pill,
+  .pack-qty-badge,
+  .order-stage-rail__lane-label,
+  .order-stage-rail__route,
+  .order-stage-rail__copy small,
+  .order-stage-rail__marker,
+  .order-stage-rail__marker > span,
+  .order-rx-lines span small,
+  .order-supplier-fulfilment__header small,
+  .order-supplier-fulfilment__po,
+  .order-details-block h3,
+  .order-ledger__value--mono,
+  .order-details-qty,
+  .order-details-timeline .order-details-timeline__source,
+  .order-details-timeline small,
+  .order-details-timeline time,
+  .quote-review-panel__header small,
+  .quote-review-panel__header em,
+  .quote-review-panel__diffs small,
+  .order-goods-in__eyebrow,
+  .order-rx-switcher__status,
+  .order-rx-switcher__packs
+){ font-size: 12px; }
+
+.crm-dialog :is(
+  .order-stage-rail__copy strong,
+  .order-resolution > header strong,
+  .order-resolution__locked strong,
+  .quote-review-panel__diffs strong,
+  .order-activity-log__help
+){ font-size: 13px; }

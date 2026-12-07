@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AlertCircle, AlertTriangle, CheckCircle, Info, X } from 'lucide-react';
 import { ORGANISATIONS, AppProvider, useApp, type PharmacyTenant, type Screen, type StaffSession } from './context/AppContext';
 import Header from './components/Header';
@@ -131,7 +132,11 @@ function ToastItem({ toast }: { toast: { id: string; message: string; type: 'suc
 
 function ToastContainer() {
   const { state } = useApp();
-  return <div className="toast-container" aria-live="polite">{state.toasts.map(toast => <ToastItem key={toast.id} toast={toast} />)}</div>;
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <div className="toast-container" aria-live="polite">{state.toasts.map(toast => <ToastItem key={toast.id} toast={toast} />)}</div>,
+    document.body,
+  );
 }
 
 function SessionExpiryNotice() {
