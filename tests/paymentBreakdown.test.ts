@@ -44,3 +44,46 @@ test('a split delivery names both packs', () => {
   assert.equal(paymentBreakdownRows(demo(111), undefined, name)[0]!.label, 'Curaleaf flower 10g · 2 packs');
   assert.equal(paymentBreakdownRows(demo(111), undefined, name)[0]!.paidPence, 17000);
 });
+
+test('a refund for one prescription fills only its own lines and the charge share it took', () => {
+  const order = demo(114);
+  const oil = order.prescriptions[1]!;
+  const refund: NonNullable<PatientOrder['refund']> = {
+    id: 'rx-refund', prescriptionId: oil.backendId!, status: 'pending_confirmation', amountPence: 12250, method: 'pharmacy_manual',
+    paymentReference: 'TILL-SBX-114', reason: 'patient_cancelled', resolution: 'cancel', requestedAt: '2026-09-02T12:00:00.000Z',
+    breakdown: {
+      version: 1, prescriptionId: oil.backendId!, requestHash: 'h', dispensingFeePence: 0, deliveryFeePence: 250,
+      // Live lines carry the medicine's name rather than a product key.
+      medicines: [{ orderLineId: 'line-uuid', quantity: 1, unitPricePence: 12000, amountPence: 12000, label: oil.items[0]!.name }],
+    },
+  };
+  const rows = paymentBreakdownRows(order, refund, item => item.name ?? item.productId);
+  assert.deepEqual(rows.map(row => [row.label.endsWith('(Rx 2)') ? 'oil' : row.key === 'charge:delivery' ? 'delivery' : 'flower', row.refundPence]), [
+    ['flower', 0],
+    ['oil', 12000],
+    ['delivery', 250],
+  ]);
+});
+
+test('a task about one prescription lists only its own lines', () => {
+  const order = demo(114);
+  const oil = order.prescriptions[1]!;
+  const nameOf = (item: { name?: string; productId: string }) => item.name ?? item.productId;
+  // Replace or refund Rx 2: the oil only, with no shared charges and no Rx tag.
+  assert.deepEqual(paymentBreakdownRows(order, undefined, nameOf, oil.id).map(row => [row.label, row.paidPence]), [
+    [`${oil.items[0]!.name} · 1 pack`, 12000],
+  ]);
+  // Its refund took a share of delivery, so that shared charge is listed too.
+  const refund: NonNullable<PatientOrder['refund']> = {
+    id: 'rx-refund', prescriptionId: oil.backendId!, status: 'pending_confirmation', amountPence: 12250, method: 'pharmacy_manual',
+    paymentReference: 'TILL-SBX-114', reason: 'patient_cancelled', resolution: 'cancel', requestedAt: '2026-09-02T12:00:00.000Z',
+    breakdown: {
+      version: 1, prescriptionId: oil.backendId!, requestHash: 'h', dispensingFeePence: 0, deliveryFeePence: 250,
+      medicines: [{ orderLineId: 'line-uuid', quantity: 1, unitPricePence: 12000, amountPence: 12000, label: oil.items[0]!.name }],
+    },
+  };
+  assert.deepEqual(paymentBreakdownRows(order, refund, nameOf, oil.id).map(row => [row.label, row.refundPence]), [
+    [`${oil.items[0]!.name} · 1 pack`, 12000],
+    ['Delivery, shared', 250],
+  ]);
+});

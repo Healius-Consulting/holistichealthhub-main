@@ -120,3 +120,18 @@ test('the refund balance leaves out what a replacement already took', () => {
   const preview = demoPrescriptionRefundPreview({ ...order, prescriptionReplacements: [replacedRow(oil!, pence(TRAINING_PRODUCTS.oil.retail))] }, flower!);
   assert.equal(preview.availablePence, pence(order.payment.amount) - pence(TRAINING_PRODUCTS.oil.retail));
 });
+
+test('every demo order carries the server ids and refund flag a live order has', () => {
+  for (const demo of workspace.orders) {
+    assert.equal(demo.prescriptionRefundsEnabled, true, `${demo.orderNumber} has the per-prescription refund flag`);
+    for (const rx of demo.prescriptions) assert.ok(rx.backendId, `${demo.orderNumber} Rx ${rx.id} has a server id`);
+  }
+});
+
+test('a single Curaleaf-cancelled prescription refunds on its own, as on live', () => {
+  // Sage's only prescription: Curaleaf cancelled its purchase order before anything shipped.
+  const sage = workspace.orders.find(item => item.id === 109)!;
+  const preview = demoPrescriptionRefundPreview(sage, sage.prescriptions[0]!);
+  assert.deepEqual(preview.medicines.map(line => [line.label, line.quantity]), [[TRAINING_PRODUCTS.flower.name, 1]]);
+  assert.equal(preview.availablePence, pence(sage.payment.amount));
+});

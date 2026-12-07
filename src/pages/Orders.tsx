@@ -49,8 +49,10 @@ import { useModalFocus } from '../accessibility/useModalFocus';
 import { isLocalPortalPreview } from '../dev/localPortalPreview';
 import { medicineFacts } from '../utils/medicineFacts';
 import { isOpenPharmacyWorkspace } from '../training/workspace';
-import { ApiRequestError, confirmPortalOrderRefund, createPortalOrderRefund, getPrescriptionFileDownloadUrl, handoutPortalOrder, placePrescriptionManually, recordPortalGoodsReceipt, recordPortalManualPayment, requestPortalOrderCancellation, resolvePortalQuoteReview, resendWorldpayPaymentLink } from '../shared/api';
-import { PrescriptionRefundPanel } from './orders/PrescriptionRefundPanel';
+import { ApiRequestError, confirmPortalOrderRefund, confirmPrescriptionRefund, createPortalOrderRefund, getPrescriptionFileDownloadUrl, handoutPortalOrder, placePrescriptionManually, recordPortalGoodsReceipt, recordPortalManualPayment, requestPortalOrderCancellation, resolvePortalQuoteReview, resendWorldpayPaymentLink } from '../shared/api';
+import { PrescriptionRefundDialog } from './orders/PrescriptionRefundDialog';
+import type { OrderRefundState } from '../shared/contracts';
+import { prescriptionResolution } from '../utils/prescriptionRefunds';
 import OrderLinesTable from '../components/OrderLinesTable';
 import { OrderRefundDialog } from './orders/OrderRefundDialog';
 import { catalogFromPatientOrder, type RefundRequestInput } from '../utils/orderRefundCatalog';
@@ -771,7 +773,7 @@ export default function Orders() {
           ? submittedMethod === 'worldpay_portal'
             ? `Worldpay API refund is unavailable for ${orderReference(order)}. Complete it in the Worldpay portal and record the reference.`
             : `Refund submitted to Worldpay for ${orderReference(order)}. Waiting for confirmation.`
-          : `Refund task created for ${orderReference(order)}. Complete it in the pharmacy payment system, then record the confirmation.`,
+          : `Refund started for ${orderReference(order)}. Add its reference once it’s done.`,
         toastType: 'warning',
       });
       return true;
@@ -781,14 +783,22 @@ export default function Orders() {
     } finally { setRefundBusyOrderId(null); }
   };
 
-  const confirmRefund = async (order: PatientOrder) => {
+  // `target` is the refund the task shows: the order's own, or one prescription's.
+  const confirmRefund = async (order: PatientOrder, target: OrderRefundState | undefined = order.refund) => {
     const externalReference = refundReferences[order.id]?.trim();
-    if (!order.refund || !externalReference || refundBusyOrderId) return;
+    if (!target || !externalReference || refundBusyOrderId) return;
     setRefundBusyOrderId(order.id);
     try {
       let recordedStatus: NonNullable<PatientOrder['refund']>['status'] = 'completed';
-      if (!sandboxPortal && isOpenPharmacyWorkspace(state.workspaceMode) && order.backendId) {
-        const refund = await confirmPortalOrderRefund(order.backendId, order.refund.id, { organisationId: state.currentOrganisationId, externalReference });
+      if (target.prescriptionId) {
+        // One prescription's refund is confirmed on its own; the order's payment stays open.
+        const refund = !sandboxPortal && isOpenPharmacyWorkspace(state.workspaceMode) && order.backendId
+          ? await confirmPrescriptionRefund(order.backendId, target.prescriptionId, target.id, externalReference)
+          : { ...target, status: 'completed' as const, externalReference, confirmedAt: new Date().toISOString() };
+        recordedStatus = refund.status;
+        dispatch({ type: 'SET_ORDER_REFUND', orderId: order.id, refund });
+      } else if (!sandboxPortal && isOpenPharmacyWorkspace(state.workspaceMode) && order.backendId) {
+        const refund = await confirmPortalOrderRefund(order.backendId, target.id, { organisationId: state.currentOrganisationId, externalReference });
         recordedStatus = refund.status;
         dispatch({ type: 'SET_ORDER_REFUND', orderId: order.id, refund });
         if (order.quoteReview) {
@@ -1143,7 +1153,7 @@ export default function Orders() {
               refundReference={refundReferences[record.order.id] ?? ''}
               onRefundReferenceChange={value => setRefundReferences(current => ({ ...current, [record.order.id]: value }))}
               onRequestRefund={composition => requestRefund(record.order, composition)}
-              onConfirmRefund={() => void confirmRefund(record.order)}
+              onConfirmRefund={refund => void confirmRefund(record.order, refund)}
               refundBusy={refundBusyOrderId === record.order.id}
               quoteReviewBusy={quoteReviewBusyOrderId === record.order.id}
               onQuoteReviewResolve={action => void handleQuoteReviewResolve(record.order, action)}
@@ -1560,7 +1570,7 @@ function OrderDetail({ record, selectedPrescriptionId, onSelectPrescription, now
   refundReference: string;
   onRefundReferenceChange: (value: string) => void;
   onRequestRefund: (composition: RefundRequestInput) => Promise<boolean>;
-  onConfirmRefund: () => void;
+  onConfirmRefund: (refund?: OrderRefundState) => void;
   refundBusy: boolean;
   quoteReviewBusy: boolean;
   onQuoteReviewResolve: (action: 'absorb' | 'refresh') => void;
@@ -2346,7 +2356,7 @@ function ParcelTask({ prescription, parcel, now, overdue, busy, nameFor, onAccep
  * then any dispensing or delivery charge. With a refund, a second column shows what goes
  * back for each line, so staff can see exactly what they are refunding.
  */
-function PaymentBreakdown({ order, refund, heading, totalLabel, nameFor, card = false }: {
+function PaymentBreakdown({ order, refund, heading, totalLabel, nameFor, card = false, prescriptionId }: {
   /** The whole order: one payment covers every prescription on it. */
   order: PatientOrder;
   refund?: PatientOrder['refund'];
@@ -2355,8 +2365,13 @@ function PaymentBreakdown({ order, refund, heading, totalLabel, nameFor, card = 
   nameFor: (item: { name?: string; productId: string; formulaId?: string }) => string;
   /** Its own card, when the phase has no task card to sit in. */
   card?: boolean;
+  /** List only this prescription, when the task is about it alone. */
+  prescriptionId?: number;
 }) {
-  const rows = paymentBreakdownRows(order, refund, nameFor);
+  const rows = paymentBreakdownRows(order, refund, nameFor, prescriptionId);
+  const scoped = prescriptionId !== undefined && order.prescriptions.length > 1;
+  // One prescription's list adds up its own lines; the whole order shows what was taken.
+  const paidPence = scoped ? rows.reduce((sum, row) => sum + row.paidPence, 0) : Math.round(order.payment.amount * 100);
   const id = `breakdown-${order.id}-${refund ? 'refund' : 'paid'}`;
   return (
     <div className={`order-breakdown${card ? ' order-breakdown--card' : ''}`}>
@@ -2385,7 +2400,7 @@ function PaymentBreakdown({ order, refund, heading, totalLabel, nameFor, card = 
         <tfoot>
           <tr>
             <th scope="row">{totalLabel}</th>
-            <td>{money(order.payment.amount)}</td>
+            <td>{money(paidPence / 100)}</td>
             {refund ? <td>{money(refund.amountPence / 100)}</td> : null}
           </tr>
         </tfoot>
@@ -2561,27 +2576,23 @@ function refundPaymentReference(order: PatientOrder) {
   return order.refund?.paymentReference ?? order.payment.ref ?? null;
 }
 
-function CopyReferenceButton({ value, label }: { value: string; label: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <button
-      type="button"
-      className="btn btn-secondary"
-      aria-label={`Copy ${label}`}
-      onClick={() => {
-        void navigator.clipboard.writeText(value);
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 2000);
-      }}
-    >
-      {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />} {copied ? 'Copied' : 'Copy'}
-    </button>
-  );
-}
-
-function ReplaceOrRefundTask({ order, canReplace, partialPrescription, busy, onReplace, onRequestRefund, breakdown }: {
+/**
+ * The one Replace or refund task, for a whole order or one prescription on it. Replace is
+ * the same either way. Refund takes one of two routes on the server: a prescription Curaleaf
+ * has cancelled is refunded on its own from the order's shared payment; anything else
+ * (expired, rejected, cancelled before it reached Curaleaf) refunds the whole payment.
+ */
+function ReplaceOrRefundTask({ order, displayOrder, prescription, index, perPrescription, canReplace, partialPrescription, busy, onReplace, onRequestRefund, breakdown }: {
+  /** The whole order: one payment, shared by its prescriptions. */
   order: PatientOrder;
+  /** The selected prescription's view of the order. */
+  displayOrder: PatientOrder;
+  prescription: Prescription;
+  index: number;
+  /** Curaleaf cancelled this prescription, so it can be refunded on its own. */
+  perPrescription: boolean;
   canReplace: boolean;
+  /** Another prescription on the order is still live. */
   partialPrescription: boolean;
   busy: boolean;
   onReplace: () => void;
@@ -2589,24 +2600,68 @@ function ReplaceOrRefundTask({ order, canReplace, partialPrescription, busy, onR
   breakdown: ReactNode;
 }) {
   const [refundDialogOpen, setRefundDialogOpen] = useState(false);
-  const reference = refundPaymentReference(order);
-  const title = partialPrescription ? 'Replace this prescription' : canReplace ? 'Replace the order or refund the patient' : 'Refund the patient';
+  const reference = refundPaymentReference(displayOrder);
+  const multi = order.prescriptions.length > 1;
+  const label = `Rx ${index + 1}`;
+  const own = perPrescription ? prescriptionResolution(order, prescription) : null;
+
+  if (own?.replacement) {
+    const carried = own.replacement.amountPence ? `: ${money(own.replacement.amountPence / 100)} carried over` : '';
+    return (
+      <PhaseIdle>
+        {label} was replaced using the paid balance{carried}.{' '}
+        {own.replacement.carriedChargesPence
+          ? 'Dispensing and delivery moved with it, as the last prescription to leave the order.'
+          : 'Dispensing and delivery stayed on this order.'}
+      </PhaseIdle>
+    );
+  }
+
+  // A whole-payment refund would take money another live prescription still needs.
+  const canRefund = perPrescription || !partialPrescription;
+  // A refund awaiting confirmation on the payment holds the balance a replacement would use.
+  // (This prescription's own refund moves it on to Refund due, so it never shows here.)
+  const replaceOpen = canReplace && !own?.paymentHeld;
+  const subject = multi ? label : 'the order';
+  // Dispensing and delivery were paid once for the whole order; name them and who shares them.
+  const others = order.prescriptions.flatMap((other, otherIndex) => (other.id === prescription.id ? [] : [`Rx ${otherIndex + 1}`])).join(' and ');
+  const shared = [
+    order.dispensingFee ? `dispensing (${money(order.dispensingFee)})` : '',
+    order.pharmacyDelivery ? `delivery (${money(order.pharmacyDelivery)})` : '',
+  ].filter(Boolean);
+  const sharedPhrase = shared.join(' and ');
+  const sharedNote = shared.length
+    ? `${sharedPhrase.charAt(0).toUpperCase()}${sharedPhrase.slice(1)} ${shared.length === 1 ? 'is' : 'are'} shared with ${others}. ${partialPrescription
+      ? `A replacement leaves ${shared.length === 1 ? 'it' : 'them'} on this order while ${others} ${order.prescriptions.length > 2 ? 'are' : 'is'} still active.`
+      : `As the last prescription to leave, a replacement takes ${shared.length === 1 ? 'it' : 'them'} along, unless part of the order has shipped.`}`
+    : '';
+  const title = replaceOpen && canRefund ? (multi ? `Replace or refund ${label}` : 'Replace the order or refund the patient')
+    : replaceOpen ? `Replace ${subject}`
+      : multi ? `Refund ${label}` : 'Refund the patient';
+  const detail = replaceOpen && canRefund
+    ? 'Replacing starts a new order paid from what the patient has already paid. Refunding gives the money back.'
+    : replaceOpen
+      ? 'Replacing starts a new order paid from what the patient has already paid.'
+      : 'Refund the patient on the system they paid through.';
   return (
     <PhaseTask
-      id={`resolve-${order.id}`}
+      id={`resolve-${order.id}-${prescription.id}`}
       title={title}
-      detail={canReplace
-        ? 'Replacing starts a new order paid from what the patient has already paid. Refunding gives the money back.'
-        : 'Refund the patient on the system they paid through.'}
-      note={reference ? <>Paid on {refundMethod(order)}, payment <code>{reference}</code></> : null}
+      detail={detail}
+      note={reference ? <>Paid on {refundMethod(displayOrder)}, payment <code>{reference}</code></> : null}
       actions={(
         <>
-          {!partialPrescription ? (
-            <button type="button" className={`btn ${canReplace ? 'btn-secondary' : 'btn-primary'}`} disabled={busy} onClick={() => setRefundDialogOpen(true)}>
+          {canRefund ? (
+            <button
+              type="button"
+              className={`btn ${replaceOpen ? 'btn-secondary' : 'btn-primary'}`}
+              disabled={busy}
+              onClick={() => setRefundDialogOpen(true)}
+            >
               <Banknote size={14} aria-hidden="true" /> Refund
             </button>
           ) : null}
-          {canReplace ? (
+          {replaceOpen ? (
             <button type="button" className="btn btn-primary" onClick={onReplace}>
               <RefreshCw size={14} aria-hidden="true" /> Replace using paid balance
             </button>
@@ -2615,14 +2670,23 @@ function ReplaceOrRefundTask({ order, canReplace, partialPrescription, busy, onR
       )}
     >
       {breakdown}
-      {partialPrescription ? (
+      {multi && perPrescription ? (
         <p className="order-task__aside">
-          A refund for just this prescription needs finance to split the payment, because it also covers another prescription that is still active. HHH will not refund the whole order.
+          Only {label}’s unshipped medicines are replaced or refunded.{sharedNote ? ` ${sharedNote}` : ''}
         </p>
       ) : null}
-      {refundDialogOpen && !partialPrescription ? (
+      {!canRefund ? (
+        <p className="order-task__aside">
+          Curaleaf hasn’t cancelled {label}, so it can’t be refunded on its own, and the payment also covers another
+          prescription that is still active. A refund needs finance to split the payment. HHH will not refund the whole order.
+        </p>
+      ) : null}
+      {refundDialogOpen && perPrescription ? (
+        <PrescriptionRefundDialog order={order} prescription={prescription} index={index} onClose={() => setRefundDialogOpen(false)} />
+      ) : null}
+      {refundDialogOpen && !perPrescription && canRefund ? (
         <OrderRefundDialog
-          order={order}
+          order={displayOrder}
           busy={busy}
           onClose={() => { if (!busy) setRefundDialogOpen(false); }}
           onSubmit={async input => {
@@ -2640,14 +2704,13 @@ function RefundDueTask({ order, busy, refundReference, onRefundReferenceChange, 
   busy: boolean;
   refundReference: string;
   onRefundReferenceChange: (value: string) => void;
-  onConfirmRefund: () => void;
+  onConfirmRefund: (refund?: OrderRefundState) => void;
   breakdown: ReactNode;
 }) {
   const confirmStep = useConfirmStep();
   const refund = order.refund;
   if (!refund) return null;
   const method = refundMethod(order);
-  const reference = refundPaymentReference(order);
   const id = `refund-due-${order.id}`;
   return (
     <PhaseTask
@@ -2663,8 +2726,8 @@ function RefundDueTask({ order, busy, refundReference, onRefundReferenceChange, 
             disabled={busy || refundReference.trim().length < 3}
             onClick={() => confirmStep.ask({
               icon: CheckCircle2,
-              body: `This will record the ${money(refund.amountPence / 100)} refund as done, with reference ${refundReference.trim()}, and close the order. It can't be undone.`,
-              onConfirm: onConfirmRefund,
+              body: `This will record the ${money(refund.amountPence / 100)} refund as done, with reference ${refundReference.trim()}, and close ${refund.prescriptionId ? 'this prescription' : 'the order'}. It can't be undone.`,
+              onConfirm: () => onConfirmRefund(refund),
             })}
           >
             <CheckCircle2 size={15} aria-hidden="true" /> {busy ? 'Recording…' : 'Submit refund reference'}
@@ -2673,14 +2736,6 @@ function RefundDueTask({ order, busy, refundReference, onRefundReferenceChange, 
       )}
     >
       {breakdown}
-      <ol className="order-task__steps">
-        <li>Sign in to {method}.</li>
-        <li>
-          <span>Find payment {reference ? <code>{reference}</code> : 'for this order'} and refund {money(refund.amountPence / 100)}{refund.scope === 'partial' ? ' as a part refund' : ''}.</span>
-          {reference ? <CopyReferenceButton value={reference} label="payment reference" /> : null}
-        </li>
-        <li>Enter the refund reference {method} gives you.</li>
-      </ol>
       <label className="order-task__field">
         <span>Refund reference</span>
         <input
@@ -2730,7 +2785,7 @@ type OrderPhaseViewProps = {
   refundReference: string;
   onRefundReferenceChange: (value: string) => void;
   onRequestRefund: (composition: RefundRequestInput) => Promise<boolean>;
-  onConfirmRefund: () => void;
+  onConfirmRefund: (refund?: OrderRefundState) => void;
 };
 
 const PRE_ORDER_STEP: Partial<Record<OrderPhaseKind, string>> = {
@@ -2775,21 +2830,32 @@ function OrderPhaseView(props: OrderPhaseViewProps) {
   const paid = money(order.payment.amount);
   const reportProblem = (shipmentId?: string) => (props.onReportProblem ? () => props.onReportProblem?.(shipmentId) : undefined);
 
+  // The server refunds a prescription on its own only once Curaleaf has cancelled it.
+  const prescriptionRefundable = Boolean(order.prescriptionRefundsEnabled && order.backendId && prescription.backendId && prescriptionIsCancelled(prescription));
+
   let happening: ReactNode = null;
   let icon: LucideIcon = Clock3;
   let alert = false;
   let task: ReactNode = null;
   let afterTask: ReactNode = null;
-  const breakdown = (heading: string, options: { refund?: boolean; due?: boolean; card?: boolean } = {}) => (
-    <PaymentBreakdown
-      order={order}
-      refund={options.refund ? displayOrder.refund : undefined}
-      heading={heading}
-      totalLabel={options.due ? 'To pay' : options.refund ? 'Total' : 'Paid'}
-      nameFor={props.resolveProductName}
-      card={options.card}
-    />
-  );
+  const multi = order.prescriptions.length > 1;
+  const rxLabel = `Rx ${props.index + 1}`;
+  // On an order with several prescriptions, a task about one of them lists only its lines:
+  // a refund taken for that prescription, or (passed in) its replace-or-refund.
+  const breakdown = (heading: string, options: { refund?: boolean; due?: boolean; card?: boolean; scoped?: boolean } = {}) => {
+    const scoped = multi && (options.scoped ?? Boolean(options.refund && displayOrder.refund?.prescriptionId));
+    return (
+      <PaymentBreakdown
+        order={order}
+        refund={options.refund ? displayOrder.refund : undefined}
+        heading={scoped && options.scoped === undefined ? `${heading} for ${rxLabel}` : heading}
+        totalLabel={options.due ? 'To pay' : options.refund ? 'Total' : 'Paid'}
+        nameFor={props.resolveProductName}
+        card={options.card}
+        prescriptionId={scoped ? prescription.id : undefined}
+      />
+    );
+  };
 
   // The pharmacy can cancel only while the order awaits payment, so Cancel order sits
   // with the payment tasks. Once paid there is no pharmacy cancel.
@@ -3050,25 +3116,40 @@ function OrderPhaseView(props: OrderPhaseViewProps) {
     case 'replace-or-refund': {
       icon = XCircle;
       const supplierCancelled = supplierCancelledAfterCall(displayOrder);
+      // With two prescriptions, say which one ended: the other may still be on its way.
+      // Its money is its own medicines, unless the refund has to be of the whole payment
+      // (nothing else live and Curaleaf never cancelled it), when every line is in play.
+      const ownLines = multi && (prescriptionRefundable || props.partialPrescription);
+      const ownPaid = money(prescription.items.reduce((sum, item) => sum + item.retail * item.qty, 0));
       const reason = order.cancellation?.reason === 'patient_request'
         ? 'This order was cancelled at the patient’s request.'
         : displayOrder.prescriptions.some(candidate => candidate.status === 'cancelled' || candidate.purchaseOrderState === 'CANCELLED') && supplierCancelled
-          ? 'Curaleaf cancelled this order.'
+          ? `Curaleaf cancelled ${multi ? rxLabel : 'this order'}.`
           : order.unresolvedReason === 'rejected' || order.quoteReview?.status === 'recreate_required'
             ? 'Curaleaf rejected this prescription.'
             : order.isExpired || order.unresolvedReason === 'expired'
               ? 'This prescription passed its 28-day limit.'
-              : 'This order was cancelled.';
-      happening = `${reason} The patient paid ${paid}.`;
+              : multi ? `${rxLabel} was cancelled.` : 'This order was cancelled.';
+      happening = ownLines
+        ? `${reason} The patient paid ${ownPaid} for its medicines.`
+        : `${reason} The patient paid ${paid}${multi ? ' for the whole order' : ''}.`;
       task = (
         <ReplaceOrRefundTask
-          order={displayOrder}
+          key={prescription.id}
+          order={order}
+          displayOrder={displayOrder}
+          prescription={prescription}
+          index={props.index}
+          perPrescription={prescriptionRefundable}
           canReplace={props.canReplace}
           partialPrescription={props.partialPrescription}
           busy={props.refundBusy}
           onReplace={props.onReplace}
           onRequestRefund={props.onRequestRefund}
-          breakdown={breakdown('What the patient paid for')}
+          breakdown={breakdown(
+            ownLines ? `What the patient paid for ${rxLabel}` : multi ? 'What the patient paid, for the whole order' : 'What the patient paid for',
+            { scoped: ownLines },
+          )}
         />
       );
       break;
@@ -3145,9 +3226,6 @@ function OrderPhaseView(props: OrderPhaseViewProps) {
       break;
   }
 
-  const perPrescriptionRefund = Boolean(order.prescriptionRefundsEnabled && order.backendId && prescription.backendId && prescriptionIsCancelled(prescription))
-    && ['replace-or-refund', 'refund-due', 'refund-checking', 'refund-reconcile'].includes(phase.kind);
-
   return (
     <section className="order-phase" aria-label={props.label}>
       <PhaseNow icon={icon} alert={alert}>{happening}</PhaseNow>
@@ -3155,9 +3233,7 @@ function OrderPhaseView(props: OrderPhaseViewProps) {
       {TRACKED_PHASES.includes(phase.kind) ? (
         <PhaseTracker order={order} prescription={prescription} preOrder={PRE_ORDER_STEP[phase.kind] ?? 'Waiting for Curaleaf'} />
       ) : null}
-      {props.cancelPanel ?? (perPrescriptionRefund ? (
-        <PrescriptionRefundPanel key={prescription.id} order={order} prescription={prescription} index={props.index} onReplace={props.onReplace} canReplace={props.canReplace} />
-      ) : <>{task}{afterTask}</>)}
+      {props.cancelPanel ?? <>{task}{afterTask}</>}
       {confirmStep.dialog}
     </section>
   );

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Banknote, CheckCircle2, Clock, X } from 'lucide-react';
+import { Banknote, CheckCircle2, X } from 'lucide-react';
 import { money, useApp, type PatientOrder, type Prescription } from '../../context/AppContext';
 import { useModalFocus } from '../../accessibility/useModalFocus';
 import { useConfirmStep } from '../../components/ConfirmDialog';
@@ -9,10 +9,10 @@ import type { PrescriptionRefundPreview, PrescriptionRefundRequest } from '../..
 import { prescriptionReference } from '../../utils/orderReference';
 import { demoPrescriptionRefund, demoPrescriptionRefundPreview } from '../../utils/demoPrescriptionResolution';
 import { isLocalPortalPreview } from '../../dev/localPortalPreview';
+import { refundIsSettled } from '../../utils/prescriptionRefunds';
 
 const REFUND_PERCENT_OPTIONS = [0, 25, 50, 75, 100] as const;
 
-const refundIsSettled = (status: string) => status.toLowerCase() === 'completed';
 
 function refundStatusLabel(status: string) {
   switch (status.toLowerCase()) {
@@ -21,79 +21,6 @@ function refundStatusLabel(status: string) {
     case 'reconciliation_required': return 'Needs reconciliation';
     default: return 'Awaiting confirmation';
   }
-}
-
-export function PrescriptionRefundPanel({ order, prescription, index, onReplace, canReplace }: {
-  order: PatientOrder;
-  prescription: Prescription;
-  index: number;
-  onReplace: () => void;
-  canReplace: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const refunds = order.prescriptionRefunds ?? [];
-  const mine = refunds.filter(row => row.prescriptionId === prescription.backendId);
-  const unresolved = refunds.some(row => !refundIsSettled(row.status));
-  const replacement = (order.prescriptionReplacements ?? []).find(row => row.prescriptionId === prescription.backendId)
-    ?? (prescription.replacedByOrderId ? { replacementOrderId: prescription.replacedByOrderId, amountPence: 0, carriedChargesPence: 0 } : null);
-  const label = `Rx ${index + 1}`;
-  if (replacement) {
-    return (
-      <section className="order-resolution order-resolution--complete">
-        <header>
-          <span>
-            <small>Prescription resolution</small>
-            <strong>{label} replaced using the paid balance</strong>
-          </span>
-        </header>
-        <div className="order-resolution__completed">
-          <CheckCircle2 size={16} />
-          <span>
-            <strong>{replacement.amountPence ? `${money(replacement.amountPence / 100)} carried over` : 'Paid balance carried over'}</strong>
-            <small>
-              {replacement.carriedChargesPence
-                ? 'Dispensing and delivery moved with it: this was the last prescription to leave the order.'
-                : 'Dispensing and delivery stayed on this order for its other prescription.'}
-            </small>
-          </span>
-        </div>
-      </section>
-    );
-  }
-  return (
-    <section className="order-resolution">
-      <header>
-        <span>
-          <small>Prescription resolution</small>
-          <strong>Choose replacement or refund</strong>
-        </span>
-      </header>
-      <div className="order-resolution__choices">
-        {canReplace && !mine.length && !unresolved ? (
-          <button type="button" className="btn btn-primary btn-sm" onClick={onReplace}>Replace using paid balance</button>
-        ) : null}
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen(true)}>
-          <Banknote size={13} /> {mine.length ? `Refund history · ${label}` : `Refund ${label}`}
-        </button>
-        <small>
-          Only {label}’s cancelled, unfulfilled medicines are refunded or replaced. Shared dispensing and delivery charges
-          stay with the order while another prescription is live.
-        </small>
-      </div>
-      {mine.map(row => (
-        <div key={row.id} className={`order-resolution__completed${refundIsSettled(row.status) ? '' : ' order-resolution__completed--pending'}`}>
-          {refundIsSettled(row.status) ? <CheckCircle2 size={16} /> : <Clock size={16} />}
-          <span>
-            <strong>{money(row.amountPence / 100)} · {refundStatusLabel(row.status)}</strong>
-            <small>{row.externalReference ? `Reference ${row.externalReference}` : `Reserved against this order’s payment for ${label}`}</small>
-          </span>
-        </div>
-      ))}
-      {open ? (
-        <PrescriptionRefundDialog order={order} prescription={prescription} index={index} onClose={() => setOpen(false)} />
-      ) : null}
-    </section>
-  );
 }
 
 function ChargeControl({ label, charge, percent, disabled, onChange }: {
@@ -364,7 +291,7 @@ export function PrescriptionRefundDialog({ order, prescription, index, onClose }
                       icon: Banknote,
                       body: order.payment.route === 'worldpay'
                         ? `This will request a ${money(total / 100)} Worldpay refund for ${label}. ${money(Math.max(0, preview.availablePence - total) / 100)} stays on the payment.`
-                        : `This will create a ${money(total / 100)} ePOS refund task for ${label}. You complete the refund in ePOS, then record its reference here.`,
+                        : `This will start a ${money(total / 100)} refund for ${label}. You’ll add its reference next.`,
                       onConfirm: () => { void submit(); },
                     });
                   }}
@@ -372,11 +299,11 @@ export function PrescriptionRefundDialog({ order, prescription, index, onClose }
                   {busy ? 'Saving…' : pendingRequest ? 'Retry the same refund request' : `Refund ${label}`}
                 </button>
               </div>
-              <p className="order-refund-composer__empty">
-                {order.payment.route === 'worldpay'
-                  ? 'Confirming requests a Worldpay refund. An uncertain response stays reserved until it is verified.'
-                  : 'This creates an ePOS refund task. Complete the refund in ePOS, then record its reference below.'}
-              </p>
+              {order.payment.route === 'worldpay' ? (
+                <p className="order-refund-composer__empty">
+                  Confirming requests a Worldpay refund. An uncertain response stays reserved until it is verified.
+                </p>
+              ) : null}
 
               <p className="order-refund-composer__section-label">Refund history for this payment</p>
               {preview.history.length === 0 ? (

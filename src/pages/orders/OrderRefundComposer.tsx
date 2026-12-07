@@ -149,7 +149,7 @@ export function OrderRefundComposer({
               icon: Banknote,
               body: order.payment.route === 'worldpay'
                 ? `This will start a ${amount} refund to the card the patient paid with, through Worldpay.`
-                : `This will start a ${amount} refund. You then refund the patient in your ePOS and record its reference here.`,
+                : `This will start a ${amount} refund. You’ll add its reference next.`,
               onConfirm: () => onSubmit({ ...draft, amountPence: composition.amountPence }),
             });
           }}

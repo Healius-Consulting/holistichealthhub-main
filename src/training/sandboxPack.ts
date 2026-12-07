@@ -381,7 +381,10 @@ function order(ctx: OrderContext, id: number, slug: PatientSlug, createdAt: Date
     pharmacyDeliveryAllowed: false,
     paymentRoute: 'manual',
     payment,
-    prescriptions,
+    // Server ids and the per-prescription refund flag, as every live order has them, so a
+    // cancelled demo prescription resolves the way a live one does.
+    prescriptions: prescriptions.map(rx => ({ ...rx, backendId: rx.backendId ?? `sandbox-rx-${rx.id}` })),
+    prescriptionRefundsEnabled: true,
     ...extras,
   };
 }
@@ -516,12 +519,10 @@ function sandboxOrders(organisationId: string, now: Date): PatientOrder[] {
     // delivery was paid once for both, so it stays with the flower if the oil is replaced.
     order(ctx, 114, 'morgan', tick(4, '11:30'), paid(114, tick(4, '11:30', 5), linesTotal([['flower', 2], ['oil']]) + 5, 'Two prescriptions. Curaleaf cancelled the oil; one flower pack is on its way.'), [
       placedRx(1141, 'dispatched', [['flower', 2]], 'shipped', { placed: tick(4, '11:30', 12), shipped: tick(1, '14:40') }, {
-        backendId: 'sandbox-rx-1141',
         counts: { ordered: 2, allocated: 2, shipped: 1, received: 0, collected: 0 },
         dispatchStatus: 'partial',
       }),
       placedRx(1142, 'cancelled', [['oil']], 'ordered', { placed: tick(4, '11:30', 14) }, {
-        backendId: 'sandbox-rx-1142',
         purchaseOrderState: 'CANCELLED',
         curaleafPrescriptionState: 'CANCELLED',
       }),
@@ -529,7 +530,6 @@ function sandboxOrders(organisationId: string, now: Date): PatientOrder[] {
       curaleafApprovedAt: tick(3, '09:30'),
       pharmacyDelivery: 5,
       pharmacyDeliveryAllowed: true,
-      prescriptionRefundsEnabled: true,
       cancellation: {
         status: 'resolution_required',
         reason: 'other',
