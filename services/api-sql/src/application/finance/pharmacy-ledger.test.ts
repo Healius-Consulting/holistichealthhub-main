@@ -128,22 +128,45 @@ describe('the Overview this-month cash snapshot', () => {
     assert.equal(snapshot.averageSpendPence, 7_500);
   });
 
-  it('keeps uncosted payments in revenue and flags incomplete gross profit', () => {
+  it('keeps uncosted payments in revenue but out of gross profit until their cost lands', () => {
     const snapshot = overviewFinanceSnapshot([
-      row({ grossPatientRevenuePence: 6_000, wholesalePence: 2_000, wholesaleComplete: true }),
+      row({ grossPatientRevenuePence: 6_000, wholesalePence: 2_000, wholesaleComplete: true, packCount: 1 }),
       row({
         orderId: 'ord-open-cost',
         patientId: 'patient-b',
         grossPatientRevenuePence: 5_000,
         wholesalePence: null,
         wholesaleComplete: false,
+        packCount: 1,
       }),
     ], NOW);
     assert.equal(snapshot.revenuePence, 11_000);
-    assert.equal(snapshot.grossProfitPence, 9_000);
+    // Only the costed order: £60 of medicines less £20 wholesale. The uncosted £50 is not profit yet.
+    assert.equal(snapshot.grossProfitPence, 4_000);
+    assert.equal(snapshot.marginPercent, 66.7);
+    assert.equal(snapshot.averageGrossProfitPerPatientPence, 4_000);
+    assert.equal(snapshot.averageGrossProfitPerItemPence, 4_000);
     assert.equal(snapshot.grossProfitComplete, false);
     assert.equal(snapshot.costedOrderCount, 1);
     assert.equal(snapshot.revenueOrderCount, 2);
+  });
+
+  it('takes a refund off gross profit only for an order that is in it', () => {
+    const snapshot = overviewFinanceSnapshot([
+      row({ grossPatientRevenuePence: 6_000, wholesalePence: 2_000, wholesaleComplete: true }),
+      row({
+        orderId: 'ord-open-cost',
+        patientId: 'patient-b',
+        paidAt: '2026-08-20T10:00:00.000Z',
+        refundedAt: '2026-09-02T09:00:00.000Z',
+        refundAmountPence: 5_000,
+        grossPatientRevenuePence: 5_000,
+        wholesalePence: null,
+        wholesaleComplete: false,
+      }),
+    ], NOW);
+    assert.equal(snapshot.revenuePence, 1_000);
+    assert.equal(snapshot.grossProfitPence, 4_000);
   });
 
   it('shows zeros and no paying patients rather than dividing by zero', () => {

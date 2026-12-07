@@ -293,6 +293,12 @@ function productWholesale(row: { wholesaleComplete?: boolean; wholesaleProductPe
  * refundedAt, and a refund never restates the month it was earned in.
  * Gross profit is medicines after discount, less wholesale excluding VAT.
  * Delivery is in revenue and out of gross profit.
+ *
+ * Gross profit and margin cover costed orders only. An order whose wholesale cost
+ * is not known yet stays in revenue but adds nothing to gross profit (counting its
+ * medicines with no cost against them would overstate profit until the quote
+ * lands); grossProfitComplete says some are missing. A refund comes off gross
+ * profit only for an order that is in it.
  */
 export function settlementFinanceSnapshot(rows: OverviewFinanceRow[], startMs: number, endMs: number) {
   const payments = rows.filter(row => hasSettledPayment(row) && instantInWindow(row.paidAt, startMs, endMs));
@@ -305,13 +311,20 @@ export function settlementFinanceSnapshot(rows: OverviewFinanceRow[], startMs: n
   const refundPence = refunds.reduce((sum, row) => sum + Number(row.refundAmountPence || 0), 0);
   const revenuePence = paymentPence - refundPence;
 
+  const refundedMedicine = (row: OverviewFinanceRow) => Math.min(Number(row.refundAmountPence || 0), medicineBasis(row));
   const paymentMedicine = payments.reduce((sum, row) => sum + medicineBasis(row), 0);
-  const refundMedicine = refunds.reduce((sum, row) => sum + Math.min(Number(row.refundAmountPence || 0), medicineBasis(row)), 0);
-  const medicineRevenuePence = paymentMedicine - refundMedicine;
-  const costedPayments = payments.filter(row => productWholesale(row) != null);
+  const medicineRevenuePence = paymentMedicine - refunds.reduce((sum, row) => sum + refundedMedicine(row), 0);
+
+  const costed = (row: OverviewFinanceRow) => productWholesale(row) != null;
+  const costedPayments = payments.filter(costed);
+  const costedMedicinePence = costedPayments.reduce((sum, row) => sum + medicineBasis(row), 0)
+    - refunds.filter(costed).reduce((sum, row) => sum + refundedMedicine(row), 0);
   const wholesaleProductPence = costedPayments.reduce((sum, row) => sum + Number(productWholesale(row) || 0), 0);
-  const grossProfitPence = medicineRevenuePence - wholesaleProductPence;
-  const packCount = payments.reduce((sum, row) => sum + Math.max(0, Number(row.packCount) || 0), 0);
+  const grossProfitPence = costedMedicinePence - wholesaleProductPence;
+  const packsOf = (row: OverviewFinanceRow) => Math.max(0, Number(row.packCount) || 0);
+  const packCount = payments.reduce((sum, row) => sum + packsOf(row), 0);
+  const costedPackCount = costedPayments.reduce((sum, row) => sum + packsOf(row), 0);
+  const costedPatientCount = new Set(costedPayments.map(row => String(row.patientId || '').trim() || `order:${row.orderId}`)).size;
 
   const netByPatient = new Map<string, number>();
   for (const row of payments) {
@@ -326,14 +339,16 @@ export function settlementFinanceSnapshot(rows: OverviewFinanceRow[], startMs: n
   const payingPatientCount = payingNets.length;
   const payingSpendPence = payingNets.reduce((sum, net) => sum + net, 0);
   const averageSpendPence = payingPatientCount === 0 ? 0 : Math.round(payingSpendPence / payingPatientCount);
-  const averageGrossProfitPerPatientPence = payingPatientCount === 0 ? 0 : Math.round(grossProfitPence / payingPatientCount);
+  // Per patient and per pack over the orders gross profit covers, so an order still
+  // awaiting its cost does not water the average down.
+  const averageGrossProfitPerPatientPence = costedPatientCount === 0 ? 0 : Math.round(grossProfitPence / costedPatientCount);
 
   return {
     revenuePence,
     revenueOrderCount: payments.length,
     medicineRevenuePence,
     grossProfitPence,
-    marginPercent: weightedMarginPercent(grossProfitPence, medicineRevenuePence),
+    marginPercent: weightedMarginPercent(grossProfitPence, costedMedicinePence),
     grossProfitComplete: costedPayments.length === payments.length,
     costedOrderCount: costedPayments.length,
     averageSpendPence,
@@ -341,7 +356,7 @@ export function settlementFinanceSnapshot(rows: OverviewFinanceRow[], startMs: n
     averageGrossProfitPerPatientPence,
     packCount,
     averageItemPricePence: packCount === 0 ? 0 : Math.round(medicineRevenuePence / packCount),
-    averageGrossProfitPerItemPence: packCount === 0 ? 0 : Math.round(grossProfitPence / packCount),
+    averageGrossProfitPerItemPence: costedPackCount === 0 ? 0 : Math.round(grossProfitPence / costedPackCount),
     payingPatientCount,
     awaitingPaymentCount: awaitingPayment.length,
     awaitingPaymentValuePence: awaitingPayment.reduce((sum, row) => sum + Number(row.patientRevenuePence || row.grossPatientRevenuePence || 0), 0),

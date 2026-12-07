@@ -1,0 +1,181 @@
+import type { PatientOrder } from '../context/AppContext';
+import type { OrderRefundState, PharmacyPrescriptionFinanceReport } from '../shared/contracts';
+import { londonDay } from './financeTrend';
+
+type FinanceRow = PharmacyPrescriptionFinanceReport['rows'][number];
+
+const pence = (pounds: number) => Math.round(pounds * 100);
+
+/**
+ * Demo and training finance: the report the API gives, built from the demo orders on
+ * the board, so Financials, Orders and Overview tell one story. Nothing here reaches a
+ * server. Same rules as the server's settlement snapshot (api-sql pharmacy-ledger): a
+ * payment counts in the period it was paid, a completed refund comes off the period it
+ * was issued in, and gross profit is medicines less wholesale cost.
+ */
+export function sandboxFinanceReport(input: {
+  organisationId: string;
+  orders: readonly PatientOrder[];
+  patientName: (patientId: string | null) => string;
+  range: { from?: string; to?: string };
+  now?: Date;
+}): PharmacyPrescriptionFinanceReport {
+  const now = input.now ?? new Date();
+  const inRange = (day: string) => (!input.range.from || day >= input.range.from) && (!input.range.to || day <= input.range.to);
+  const mine = input.orders.filter(order => order.organisationId === input.organisationId);
+  const allRows = mine.filter(order => order.payment.paidAt).map(order => financeRowFromOrder(order, input.patientName(order.patientId)));
+  const rows = allRows
+    .filter(row => inRange(londonDay(row.paidAt!)))
+    .sort((left, right) => right.paidAt!.localeCompare(left.paidAt!));
+  const refundsIssued = allRows.filter(row => (row.refundAmountPence ?? 0) > 0 && row.refundedAt && inRange(londonDay(row.refundedAt)));
+
+  const sum = (list: FinanceRow[], pick: (row: FinanceRow) => number) => list.reduce((total, row) => total + pick(row), 0);
+  const gross = (row: FinanceRow) => row.grossPatientRevenuePence ?? row.patientRevenuePence;
+  const medicine = (row: FinanceRow) => row.grossProductRevenuePence ?? row.productRevenuePence;
+  const packsOf = (row: FinanceRow) => row.lines.reduce((total, line) => total + line.quantity, 0);
+
+  const refundPence = sum(refundsIssued, row => row.refundAmountPence ?? 0);
+  const revenue = sum(rows, gross) - refundPence;
+  const refundedMedicine = (row: FinanceRow) => Math.min(row.refundAmountPence ?? 0, medicine(row));
+  const medicineRevenue = sum(rows, medicine) - sum(refundsIssued, refundedMedicine);
+  // Gross profit covers costed orders only: one awaiting its cost adds revenue, not profit.
+  const costed = (row: FinanceRow) => row.wholesaleProductPence != null;
+  const costedPayments = rows.filter(costed);
+  const costedMedicine = sum(costedPayments, medicine) - sum(refundsIssued.filter(costed), refundedMedicine);
+  const grossProfit = costedMedicine - sum(costedPayments, row => row.wholesaleProductPence ?? 0);
+  const packs = sum(rows, packsOf);
+  const costedPacks = sum(costedPayments, packsOf);
+  const costedPatients = new Set(costedPayments.map(row => row.patientId)).size;
+
+  const netByPatient = new Map<string, number>();
+  for (const row of rows) netByPatient.set(row.patientId, (netByPatient.get(row.patientId) ?? 0) + gross(row));
+  for (const row of refundsIssued) netByPatient.set(row.patientId, (netByPatient.get(row.patientId) ?? 0) - (row.refundAmountPence ?? 0));
+  const payingNets = [...netByPatient.values()].filter(net => net > 0);
+  const payingPatients = payingNets.length;
+
+  const realised = rows.filter(row => row.realised);
+  const costedRealised = realised.filter(row => row.wholesaleComplete);
+  const pendingCollection = rows.filter(row => row.pendingCollection);
+  const refunded = rows.filter(row => row.refunded || row.partialRefund);
+  const refundPending = rows.filter(row => row.refundPending);
+  const awaiting = mine.filter(order => !order.payment.paidAt && order.payment.status === 'sent' && !order.cancellation && inRange(londonDay(order.date)));
+  const ageDays = (row: FinanceRow) => (now.getTime() - new Date(row.paidAt!).getTime()) / 86_400_000;
+
+  return {
+    organisationId: input.organisationId,
+    currency: 'GBP',
+    range: { from: input.range.from ?? null, to: input.range.to ?? null },
+    periodCounts: {
+      '30': allRows.filter(row => row.realised && ageDays(row) <= 30).length,
+      '90': allRows.filter(row => row.realised && ageDays(row) <= 90).length,
+      '365': allRows.filter(row => row.realised && ageDays(row) <= 365).length,
+      all: allRows.filter(row => row.realised).length,
+    },
+    totals: {
+      prescriptionCount: rows.length,
+      paidPrescriptionCount: realised.length,
+      pendingCollectionCount: pendingCollection.length,
+      pendingPatientRevenuePence: sum(pendingCollection, row => row.patientRevenuePence),
+      pendingPrescriptionCount: 0,
+      refundedPrescriptionCount: refunded.length,
+      refundedPatientPence: sum(refunded, row => row.refundAmountPence ?? 0),
+      refundPendingCount: refundPending.length,
+      refundPendingPatientPence: sum(refundPending, row => row.patientRevenuePence),
+      patientRevenuePence: revenue,
+      revenuePence: revenue,
+      grossProfitPence: grossProfit,
+      marginPercent: costedMedicine > 0 ? Math.round((grossProfit / costedMedicine) * 1000) / 10 : null,
+      averageRevenuePerPatientPence: payingPatients ? Math.round(payingNets.reduce((total, net) => total + net, 0) / payingPatients) : 0,
+      averageGrossProfitPerPatientPence: costedPatients ? Math.round(grossProfit / costedPatients) : 0,
+      averageItemPricePence: packs ? Math.round(medicineRevenue / packs) : 0,
+      averageGrossProfitPerItemPence: costedPacks ? Math.round(grossProfit / costedPacks) : 0,
+      packCount: packs,
+      medicineRevenuePence: medicineRevenue,
+      awaitingPaymentCount: awaiting.length,
+      awaitingPaymentValuePence: awaiting.reduce((total, order) => total + pence(order.payment.amount), 0),
+      refundsIssuedPence: refundPence,
+      productRevenuePence: sum(realised, row => row.productRevenuePence),
+      dispensingFeesPence: sum(realised, row => row.dispensingFeePence),
+      pharmacyDeliveryFeesPence: sum(realised, row => row.pharmacyDeliveryPence),
+      wholesaleKnownForCount: costedRealised.length,
+      wholesalePendingForCount: realised.length - costedRealised.length,
+      wholesaleProductPence: sum(costedRealised, row => row.wholesaleProductPence ?? 0),
+      shippingPence: 0,
+      wholesalePence: sum(costedRealised, row => row.wholesalePence ?? 0),
+      productMarginPence: sum(costedRealised, row => row.productMarginPence ?? 0),
+      totalContributionPence: sum(costedRealised, row => row.totalContributionPence ?? 0),
+    },
+    rows,
+  };
+}
+
+function financeRowFromOrder(order: PatientOrder, patientName: string): FinanceRow {
+  const items = order.prescriptions.flatMap(prescription => prescription.items);
+  const paidAt = new Date(order.payment.paidAt!).toISOString();
+  const grossDispensing = pence(order.dispensingFee || 0);
+  const grossDelivery = pence(order.pharmacyDelivery || 0);
+  const grossPatient = pence(order.payment.amount);
+  const grossMedicine = Math.max(0, grossPatient - grossDispensing - grossDelivery);
+
+  const refunds = [order.refund, ...(order.prescriptionRefunds ?? [])].filter((refund): refund is OrderRefundState => Boolean(refund));
+  const completed = refunds.filter(refund => refund.status === 'completed');
+  const refundAmount = Math.min(grossPatient, completed.reduce((total, refund) => total + refund.amountPence, 0));
+  const refundedAt = completed.map(refund => refund.verifiedAt ?? refund.confirmedAt ?? refund.requestedAt).sort().at(-1) ?? null;
+  const fullyRefunded = refundAmount > 0 && refundAmount >= grossPatient;
+  const partialRefund = refundAmount > 0 && !fullyRefunded;
+  const refundPending = refunds.some(refund => refund.status !== 'completed');
+
+  // A refund comes off medicines first, then delivery, then the dispensing fee.
+  const medicine = fullyRefunded ? 0 : Math.max(0, grossMedicine - refundAmount);
+  const deliveryRefund = Math.max(0, refundAmount - grossMedicine);
+  const delivery = fullyRefunded ? 0 : Math.max(0, grossDelivery - deliveryRefund);
+  const dispensing = fullyRefunded ? 0 : Math.max(0, grossDispensing - Math.max(0, deliveryRefund - grossDelivery));
+
+  const costKnown = items.length > 0 && items.every(item => item.cost != null);
+  const wholesale = costKnown ? items.reduce((total, item) => total + pence((item.cost ?? 0) * item.qty), 0) : null;
+  const statuses = order.prescriptions.map(prescription => prescription.status);
+  const collected = statuses.length > 0 && statuses.every(status => status === 'collected');
+  const retained = !fullyRefunded && !refundPending;
+  const updatedAt = new Date(order.date).toISOString();
+  return {
+    orderId: order.orderNumber ?? order.backendId ?? String(order.id),
+    patientId: order.patientId ?? `order:${order.id}`,
+    patientName,
+    createdAt: updatedAt,
+    updatedAt,
+    recognisedAt: retained && collected ? paidAt : null,
+    paidAt,
+    refundedAt: refundAmount > 0 ? new Date(refundedAt ?? paidAt).toISOString() : null,
+    financialEventAt: paidAt,
+    paymentStatus: fullyRefunded ? 'refunded' : 'paid',
+    fulfilmentStatus: collected ? 'collected' : statuses.some(status => status === 'ready' || status === 'received') ? 'ready_for_collection' : 'processing',
+    recognised: retained,
+    realised: retained && collected,
+    pendingCollection: retained && !collected,
+    refunded: fullyRefunded,
+    partialRefund,
+    refundAmountPence: refundAmount,
+    refundPending,
+    productRevenuePence: medicine,
+    grossPatientRevenuePence: grossPatient,
+    grossProductRevenuePence: grossMedicine,
+    dispensingFeePence: dispensing,
+    pharmacyDeliveryPence: delivery,
+    patientRevenuePence: medicine + delivery + dispensing,
+    wholesaleProductPence: wholesale,
+    shippingPence: costKnown ? 0 : null,
+    wholesalePence: wholesale,
+    productMarginPence: wholesale == null ? null : medicine - wholesale,
+    totalContributionPence: wholesale == null ? null : medicine + delivery + dispensing - wholesale,
+    wholesaleComplete: costKnown,
+    shippingKnown: costKnown,
+    lines: items.map(item => ({
+      packId: item.productId,
+      name: item.name,
+      quantity: item.qty,
+      unitPricePence: pence(item.retail),
+      wholesaleUnitPence: item.cost == null ? null : pence(item.cost),
+      productMarginPence: item.cost == null ? null : pence((item.retail - item.cost) * item.qty),
+    })),
+  };
+}

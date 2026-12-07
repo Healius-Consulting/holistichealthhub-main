@@ -67,7 +67,7 @@ function buildBuckets(events: FeeChartEvent[], period: 'all' | 'month' | 'year',
 }
 
 /** A clean axis top (50, 100, 200, 250, 500…) and its four steps. */
-function niceScale(max: number) {
+export function niceScale(max: number) {
   if (max <= 0) return { top: 100, ticks: [0, 25, 50, 75, 100] };
   const raw = max / 4;
   const power = 10 ** Math.floor(Math.log10(raw));
@@ -188,7 +188,7 @@ export function FeeChart({ events, period, month, year, formatMoney, now }: {
 }
 
 /** A column with a 4px rounded top (when it is the top of the stack) and a square base. */
-function columnPath(x: number, top: number, w: number, h: number, roundTop: boolean) {
+export function columnPath(x: number, top: number, w: number, h: number, roundTop: boolean) {
   if (h <= 0) return '';
   const r = roundTop ? Math.min(4, w / 2, h) : 0;
   return `M${x},${top + h}V${top + r}${r ? `Q${x},${top} ${x + r},${top}` : ''}H${x + w - r}${r ? `Q${x + w},${top} ${x + w},${top + r}` : ''}V${top + h}Z`;

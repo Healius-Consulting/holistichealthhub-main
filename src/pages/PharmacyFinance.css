@@ -1,484 +1,212 @@
-.pharmacy-finance {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
+/*
+ * Pharmacy Financials. Built from the same CRM pieces as admin finance (summary tiles,
+ * filter bar, chart, ledger list and record), with the pharmacy floors on top: no text
+ * under 12px and every control at least 44px tall.
+ */
 
-.pharmacy-finance__header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 20px;
-  flex-wrap: wrap;
-}
-
-.pharmacy-finance__intro {
+.pharmacy-finance{
   display: grid;
-  gap: 6px;
-  min-width: min(100%, 280px);
+  gap: 14px;
+  width: min(100%, 1500px);
+  margin-inline: auto;
 }
 
-.pharmacy-finance__intro .section-label {
-  margin: 0;
-}
+.pharmacy-finance > .order-crm-summary,
+.pharmacy-finance > .order-crm-controls{ margin-bottom: 0; }
 
-.pharmacy-finance__intro h2 {
-  margin: 0;
-  font-size: 1.25rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  color: var(--text-primary);
-}
+/* Summary tiles: the shared tile sets labels and meta at 10px. */
+.pharmacy-finance .order-crm-metric{ min-height: 0; }
+.pharmacy-finance .order-crm-metric small{ font-size: 12px; letter-spacing: .04em; }
+.pharmacy-finance .order-crm-metric strong{ font-variant-numeric: tabular-nums; }
+.pharmacy-finance .order-crm-metric em{ font-size: 12px; }
 
-.pharmacy-finance__intro p {
-  margin: 0;
-  max-width: 42ch;
-  color: var(--text-secondary);
-  font-size: 0.875rem;
-  line-height: 1.45;
-}
-
-.pharmacy-finance__period-wrap {
-  display: grid;
-  gap: 8px;
-  justify-items: end;
-}
-
-.pharmacy-finance__period {
-  display: inline-flex;
-  padding: 3px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg-elevated, var(--bg-surface));
-}
-
-.pharmacy-finance__period button {
-  min-height: 36px;
-  min-width: 44px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-secondary);
+.pharmacy-finance__tile-action{
+  width: 100%;
+  color: inherit;
   font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 650;
+  text-align: left;
   cursor: pointer;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
-
-.pharmacy-finance__period button:hover {
-  color: var(--text-primary);
+.pharmacy-finance__tile-action:hover{
+  border-color: color-mix(in srgb, var(--tenant-primary) 45%, var(--border));
+  box-shadow: 0 10px 26px rgba(18, 35, 30, .07);
 }
+.pharmacy-finance__tile-action:focus-visible{ outline: 2px solid var(--tenant-primary); outline-offset: 2px; }
+.pharmacy-finance__tile-action em{ color: var(--tenant-primary-strong) !important; font-weight: 650; }
 
-.pharmacy-finance__period button.is-active {
-  color: var(--tenant-on-primary, #fff);
-  background: var(--tenant-primary);
+/* Filter bar */
+.pharmacy-finance .order-crm-search{ min-height: 44px; }
+.pharmacy-finance .order-crm-search input,
+.pharmacy-finance .order-crm-search input:focus{
+  min-height: 0;
+  padding: 0;
+  font-size: 14px;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
 }
+.pharmacy-finance .admin-filter-bar__top .btn{ min-height: 44px; font-size: 13px; }
+.pharmacy-finance .order-crm-filters button{ min-height: 44px; font-size: 13px; }
 
-.pharmacy-finance__period-meta {
-  margin: 0;
-  color: var(--text-tertiary);
-  font-size: 0.75rem;
-  font-weight: 550;
-}
-
-.pharmacy-finance__realised {
-  display: grid;
-  gap: 18px;
-  padding: 20px 22px;
+.pharmacy-finance__dates{ display: flex; flex-wrap: wrap; gap: 10px; }
+.pharmacy-finance__dates label{ display: grid; gap: 4px; min-width: 0; }
+.pharmacy-finance__dates small{ color: var(--text-tertiary); font-size: 12px; font-weight: 700; }
+.pharmacy-finance__dates input{
+  min-height: 44px;
+  min-width: 170px;
+  padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg, 14px);
+  border-radius: 8px;
+  color: var(--text-primary);
   background: var(--bg-surface);
+  font: inherit;
+  font-size: 14px;
 }
+.pharmacy-finance__dates input:focus-visible{ outline: 2px solid var(--tenant-primary); outline-offset: 2px; }
 
-.pharmacy-finance__realised > .section-label {
+/* Chart: the admin fee chart with pharmacy-size ticks. */
+.pharmacy-finance .fee-chart__tick{ font-size: 12px; }
+.pharmacy-finance .fee-chart__legend{ font-size: 13px; }
+.pharmacy-finance .fee-chart__head .btn{ min-height: 44px; }
+.pharmacy-finance .fee-chart__table thead th{ font-size: 12px; }
+.fee-chart__grid.is-zero{ stroke: var(--border-strong, var(--text-tertiary)); }
+.finance-trend__empty{
   margin: 0;
+  padding: 28px 12px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  text-align: center;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
 }
 
-.pharmacy-finance__hero {
-  display: grid;
-  gap: 4px;
-}
+/* Ledger list */
+.pharmacy-finance .order-crm-list > header small{ font-size: 12px; }
+.pharmacy-finance .order-crm-list > header strong{ font-size: 14px; }
+.pharmacy-finance .order-crm-list > header > span:last-child{ font-size: 12px; text-transform: none; }
+.pharmacy-finance .order-crm-list__scroller{ max-height: min(640px, calc(100vh - 240px)); }
+.pharmacy-finance .order-crm-row{ min-height: 64px; align-items: center; }
+.pharmacy-finance .order-crm-row__stage,
+.pharmacy-finance .order-crm-record__stage{ font-size: 12px; font-weight: 800; letter-spacing: .03em; }
+.pharmacy-finance .order-crm-row__identity{ display: grid; gap: 4px; justify-items: start; }
+.pharmacy-finance .order-crm-row__identity strong{ font-size: 13.5px; max-width: 100%; }
+.pharmacy-finance .order-crm-row__position strong{ font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.pharmacy-finance .order-crm-row__position small{ font-size: 12px; }
+.pharmacy-finance .order-stage-pill{ font-size: 12px; }
+.pharmacy-finance .order-crm-empty{ font-size: 13px; }
+.pharmacy-finance .order-crm-empty span{ font-size: 13px; }
 
-.pharmacy-finance__hero-label {
-  color: var(--text-tertiary);
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.pharmacy-finance__hero-value {
-  font-size: clamp(1.75rem, 2.4vw, 2rem);
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-primary);
-  line-height: 1.1;
-}
-
-.pharmacy-finance__hero-note {
-  color: var(--text-tertiary);
-  font-size: 0.8125rem;
-  line-height: 1.4;
-}
-
-.pharmacy-finance__metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  margin: 0;
-  padding-top: 4px;
-  border-top: 1px solid var(--border);
-}
-
-.pharmacy-finance__metrics > div {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-
-.pharmacy-finance__metrics dt {
-  margin: 0;
-  color: var(--text-tertiary);
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.pharmacy-finance__metrics dd {
-  margin: 0;
-  font-size: 1.0625rem;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-primary);
-}
-
-.pharmacy-finance__metrics small {
-  color: var(--text-tertiary);
-  font-size: 0.75rem;
-  line-height: 1.35;
-}
-
-.pharmacy-finance__pending-band {
-  display: flex;
-  align-items: center;
+/* Record. The shared record stacks its hero and toolbar below 1180px for the order
+   dialog's busier header; this one has room to keep both on one line until phone. */
+.pharmacy-finance .order-crm-record__hero{
+  flex-direction: row;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
-  padding: 14px 18px;
-  border: 1px solid color-mix(in srgb, var(--tenant-secondary, #b45309) 28%, var(--border));
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--tenant-secondary, #b45309) 8%, var(--bg-surface));
-  color: var(--text-secondary);
+  gap: 12px;
 }
+.pharmacy-finance .order-crm-record__hero > .order-stage-pill{ flex: 0 0 auto; align-self: flex-start; }
+.pharmacy-finance .order-crm-record__toolbar{ flex-direction: row; align-items: center; }
+/* One quiet button, so no tray around it. */
+.pharmacy-finance .order-crm-record__actions{ padding: 0; border: 0; background: none; }
+.pharmacy-finance .order-crm-record__ref{ font-size: 13px; }
+.pharmacy-finance .order-crm-record__value small{ font-size: 12px; }
+.pharmacy-finance .order-crm-record__opened{ font-size: 12px; }
+.pharmacy-finance .order-crm-record__actions .btn{ min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+.pharmacy-finance__record .pharmacy-summary__metrics{ grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pharmacy-finance__record .pharmacy-summary__metric small{ font-size: 12px; }
 
-.pharmacy-finance__pending-band.is-empty {
-  border-color: var(--border);
-  background: var(--bg-surface);
-  color: var(--text-tertiary);
-}
-
-.pharmacy-finance__pending-band .section-label {
-  margin: 0 0 2px;
-}
-
-.pharmacy-finance__pending-band p {
-  margin: 0;
-  font-size: 0.875rem;
-  line-height: 1.4;
-  color: var(--text-primary);
-}
-
-.pharmacy-finance__pending-band.is-empty p {
-  color: var(--text-tertiary);
-}
-
-.pharmacy-finance__pending-total {
-  font-size: 1.125rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-primary);
-  white-space: nowrap;
-}
-
-.pharmacy-finance__ledger {
-  overflow: hidden;
-}
-
-.pharmacy-finance__table-wrap {
+.pharmacy-finance__lines-wrap{ overflow-x: auto; }
+.pharmacy-finance__lines{
   width: 100%;
-  overflow-x: auto;
-}
-
-.pharmacy-finance__table-wrap table {
-  width: 100%;
-  min-width: 760px;
   border-collapse: collapse;
-  border: 0;
-}
-
-.pharmacy-finance__table-wrap th {
-  text-align: right;
-  color: var(--text-tertiary);
-}
-
-.pharmacy-finance__table-wrap th:first-child,
-.pharmacy-finance__table-wrap th:nth-child(2) {
-  text-align: left;
-}
-
-.pharmacy-finance__table-wrap td {
-  text-align: right;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  color: var(--text-primary);
-  vertical-align: top;
 }
-
-.pharmacy-finance__table-wrap td:first-child {
-  display: grid;
-  gap: 3px;
+/* index.css styles every <th> as an uppercase column header with !important. Row
+   headers here are item names, so they take the cell look back. */
+.pharmacy-finance .pharmacy-finance__lines th,
+.pharmacy-finance .pharmacy-finance__lines td,
+.pharmacy-finance .fee-chart__table th,
+.pharmacy-finance .fee-chart__table td{
+  padding: 9px 10px !important;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border) !important;
+}
+.pharmacy-finance .pharmacy-finance__lines thead th,
+.pharmacy-finance .fee-chart__table thead th{
+  font-size: 12px !important;
+  letter-spacing: .04em !important;
+}
+.pharmacy-finance .pharmacy-finance__lines :is(tbody, tfoot) th,
+.pharmacy-finance .fee-chart__table tbody th{
+  color: var(--text-primary) !important;
+  background: transparent !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  letter-spacing: normal !important;
+  text-transform: none !important;
+}
+.pharmacy-finance .pharmacy-finance__lines th:first-child,
+.pharmacy-finance .fee-chart__table th:first-child{
   text-align: left;
-  font-weight: 400;
+  white-space: normal;
 }
-
-.pharmacy-finance__table-wrap td:nth-child(2) {
-  text-align: left;
+.pharmacy-finance .pharmacy-finance__lines tbody td{ color: var(--text-secondary); }
+.pharmacy-finance .pharmacy-finance__lines tr:is(.is-fee, .is-adjustment) th{
+  color: var(--text-secondary) !important;
+  font-weight: 500 !important;
 }
-
-.pharmacy-finance__table-wrap td:first-child strong {
-  font-size: 0.875rem;
+.pharmacy-finance .pharmacy-finance__lines tfoot th,
+.pharmacy-finance .pharmacy-finance__lines tfoot td{
   color: var(--text-primary);
+  font-weight: 700 !important;
+  border-bottom: 0 !important;
 }
-
-.pharmacy-finance__table-wrap td:first-child span {
+.pharmacy-finance .pharmacy-finance__lines tfoot tr:first-child > *{ border-top: 2px solid var(--border); }
+.pharmacy-finance .pharmacy-finance__lines tfoot tr.is-fee > *{ color: var(--text-secondary) !important; font-weight: 500 !important; }
+.pharmacy-finance .pharmacy-finance__lines tfoot tr.is-paid > *{ border-top: 1px solid var(--border); }
+.pharmacy-finance__lines-note{
+  margin: 8px 0 0;
   color: var(--text-tertiary);
-  font-size: 0.75rem;
-  font-weight: 500;
+  font-size: 12px;
+  line-height: 1.5;
 }
+.pharmacy-finance .pharmacy-finance__lines tfoot tr.is-adjustment > *{ color: var(--text-secondary) !important; font-weight: 500 !important; }
 
-.pharmacy-finance__table-wrap tr.is-pending td {
-  color: var(--text-secondary);
-}
-
-.pharmacy-finance__status {
-  display: inline-block;
-  font-size: 0.75rem;
-  font-weight: 650;
-  letter-spacing: 0.01em;
-  color: var(--text-secondary);
-}
-
-.pharmacy-finance__status.is-realised {
-  color: var(--tenant-primary);
-}
-
-.pharmacy-finance__status.is-pending {
-  color: color-mix(in srgb, var(--tenant-secondary, #b45309) 70%, var(--text-secondary));
-}
-
-.pharmacy-finance__contribution {
-  color: var(--tenant-primary);
-}
-
-.pharmacy-finance__awaiting {
-  color: var(--text-tertiary);
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-/* Quote-bank estimate. Carries an "est." word as well as the muted treatment so the
-   distinction from a frozen paid quote is never colour-only. */
-.pharmacy-finance__estimated {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.25rem;
-  color: var(--text-secondary);
-}
-
-.pharmacy-finance__estimated small {
-  color: var(--text-tertiary);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-
-.pharmacy-finance__footnote {
+.pharmacy-finance__footnote{
   margin: 0;
+  max-width: 90ch;
   color: var(--text-tertiary);
-  font-size: 0.75rem;
+  font-size: 12px;
   line-height: 1.5;
 }
 
-.pharmacy-finance__footnote strong {
-  color: var(--text-secondary);
+@media (max-width: 1180px){
+  .pharmacy-finance .order-crm-summary__tiles{ grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pharmacy-finance__record .pharmacy-summary__metrics{ grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-.pharmacy-finance__error {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 14px 16px;
-  border: 1px solid color-mix(in srgb, #b91c1c 28%, var(--border));
-  border-radius: 12px;
-  background: color-mix(in srgb, #b91c1c 6%, var(--bg-surface));
-  color: var(--text-secondary);
+@media (max-width: 900px){
+  .pharmacy-finance .order-crm-workspace{ grid-template-columns: minmax(0, 1fr); }
+  .pharmacy-finance .order-crm-list{ position: static; }
+  .pharmacy-finance .order-crm-list__scroller{ max-height: 360px; }
 }
 
-.pharmacy-finance__error > svg {
-  flex: 0 0 auto;
-  margin-top: 2px;
-  color: #b91c1c;
+@media (max-width: 620px){
+  .pharmacy-finance .order-crm-metric{ grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px; }
+  .pharmacy-finance .order-crm-metric__icon{ width: 28px; height: 28px; }
+  .pharmacy-finance .order-crm-metric strong{ font-size: 18px; }
+  .pharmacy-finance__dates label{ flex: 1 1 140px; }
+  .pharmacy-finance__dates input{ min-width: 0; width: 100%; }
+  .pharmacy-finance__cost-col{ display: none; }
+  .pharmacy-finance .order-crm-record__hero{ flex-direction: column; }
+  .pharmacy-finance .order-crm-record__toolbar{ flex-wrap: wrap; }
+  .pharmacy-finance .order-crm-record__actions{ width: 100%; }
+  .pharmacy-finance .order-crm-record__actions .btn{ width: 100%; justify-content: center; }
 }
 
-.pharmacy-finance__error div {
-  display: grid;
-  gap: 3px;
-  flex: 1;
-}
-
-.pharmacy-finance__error strong {
-  font-size: 0.875rem;
-  color: var(--text-primary);
-}
-
-.pharmacy-finance__error span {
-  font-size: 0.8125rem;
-  line-height: 1.45;
-}
-
-.pharmacy-finance__error .btn {
-  flex: 0 0 auto;
-  margin-left: auto;
-}
-
-.pharmacy-finance__state {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  padding: 40px 24px;
-  text-align: center;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg, 14px);
-  background: var(--bg-surface);
-  color: var(--text-secondary);
-}
-
-.pharmacy-finance__state h2,
-.pharmacy-finance__state h3 {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: 1rem;
-}
-
-.pharmacy-finance__state p {
-  margin: 0;
-  max-width: 42ch;
-  font-size: 0.875rem;
-  line-height: 1.45;
-}
-
-.pharmacy-finance__state--empty {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-
-@media (max-width: 900px) {
-  .pharmacy-finance__metrics {
-    grid-template-columns: 1fr;
-  }
-
-  .pharmacy-finance__period-wrap {
-    justify-items: start;
-    width: 100%;
-  }
-}
-
-@media (max-width: 720px) {
-  .pharmacy-finance__header {
-    align-items: stretch;
-  }
-
-  .pharmacy-finance__period {
-    width: 100%;
-  }
-
-  .pharmacy-finance__period button {
-    flex: 1;
-    min-height: 44px;
-  }
-
-  .pharmacy-finance__pending-band {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .pharmacy-finance__error {
-    flex-wrap: wrap;
-  }
-
-  .pharmacy-finance__error .btn {
-    min-height: 44px;
-    margin-left: 29px;
-  }
-
-  .pharmacy-finance__table-wrap {
-    overflow: visible;
-  }
-
-  .pharmacy-finance__table-wrap table,
-  .pharmacy-finance__table-wrap tbody,
-  .pharmacy-finance__table-wrap tr,
-  .pharmacy-finance__table-wrap td {
-    display: block;
-    width: 100%;
-    min-width: 0;
-  }
-
-  .pharmacy-finance__table-wrap thead {
-    display: none;
-  }
-
-  .pharmacy-finance__table-wrap tr {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 4px 12px;
-    padding: 14px 16px;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .pharmacy-finance__table-wrap td,
-  .pharmacy-finance__table-wrap td:first-child,
-  .pharmacy-finance__table-wrap td:nth-child(2) {
-    padding: 8px 0;
-    border: 0;
-    text-align: left;
-  }
-
-  .pharmacy-finance__table-wrap td:first-child {
-    grid-column: 1 / -1;
-    padding-bottom: 10px;
-    border-bottom: 1px dashed var(--border);
-  }
-
-  .pharmacy-finance__table-wrap td:nth-child(2) {
-    grid-column: 1 / -1;
-  }
-
-  .pharmacy-finance__table-wrap td::before {
-    content: attr(data-label);
-    display: block;
-    margin-bottom: 2px;
-    color: var(--text-tertiary);
-    font-size: 0.625rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-
-  .pharmacy-finance__table-wrap td:first-child::before {
-    content: none;
-  }
-}
+/* Room for the sticky page header when a tapped row scrolls the record into view. */
+.pharmacy-finance .order-crm-detail{ scroll-margin-top: 16px; }

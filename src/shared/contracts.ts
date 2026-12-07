@@ -1450,6 +1450,10 @@ export interface PharmacyPrescriptionFinanceReport {
     realised: boolean;
     pendingCollection: boolean;
     refunded: boolean;
+    /** Part of the payment went back; the rest still counts. */
+    partialRefund?: boolean;
+    /** Completed refund, taken off the period of refundedAt. */
+    refundAmountPence?: number;
     refundPending: boolean;
     productRevenuePence: number;
     grossPatientRevenuePence?: number;
