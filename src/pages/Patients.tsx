@@ -7,7 +7,7 @@ import { onboardingStatusLabel, onboardingStatusPillClass } from '../utils/onboa
 import { compactPatientName } from '../utils/patientName';
 import { formatPatientDob } from '../utils/patientDob';
 import { conditionLabel } from '@hhh/domain';
-import RecordDialog, { allocateRecordLayer } from '../components/RecordDialog';
+import RecordDialog, { allocateRecordLayer, RecordDialogClose } from '../components/RecordDialog';
 import ConditionList from '../components/ConditionList';
 import ConditionEditor from '../components/ConditionEditor';
 import { markEnquiryOpened, updatePatientConditions } from '../shared/api';
@@ -1023,34 +1023,40 @@ function PatientCrmDetail({ record, workspaceLive, trainingDraft = false, onCrea
 
   return (
     <article className="order-crm-record">
-      <header className="order-crm-record__header">
-        <div className="order-crm-record__hero">
-          <div className="order-crm-record__identity">
-            <span className={`order-crm-record__stage order-tone--${meta.tone}`} aria-hidden="true"><Icon size={20} /></span>
-            <div className="order-crm-record__titles">
-              <strong>{patient.name}</strong>
-              <span className="order-crm-record__ref">DOB {formatPatientDob(patient.dob)}</span>
+      <div className="order-crm-record__hero">
+        <div className="order-crm-record__identity">
+          <span className={`order-crm-record__stage order-tone--${meta.tone}`} aria-hidden="true"><Icon size={20} /></span>
+          <div className="order-crm-record__titles">
+            <strong>{patient.name}</strong>
+            <span className="order-crm-record__ref">DOB {formatPatientDob(patient.dob)}</span>
+          </div>
+        </div>
+        <div className="order-crm-record__hero-end">
+          <span className={`order-stage-pill order-tone--${meta.tone}`}>{meta.label}</span>
+          <RecordDialogClose />
+        </div>
+      </div>
+      {/* The figures strip below carries the order count, so the header keeps only the
+          action. A referred-only patient has no action, so no header under the title bar. */}
+      {referredOnly ? null : (
+        <header className="order-crm-record__header">
+          <div className="order-crm-record__toolbar patient-record__toolbar">
+            <div className="order-crm-record__actions" role="group" aria-label="Patient actions">
+              <button
+                className="btn btn-primary btn-sm"
+                type="button"
+                disabled={!canOrder}
+                aria-describedby={!canOrder ? 'patient-order-gate-tip' : undefined}
+                onClick={onCreateOrder}
+              >
+                {!canOrder ? <Lock size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
+                New order
+              </button>
             </div>
           </div>
-          <span className={`order-stage-pill order-tone--${meta.tone}`}>{meta.label}</span>
-        </div>
-        {/* The figures strip below carries the order count, so the header keeps only the action. */}
-        {referredOnly ? null : <div className="order-crm-record__toolbar patient-record__toolbar">
-          <div className="order-crm-record__actions" role="group" aria-label="Patient actions">
-            <button
-              className="btn btn-primary btn-sm"
-              type="button"
-              disabled={!canOrder}
-              aria-describedby={!canOrder ? 'patient-order-gate-tip' : undefined}
-              onClick={onCreateOrder}
-            >
-              {!canOrder ? <Lock size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
-              New order
-            </button>
-          </div>
-        </div>}
-        {!referredOnly && !canOrder && orderGate ? <span id="patient-order-gate-tip" className="patient-crm-gate">{orderGate}</span> : null}
-      </header>
+          {!canOrder && orderGate ? <span id="patient-order-gate-tip" className="patient-crm-gate">{orderGate}</span> : null}
+        </header>
+      )}
 
       <PatientJourneyRail stage={record.journey} />
 
@@ -1370,17 +1376,20 @@ function EnquiryCrmDetail({ record }: { record: CrmRecord }) {
   const closed = isClosedEnquiry(enquiry);
   return (
     <article className="order-crm-record">
-      <header className="order-crm-record__header">
-        <div className="order-crm-record__hero">
-          <div className="order-crm-record__identity">
-            <span className={`order-crm-record__stage order-tone--${meta.tone}`} aria-hidden="true"><Icon size={20} /></span>
-            <div className="order-crm-record__titles">
-              <strong>{record.name}</strong>
-              <span className="order-crm-record__ref">DOB {formatPatientDob(enquiry.dob)} · {enquiry.caseReference}{record.sourceLabel ? ` · ${record.sourceLabel}` : ''}</span>
-            </div>
+      <div className="order-crm-record__hero">
+        <div className="order-crm-record__identity">
+          <span className={`order-crm-record__stage order-tone--${meta.tone}`} aria-hidden="true"><Icon size={20} /></span>
+          <div className="order-crm-record__titles">
+            <strong>{record.name}</strong>
+            <span className="order-crm-record__ref">DOB {formatPatientDob(enquiry.dob)} · {enquiry.caseReference}{record.sourceLabel ? ` · ${record.sourceLabel}` : ''}</span>
           </div>
-          <span className={`order-stage-pill order-tone--${meta.tone}`}>{meta.label}</span>
         </div>
+        <div className="order-crm-record__hero-end">
+          <span className={`order-stage-pill order-tone--${meta.tone}`}>{meta.label}</span>
+          <RecordDialogClose />
+        </div>
+      </div>
+      <header className="order-crm-record__header">
         <div className="order-crm-record__toolbar">
           <div className="order-crm-record__value">
             <small>{closed ? meta.label : 'Received'}</small>

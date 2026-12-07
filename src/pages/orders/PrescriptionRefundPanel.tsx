@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Banknote, CheckCircle2, Clock, X } from 'lucide-react';
 import { money, useApp, type PatientOrder, type Prescription } from '../../context/AppContext';
 import { useModalFocus } from '../../accessibility/useModalFocus';
+import { useConfirmStep } from '../../components/ConfirmDialog';
 import { ApiRequestError, getPrescriptionRefundPreview, createPrescriptionRefund, confirmPrescriptionRefund } from '../../shared/api';
 import type { PrescriptionRefundPreview, PrescriptionRefundRequest } from '../../shared/contracts';
 import { prescriptionReference } from '../../utils/orderReference';
@@ -33,7 +34,7 @@ export function PrescriptionRefundPanel({ order, prescription, index, onReplace,
   const unresolved = refunds.some(row => !refundIsSettled(row.status));
   const replacement = (order.prescriptionReplacements ?? []).find(row => row.prescriptionId === prescription.backendId)
     ?? (prescription.replacedByOrderId ? { replacementOrderId: prescription.replacedByOrderId, amountPence: 0, carriedChargesPence: 0 } : null);
-  const label = `Rx${index + 1}`;
+  const label = `Rx ${index + 1}`;
   if (replacement) {
     return (
       <section className="order-resolution order-resolution--complete">
@@ -147,9 +148,10 @@ export function PrescriptionRefundDialog({ order, prescription, index, onClose }
   const [references, setReferences] = useState<Record<string, string>>({});
   const [refresh, setRefresh] = useState(0);
   const backdropRef = useModalFocus<HTMLDivElement>(true, () => { if (!busy) onClose(); });
+  const confirmStep = useConfirmStep();
   const orderId = order.backendId!;
   const prescriptionId = prescription.backendId!;
-  const label = `Rx${index + 1}`;
+  const label = `Rx ${index + 1}`;
 
   useEffect(() => {
     let current = true;
@@ -233,6 +235,7 @@ export function PrescriptionRefundDialog({ order, prescription, index, onClose }
       onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose(); }}
     >
       <section className="curaleaf-call-modal order-refund-dialog" role="dialog" aria-modal="true" aria-labelledby="prescription-refund-title">
+        {confirmStep.dialog}
         <header className="curaleaf-call-modal__header">
           <div className="curaleaf-call-modal__header-left">
             <span className="curaleaf-call-modal__icon-pill"><Banknote size={20} /></span>
@@ -336,7 +339,17 @@ export function PrescriptionRefundDialog({ order, prescription, index, onClose }
                   type="button"
                   className="btn btn-primary btn-sm"
                   disabled={busy || reserved || total <= 0 || total > preview.availablePence}
-                  onClick={() => void submit()}
+                  onClick={() => {
+                    // A retry reuses the same request id, so it can't become a second refund: no second ask.
+                    if (pendingRequest) { void submit(); return; }
+                    confirmStep.ask({
+                      icon: Banknote,
+                      body: order.payment.route === 'worldpay'
+                        ? `This will request a ${money(total / 100)} Worldpay refund for ${label}. ${money(Math.max(0, preview.availablePence - total) / 100)} stays on the payment.`
+                        : `This will create a ${money(total / 100)} ePOS refund task for ${label}. You complete the refund in ePOS, then record its reference here.`,
+                      onConfirm: () => { void submit(); },
+                    });
+                  }}
                 >
                   {busy ? 'Saving…' : pendingRequest ? 'Retry the same refund request' : `Refund ${label}`}
                 </button>
@@ -384,7 +397,11 @@ export function PrescriptionRefundDialog({ order, prescription, index, onClose }
                               type="button"
                               className="btn btn-secondary btn-sm"
                               disabled={busy || (references[row.id] || '').trim().length < 3}
-                              onClick={() => void confirm(row.id)}
+                              onClick={() => confirmStep.ask({
+                                icon: CheckCircle2,
+                                body: `This will record the ${money(row.amountPence / 100)} refund for ${label} as done, with reference ${(references[row.id] || '').trim()}. It can't be undone.`,
+                                onConfirm: () => { void confirm(row.id); },
+                              })}
                             >
                               Verify completed refund
                             </button>

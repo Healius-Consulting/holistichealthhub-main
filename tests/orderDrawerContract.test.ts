@@ -5,12 +5,15 @@ import test from 'node:test';
 const ordersSource = readFileSync(new URL('../src/pages/Orders.tsx', import.meta.url), 'utf8');
 const cssSource = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
 
-test('the live order record uses a per-prescription Pharmacy placement rail', () => {
+test('every phase shows the same six-step tracker, before and after the Curaleaf PO', () => {
   assert.doesNotMatch(ordersSource, /function OrderPlacementRail/);
   assert.doesNotMatch(ordersSource, /<OrderPlacementRail /);
-  assert.match(ordersSource, /<PrescriptionStageRail order=\{order\} prescription=\{prescription\}/);
-  assert.match(ordersSource, /rail\.placement/);
-  assert.match(ordersSource, /label="Prescription fulfilment" steps=\{rail\.dispensing\}/);
+  assert.doesNotMatch(ordersSource, /label="Pharmacy placement"/);
+  assert.match(ordersSource, /function PhaseTracker/);
+  assert.match(ordersSource, /buildPrescriptionStageRail\(order, prescription\)\.dispensing \?\? buildPreOrderSteps\(preOrder\)/);
+  assert.match(ordersSource, /className="order-tracker" aria-label="Prescription fulfilment progress"/);
+  // What is happening explains the stage, then the tracker, then the task.
+  assert.match(ordersSource, /<section className="order-phase"[^>]*>\s*<PhaseNow [^\n]+\n\s*<ExpiryCountdown [^\n]+\n\s*\{TRACKED_PHASES\.includes\(phase\.kind\) \? \(\s*<PhaseTracker /);
   assert.doesNotMatch(ordersSource, /All prescriptions placed/);
   assert.doesNotMatch(ordersSource, /Waiting for remaining prescriptions/);
   assert.doesNotMatch(ordersSource, /prescriptions placed/);
@@ -19,7 +22,7 @@ test('the live order record uses a per-prescription Pharmacy placement rail', ()
 test('Curaleaf support controls never fall back to an HHH order reference as a PO', () => {
   assert.doesNotMatch(ordersSource, /purchaseOrderId[^\n]+\?\? orderReference/);
   assert.match(ordersSource, /No Curaleaf PO created yet/);
-  assert.match(ordersSource, /Copy Curaleaf PO for prescription/);
+  assert.match(ordersSource, /value=\{selectedPrescription\.purchaseOrderId\} label="PO reference"/);
 });
 
 test('order-list accessible names distinguish otherwise identical patients', () => {
@@ -32,7 +35,8 @@ test('multi-prescription dialogs expose one accessible selected workflow', () =>
   assert.match(ordersSource, /function PrescriptionSwitcher/);
   assert.match(ordersSource, /role="tablist"/);
   assert.match(ordersSource, /selectedPrescriptionId/);
-  assert.match(ordersSource, /selectedPrescription \? <PrescriptionCard/);
+  assert.match(ordersSource, /role="tabpanel" id=\{`order-rx-panel-\$\{phasePrescription\.id\}`\}/);
+  assert.match(ordersSource, /<OrderPhaseView\n\s+key=\{phasePrescription\.id\}/);
   assert.match(cssSource, /@media \(max-width: 640px\)[\s\S]+order-rx-switcher__tabs\{ display: none/);
 });
 
@@ -55,6 +59,17 @@ test('paid orders expose supplier contact without a direct cancellation escape',
   assert.match(ordersSource, /Calling does not change this HHH order/);
   assert.doesNotMatch(ordersSource, /onResolve\('cancel'\)/);
   assert.doesNotMatch(ordersSource, /Curaleaf confirmed cancellation/);
+});
+
+test('cancelling an unpaid order offers a new draft with the same details, never a draft of a draft', () => {
+  assert.match(ordersSource, /Keep order<\/button>/);
+  assert.match(ordersSource, /aria-hidden="true" \/> Create new draft/);
+  // Both answers that cancel ask "Are you sure?" first.
+  assert.match(ordersSource, /onClick=\{\(\) => setConfirming\('redraft'\)\}/);
+  assert.match(ordersSource, /onClick=\{\(\) => setConfirming\('cancel'\)\}/);
+  assert.match(ordersSource, /<ConfirmDialog\s+tone=\{confirming === 'cancel' \? 'danger' : 'primary'\}/);
+  assert.match(ordersSource, /onRedraft=\{onRequestRedraft && \(phase\?\.kind === 'take-payment' \|\| phase\?\.kind === 'payment-link'\)/);
+  assert.match(ordersSource, /if \(next === 'redraft' && !hasCuraleafOrder && order\.payment\.status !== 'paid'\) \{\s*dispatch\(\{ type: 'START_DRAFT_FROM_ORDER'/);
 });
 
 test('sending from Create order lands on Orders with that order already open', () => {

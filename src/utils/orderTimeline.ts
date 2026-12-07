@@ -435,11 +435,19 @@ function buildDispensingSteps(input: {
   const readyComplete = ordered > 0 && input.readyPacks >= ordered && onShelf === 0;
   const readySome = input.readyPacks > 0 || onShelf > 0;
 
+  // The lab step names what Curaleaf has done, not a count with no verb: accepted and
+  // packing, part accepted, or packs still with them after part of the order shipped.
   const dispensedDetail = dispensedComplete
-    ? 'Allocated'
-    : atClinic > 0 && ordered > 0
-      ? `${packCount(atClinic)} awaiting`
-      : '';
+    ? 'Accepted'
+    : ordered <= 0
+      ? ''
+      : input.shipped > 0 && atClinic > 0
+        ? `${packCount(atClinic)} with Curaleaf`
+        : input.allocated >= ordered
+          ? 'Accepted, packing'
+          : input.allocated > 0
+            ? `${input.allocated} of ${packs(ordered)} accepted`
+            : 'Waiting for the lab';
   const inTransitDetail = shippedComplete
     ? 'Dispatched'
     : inTransit > 0 && ordered > 0
@@ -467,7 +475,8 @@ function buildDispensingSteps(input: {
       'dispensed',
       'Curaleaf Lab Acceptance',
       dispensedDetail,
-      dispensingStepState(dispensedComplete, input.allocated > 0 || atClinic > 0, true),
+      // Current step until anything ships; part done once some packs have left the lab.
+      dispensingStepState(dispensedComplete, input.shipped > 0, true),
     ),
     step(
       'in-transit',
@@ -542,6 +551,21 @@ export interface PrescriptionStageRail {
   /** Ordered → Collected for this Rx only. Null until this Rx has a purchase order. */
   dispensing: OrderStageStep[] | null;
   route: PlacementRoute;
+}
+
+/**
+ * The six fulfilment steps before Curaleaf has a purchase order: Stock Ordered is the
+ * current step and says what it is waiting on, so the tracker keeps one shape all order.
+ */
+export function buildPreOrderSteps(detail: string): OrderStageStep[] {
+  return [
+    step('ordered', 'Stock Ordered', detail, 'active'),
+    step('dispensed', 'Curaleaf Lab Acceptance', '', 'pending'),
+    step('in-transit', 'Stock Shipped', '', 'pending'),
+    step('checked-in', 'Stock Received', '', 'pending'),
+    step('ready', 'Ready To Collect', '', 'pending'),
+    step('collected', 'Collected', '', 'pending'),
+  ];
 }
 
 export function buildPrescriptionStageRail(order: PatientOrder, prescription: Prescription): PrescriptionStageRail {

@@ -14,6 +14,7 @@ import { CATALOGUE_TTL_MS, catalogueIsStale } from '../utils/catalogueFreshness'
 import { mapCuraleafCatalogue } from '../utils/mapCuraleafCatalogue';
 import { discountPence, prefillPatientPricePence } from '../utils/commercial';
 import { canCreateOrderForPatient } from '../utils/patientOrderEligibility';
+import { draftCopyOfOrder } from '../utils/orderDraftCopy';
 import { portalPrescriptionStatus } from '../utils/portalPrescriptionStatus';
 import {
   fulfilmentLinesForPrescription,
@@ -681,6 +682,7 @@ export type Action =
   // Orders
   | { type: 'NEW_ORDER'; patientId?: string }
   | { type: 'START_REDO_ORDER'; sourceOrderId: number; prescriptionId?: number }
+  | { type: 'START_DRAFT_FROM_ORDER'; sourceOrderId: number }
   | { type: 'APPLY_REDO_FROM_ORDER'; orderId: number; sourceOrderId: number }
   | { type: 'CLEAR_ORDER_REDO_CONTEXT'; orderId: number }
   | { type: 'SET_ACTIVE_ORDER'; orderId: number }
@@ -1770,6 +1772,28 @@ function reducer(state: AppState, action: Action): AppState {
         orders: [...state.orders, newOrder],
         activeOrderId: id,
         nextIds: { ...state.nextIds, order: id + 1, rx: rxId + 1 },
+      };
+    }
+    case 'START_DRAFT_FROM_ORDER': {
+      // Cancel and redraft: only an order that was never paid, so nothing carries over but what was entered.
+      const source = state.orders.find(order => order.id === action.sourceOrderId && order.organisationId === state.currentOrganisationId);
+      if (!source?.patientId || source.payment.paidAt || source.payment.status === 'paid') return state;
+      if (!state.crm.some(patient => patient.id === source.patientId && patient.organisationId === state.currentOrganisationId && canCreateOrderForPatient(patient))) return state;
+      const id = state.nextIds.order;
+      const rxId = state.nextIds.rx;
+      const organisation = state.organisations.find(item => item.id === state.currentOrganisationId);
+      const defaultRoute = preferredDraftPaymentRoute(Boolean(organisation?.worldpay.enabled), organisation?.worldpay.status ?? 'not-connected');
+      const blank = blankOrder(id, source.patientId, state.currentOrganisationId, defaultRoute);
+      blank.pharmacyDeliveryAllowed = Boolean(organisation?.pharmacyDeliveryEnabled);
+      const draft = draftCopyOfOrder(source, blank, rxId);
+      if (!draft.prescriptions.length) draft.prescriptions = [blankRx(rxId)];
+      return {
+        ...state,
+        orders: [...state.orders, draft],
+        activeOrderId: id,
+        nextIds: { ...state.nextIds, order: id + 1, rx: rxId + draft.prescriptions.length },
+        screen: 'create',
+        screenHistory: state.screen === 'create' ? state.screenHistory : [...state.screenHistory.slice(-7), state.screen],
       };
     }
     case 'START_REDO_ORDER': {

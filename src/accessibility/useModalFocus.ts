@@ -9,6 +9,12 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',');
 
+/**
+ * Open modals, newest last. A confirm can open over another modal (a refund dialog,
+ * say), and both listen on the document: only the top one answers Escape and Tab.
+ */
+const openModals: symbol[] = [];
+
 export function useModalFocus<T extends HTMLElement>(open: boolean, onClose: () => void) {
   const containerRef = useRef<T>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
@@ -17,6 +23,8 @@ export function useModalFocus<T extends HTMLElement>(open: boolean, onClose: () 
 
   useEffect(() => {
     if (!open) return;
+    const token = Symbol('modal');
+    openModals.push(token);
     document.documentElement.classList.add('modal-open');
     returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
@@ -27,6 +35,7 @@ export function useModalFocus<T extends HTMLElement>(open: boolean, onClose: () 
     const animationFrame = window.requestAnimationFrame(focusFirstControl);
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (openModals[openModals.length - 1] !== token) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         onCloseRef.current();
@@ -52,7 +61,8 @@ export function useModalFocus<T extends HTMLElement>(open: boolean, onClose: () 
 
     document.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.documentElement.classList.remove('modal-open');
+      openModals.splice(openModals.indexOf(token), 1);
+      if (!openModals.length) document.documentElement.classList.remove('modal-open');
       window.cancelAnimationFrame(animationFrame);
       document.removeEventListener('keydown', handleKeyDown);
       window.requestAnimationFrame(() => returnFocusRef.current?.focus());

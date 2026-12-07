@@ -5,6 +5,7 @@ import { activateCuraleafPharmacy, describeApiError, getCuraleafConnectionStatus
 import type { CuraleafConnectionStatus } from '../shared/contracts';
 import { isLocalPortalPreview } from '../dev/localPortalPreview';
 import { useApp } from '../context/AppContext';
+import ConfirmDialog from './ConfirmDialog';
 
 const EMPTY_FORM = { customerId: '', apiKey: '' };
 
@@ -62,6 +63,9 @@ export default function CuraleafConnectionPanel({
   const [rotating, setRotating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Swapping test for live credentials takes the pharmacy live, so it asks "Are you sure?"
+  // first. A first connect and a live key rotation save straight away, as before.
+  const [confirmingLive, setConfirmingLive] = useState(false);
 
   const onConnectionRef = useRef(onConnection);
   onConnectionRef.current = onConnection;
@@ -251,7 +255,10 @@ export default function CuraleafConnectionPanel({
             {showSecrets ? 'Hide key' : 'Show while entering'}
           </button>
           {keyLooksShort ? <small className="admin-curaleaf-connect__error">The API key looks incomplete. Paste the full key Curaleaf issued.</small> : null}
-          <button type="button" className="btn btn-primary" disabled={busy || !canSave} onClick={() => void saveKeys()}>
+          <button type="button" className="btn btn-primary" disabled={busy || !canSave} onClick={() => {
+            if (replacingTestWithLive) setConfirmingLive(true);
+            else void saveKeys();
+          }}>
             {busy ? <RefreshCw size={14} className="spin" /> : <ShieldCheck size={14} />}
             {busy
               ? 'Verifying with Curaleaf…'
@@ -276,6 +283,18 @@ export default function CuraleafConnectionPanel({
       </div>
 
       {error ? <p className="admin-curaleaf-connect__error" role="alert">{error}</p> : null}
+
+      {confirmingLive ? (
+        <ConfirmDialog
+          body="This will replace the test connection with these live credentials and take the pharmacy live, with its eligibility link on. The pharmacy is emailed to say it is live."
+          busy={busy}
+          busyLabel="Verifying with Curaleaf…"
+          onClose={() => setConfirmingLive(false)}
+          onConfirm={() => {
+            void saveKeys().then(() => setConfirmingLive(false));
+          }}
+        />
+      ) : null}
     </section>
   );
 }

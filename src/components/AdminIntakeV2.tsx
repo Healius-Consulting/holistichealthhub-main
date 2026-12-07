@@ -10,6 +10,7 @@ import { CopyButton, CopyFact, Fact, RecordCard, RecordSectionNav, useRecordSect
 import { PatientDetailsForm } from '../pages/admin/PatientDetailsForm';
 import { ContactFields, IntakeContactLog, REVIEW_STATUSES_NEEDING_CONTACT, contactDraftInput, emptyContactDraft, type ContactDraft } from './admin/IntakeContactLog';
 import ConditionEditor from './ConditionEditor';
+import ConfirmDialog from './ConfirmDialog';
 import { onboardingStatusLabel, onboardingStatusPillClass } from '../utils/onboardingStatus';
 import { compactPatientName } from '../utils/patientName';
 import { formatPatientDob } from '../utils/patientDob';
@@ -184,6 +185,8 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
   const [declineReason, setDeclineReason] = useState<DeclineReason | ''>('');
   const [existingClinicAccount, setExistingClinicAccount] = useState(false);
   const [referralOutcome, setReferralOutcome] = useState<ReferralOutcome>('complete');
+  // Refer and Decline/Reject ask "Are you sure?" first; Continue runs decideOnboarding unchanged.
+  const [confirmingDecision, setConfirmingDecision] = useState<'approved' | 'declined' | null>(null);
   const [reviewStatus, setReviewStatus] = useState<ReviewStatus>('not_started');
   // Brief v5 / Terms 5.3: Contact attempted and Unable to contact are saved with the call or email behind them.
   const [reviewContact, setReviewContact] = useState<ContactDraft>(emptyContactDraft);
@@ -263,6 +266,7 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
     setConditionError(null);
     setExistingClinicAccount(false);
     setReferralOutcome('complete');
+    setConfirmingDecision(null);
     resetSections();
     setMessage('');
     try {
@@ -1006,7 +1010,7 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
                         ) : null}
                         <label>Onboarding note<textarea className="input" rows={2} value={onboardingNote} onChange={event => setOnboardingNote(event.target.value)} /></label>
                         <div className="admin-intake-actions">
-                          <button type="button" className="btn btn-primary btn-sm" disabled={busy || !canRefer} onClick={() => void decideOnboarding('approved')}><Send size={14} /> {existingClinicAccount ? 'Refer existing Curaleaf patient' : 'Refer and activate patient'}</button>
+                          <button type="button" className="btn btn-primary btn-sm" disabled={busy || !canRefer} onClick={() => setConfirmingDecision('approved')}><Send size={14} /> {existingClinicAccount ? 'Refer existing Curaleaf patient' : 'Refer and activate patient'}</button>
                         </div>
                       </div>
                     ) : (
@@ -1014,10 +1018,24 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
                         <label>Reason for {referralOutcome === 'rejected' ? 'rejection' : 'decline'}<select className="input" value={declineReason} onChange={event => setDeclineReason(event.target.value as DeclineReason | '')}><option value="">Choose a reason…</option>{DECLINE_REASONS.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select><small>Never quoted to the patient. It only chooses which email they get.</small></label>
                         <label>Onboarding note<textarea className="input" rows={2} value={onboardingNote} onChange={event => setOnboardingNote(event.target.value)} /></label>
                         <div className="admin-intake-actions">
-                          <button type="button" className="btn btn-sm admin-decline-button" disabled={busy || !declineReason} onClick={() => void decideOnboarding('declined')}>{referralOutcome === 'rejected' ? 'Reject application' : 'Decline application'}</button>
+                          <button type="button" className="btn btn-sm admin-decline-button" disabled={busy || !declineReason} onClick={() => setConfirmingDecision('declined')}>{referralOutcome === 'rejected' ? 'Reject application' : 'Decline application'}</button>
                         </div>
                       </div>
                     )}
+                    {confirmingDecision ? (
+                      <ConfirmDialog
+                        tone={confirmingDecision === 'declined' ? 'danger' : 'primary'}
+                        body={confirmingDecision === 'approved'
+                          ? `This will refer the patient to ${destinationName} and send them the ${existingClinicAccount ? 'existing-account' : 'standard referral'} email. ${destinationName} is emailed too and will see them in its patient list.`
+                          : `This will ${referralOutcome === 'rejected' ? 'reject' : 'decline'} the application, remove it from the intake queue and email the patient${hasDestination ? `. ${destinationName} is emailed too` : ''}. It can't be undone.`}
+                        busy={busy}
+                        busyLabel={confirmingDecision === 'approved' ? 'Referring…' : referralOutcome === 'rejected' ? 'Rejecting…' : 'Declining…'}
+                        onClose={() => setConfirmingDecision(null)}
+                        onConfirm={() => {
+                          void decideOnboarding(confirmingDecision).then(() => setConfirmingDecision(null));
+                        }}
+                      />
+                    ) : null}
                   </RecordCard>
                 </section>
               </div>

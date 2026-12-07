@@ -16,6 +16,7 @@ import {
 } from '../../shared/api';
 import type { WorldpayAnswers } from '../../worldpay/applicationLogic';
 import { isLocalPortalPreview } from '../../dev/localPortalPreview';
+import ConfirmDialog from '../../components/ConfirmDialog';
 
 /**
  * HHH admin: Worldpay merchant applications (spec §3.5) and the content that can
@@ -103,6 +104,8 @@ function ApplicationDetail({ row, onChanged }: { row: AdminWorldpayApplicationRo
   const [status, setStatus] = useState<Exclude<WorldpayApplicationStatus, 'DRAFT' | 'CONNECTED'>>(row.status === 'DRAFT' || row.status === 'CONNECTED' ? 'SUBMITTED' : row.status);
   const [note, setNote] = useState(row.statusNote ?? '');
   const [busy, setBusy] = useState<string | null>(null);
+  // Resend asks "Are you sure?" first; Continue runs the resend unchanged.
+  const [confirmingResend, setConfirmingResend] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: 'green' | 'red'; text: string } | null>(null);
   useEffect(() => {
     getAdminWorldpayApplication<WorldpayAnswers>(row.id).then(setDetail).catch(cause => setFeedback({ tone: 'red', text: message(cause, 'The application could not be loaded.') }));
@@ -149,9 +152,20 @@ function ApplicationDetail({ row, onChanged }: { row: AdminWorldpayApplicationRo
           <button type="button" className="btn btn-sm" onClick={() => void file('pdf')}>Open PDF</button>
           <button type="button" className="btn btn-sm" onClick={() => void file('xlsx')}>Download spreadsheet</button>
           {row.usesHhhWebsite ? <button type="button" className="btn btn-sm" onClick={() => void file('service')}>Open service information PDF</button> : null}
-          <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => void act('resend', () => resendWorldpayApplication(row.id), 'WP-01 sent again.')}>{busy === 'resend' ? 'Sending…' : 'Resend WP-01'}</button>
+          <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => setConfirmingResend(true)}>{busy === 'resend' ? 'Sending…' : 'Resend WP-01'}</button>
         </div>
       )}
+      {confirmingResend ? (
+        <ConfirmDialog
+          body="This will email WP-01 again to the WP-01 recipients in Onboarding settings, with the application PDF and spreadsheet that hold the directors' and bank details."
+          busy={busy === 'resend'}
+          busyLabel="Sending…"
+          onClose={() => setConfirmingResend(false)}
+          onConfirm={() => {
+            void act('resend', () => resendWorldpayApplication(row.id), 'WP-01 sent again.').then(() => setConfirmingResend(false));
+          }}
+        />
+      ) : null}
       <h4>Status</h4>
       <div className="wpa-grid">
         <label className="wpa-field">

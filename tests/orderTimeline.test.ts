@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { PatientOrder, Prescription } from '../src/context/AppContext.tsx';
-import { buildOrderStageRail, buildOrderTimelineEvents, buildPrescriptionStageRail, buildPrescriptionTimelineEvents, placementRoute } from '../src/utils/orderTimeline.ts';
+import { buildOrderStageRail, buildOrderTimelineEvents, buildPreOrderSteps, buildPrescriptionStageRail, buildPrescriptionTimelineEvents, placementRoute } from '../src/utils/orderTimeline.ts';
 
 const tenPackPrescription: Prescription = {
   id: 101,
@@ -225,7 +225,7 @@ test('a split order shows pack counts only on stages that still hold packs', () 
   assert.ok(ready);
   assert.ok(collected);
   assert.equal(dispensed!.state, 'partial');
-  assert.equal(dispensed!.detail, '9 of 10 packs awaiting');
+  assert.equal(dispensed!.detail, '9 of 10 packs with Curaleaf');
   assert.equal(inTransit!.detail, '');
   assert.equal(ready!.detail, '');
   assert.equal(collected!.detail, '1 of 10 packs collected');
@@ -263,7 +263,7 @@ test('packs on the shelf show on Ready; later awaiting only when packs wait ther
   assert.equal(ready!.state, 'partial');
   assert.equal(ready!.detail, '10 packs');
   assert.equal(collected!.detail, 'Awaiting collection');
-  assert.equal(dispensed!.detail, 'Allocated');
+  assert.equal(dispensed!.detail, 'Accepted');
   assert.equal(inTransit!.detail, 'Dispatched');
   assert.equal(rail.find(entry => entry.key === 'checked-in')!.detail, '');
 });
@@ -337,7 +337,7 @@ test('split consignments put each remaining pack count on its current stage', ()
     }],
   };
   const rail = buildOrderStageRail(order).curaleafPlacement!;
-  assert.equal(rail.find(entry => entry.key === 'dispensed')!.detail, '1 of 5 packs awaiting');
+  assert.equal(rail.find(entry => entry.key === 'dispensed')!.detail, '1 of 5 packs with Curaleaf');
   assert.equal(rail.find(entry => entry.key === 'in-transit')!.detail, '1 of 5 packs');
   assert.equal(rail.find(entry => entry.key === 'ready')!.detail, '3 of 5 packs');
   assert.equal(rail.find(entry => entry.key === 'checked-in')!.detail, 'Awaiting delivery');
@@ -407,7 +407,29 @@ test('zero allocation shows the full remainder awaiting at clinic', () => {
     fulfilmentLines: tenPackPrescription.fulfilmentLines?.map(line => ({ ...line, allocated: 0, shipped: 0, received: 0, collected: 0, remaining: 10 })),
   };
   const rail = buildPrescriptionStageRail(partialOrder, zeroAllocation);
-  assert.equal(rail.dispensing?.find(step => step.key === 'dispensed')?.detail, '10 packs awaiting');
+  assert.equal(rail.dispensing?.find(step => step.key === 'dispensed')?.detail, 'Waiting for the lab');
   assert.equal(rail.dispensing?.find(step => step.key === 'in-transit')?.detail, '');
   assert.equal(rail.dispensing?.find(step => step.key === 'checked-in')?.detail, '');
+});
+
+test('lab acceptance: accepted packs read as packing, not awaiting', () => {
+  const accepted = {
+    ...tenPackPrescription,
+    fulfilmentLines: tenPackPrescription.fulfilmentLines?.map(line => ({ ...line, allocated: 10, shipped: 0, received: 0, collected: 0, remaining: 10 })),
+  };
+  const lab = buildPrescriptionStageRail(partialOrder, accepted).dispensing?.find(step => step.key === 'dispensed');
+  assert.equal(lab?.detail, 'Accepted, packing');
+  assert.equal(lab?.state, 'active');
+  const partAccepted = {
+    ...accepted,
+    fulfilmentLines: accepted.fulfilmentLines?.map(line => ({ ...line, allocated: 4 })),
+  };
+  assert.equal(buildPrescriptionStageRail(partialOrder, partAccepted).dispensing?.find(step => step.key === 'dispensed')?.detail, '4 of 10 packs accepted');
+});
+
+test('before the purchase order the tracker keeps all six steps', () => {
+  const steps = buildPreOrderSteps('Sending to Curaleaf');
+  assert.deepEqual(steps.map(entry => entry.label), ['Stock Ordered', 'Curaleaf Lab Acceptance', 'Stock Shipped', 'Stock Received', 'Ready To Collect', 'Collected']);
+  assert.deepEqual(steps.map(entry => entry.state), ['active', 'pending', 'pending', 'pending', 'pending', 'pending']);
+  assert.equal(steps[0]!.detail, 'Sending to Curaleaf');
 });

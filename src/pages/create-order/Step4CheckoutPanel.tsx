@@ -1,5 +1,6 @@
 import { AlertTriangle, Banknote, CheckCircle, CreditCard, RefreshCw, Send, ShieldCheck, X } from 'lucide-react';
 import ProviderStatusNotice from '../../components/ProviderStatusNotice';
+import { useConfirmStep } from '../../components/ConfirmDialog';
 import {
   money,
   orderReference,
@@ -151,6 +152,18 @@ export default function Step4CheckoutPanel({
       : selectedPaymentRoute === 'worldpay'
         ? 'Send payment link'
         : 'Continue: payment taken in the pharmacy';
+  const confirmStep = useConfirmStep();
+  const totalText = patientTotal == null ? 'this order' : money(patientTotal);
+  // The last step of the order: say what leaves the pharmacy before it does.
+  const confirmSubmit = () => confirmStep.ask({
+    icon: paidRedo ? Banknote : selectedPaymentRoute === 'worldpay' ? Send : CreditCard,
+    body: paidRedo
+      ? 'This will save the replacement order and move the patient’s paid balance onto it. The patient is not asked to pay again. It can’t be undone.'
+      : selectedPaymentRoute === 'worldpay'
+        ? `This will create the order and a Worldpay payment link for ${totalText}. The link is copied for you to send to the patient. You can cancel the order until it is paid.`
+        : `This will create the order for ${totalText}. Next, take the payment in the pharmacy; the order goes to Curaleaf once you record it.`,
+    onConfirm: onSubmit,
+  });
 
   return (
     <section id="rx-order-review" className="rx-surface card rx-create-step rx-step4-panel">
@@ -440,11 +453,12 @@ export default function Step4CheckoutPanel({
               className="btn btn-primary rx-create-payment"
               disabled={checkoutBusy || paymentPreview || !readyForPayment || (selectedPaymentRoute === 'worldpay' && !canUseWorldpay)}
               aria-describedby={paymentPreview || !readyForPayment ? 'rx-checkout-lock-tip' : undefined}
-              onClick={onSubmit}
+              onClick={confirmSubmit}
             >
               <Send size={15} />
               {submitLabel}
             </button>
+            {confirmStep.dialog}
           </div>
         </div>
       </div>

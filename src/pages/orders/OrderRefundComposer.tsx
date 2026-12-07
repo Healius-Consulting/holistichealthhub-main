@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Banknote } from 'lucide-react';
+import { useConfirmStep } from '../../components/ConfirmDialog';
 import { money, type PatientOrder } from '../../context/AppContext';
 import { catalogFromPatientOrder, REFUND_PERCENT_OPTIONS, type RefundRequestInput } from '../../utils/orderRefundCatalog';
 import { composeRefund, defaultRefundDraft, refundCompositionError, type RefundChargePercent, type RefundDraft } from '../../utils/refundComposition';
@@ -53,6 +54,7 @@ export function OrderRefundComposer({
   const [draft, setDraft] = useState<RefundDraft>(() => defaultRefundDraft(catalog));
   const composition = composeRefund(catalog, draft);
   const error = refundCompositionError(catalog, draft);
+  const confirmStep = useConfirmStep();
   const patch = (next: Partial<RefundDraft>) => setDraft(current => ({ ...current, ...next }));
 
   const toggleMedicine = (id: string) => {
@@ -130,6 +132,7 @@ export function OrderRefundComposer({
         </div>
       )}
 
+      {confirmStep.dialog}
       <div className="order-refund-composer__footer">
         <span>
           <small>{draft.scope === 'full' ? 'Total to refund' : 'Selected refund'}</small>
@@ -140,7 +143,16 @@ export function OrderRefundComposer({
           type="button"
           className="btn btn-secondary btn-sm"
           disabled={busy || Boolean(error)}
-          onClick={() => onSubmit({ ...draft, amountPence: composition.amountPence })}
+          onClick={() => {
+            const amount = money(composition.amountPence / 100);
+            confirmStep.ask({
+              icon: Banknote,
+              body: order.payment.route === 'worldpay'
+                ? `This will start a ${amount} refund to the card the patient paid with, through Worldpay.`
+                : `This will start a ${amount} refund. You then refund the patient in your ePOS and record its reference here.`,
+              onConfirm: () => onSubmit({ ...draft, amountPence: composition.amountPence }),
+            });
+          }}
         >
           <Banknote size={13} /> {busy
             ? order.payment.route === 'worldpay' ? 'Sending to Worldpay…' : 'Preparing refund…'

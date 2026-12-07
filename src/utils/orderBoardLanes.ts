@@ -201,6 +201,7 @@ const CARD_TAG_SHORTENINGS: Record<string, string> = {
   'Ready To Collect': 'Ready',
   'Quote Review': 'Quote review',
   'Refund Due': 'Refund due',
+  'Replace or Refund': 'Replace or refund',
   'Stock Hold': 'Stock hold',
   'Needs Action': 'Needs action',
   'Reconciliation': 'Reconcile',

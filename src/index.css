@@ -8292,26 +8292,6 @@ html.modal-open .page-container{ overflow: hidden; }
 
 .crm-dialog:focus{ outline: none; }
 
-.crm-dialog__chrome{
-  position: sticky;
-  z-index: 5;
-  top: 0;
-  display: flex;
-  height: 0;
-  justify-content: flex-end;
-  pointer-events: none;
-}
-
-.crm-dialog__close{
-  width: 44px;
-  height: 44px;
-  margin: 10px 10px 0 0;
-  border: 1px solid var(--border);
-  background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
-  box-shadow: 0 2px 8px rgb(2 6 12 / 12%);
-  pointer-events: auto;
-}
-
 .crm-dialog__body{
   padding: 0;
 }
@@ -8322,14 +8302,61 @@ html.modal-open .page-container{ overflow: hidden; }
   background: var(--bg-surface);
 }
 
-/* Keep the stage pill clear of the floating close button. */
-.crm-dialog .order-crm-record__hero{
-  padding-right: 34px;
+/*
+ * Title bar: who the record is, its status and the close button in one row, pinned to
+ * the top of the dialog while the record scrolls under it. It replaces a close button
+ * that floated over the content.
+ */
+.crm-dialog .order-crm-record > .order-crm-record__hero{
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 14px 14px 14px 22px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface);
+  box-shadow: inset 0 3px 0 var(--order-accent, var(--tenant-primary));
 }
+.crm-dialog .order-crm-record > .order-crm-record__hero .order-crm-record__identity{ align-items: center; min-width: 0; }
+.crm-dialog .order-crm-record > .order-crm-record__hero .order-crm-record__stage{ width: 40px; height: 40px; border-radius: 10px; }
+.order-crm-record__hero-end{ display: flex; flex: 0 0 auto; align-items: center; gap: 10px; }
+.order-crm-record__hero-end > .order-stage-pill{ flex: 0 1 auto; }
+.crm-dialog__close{
+  display: inline-grid;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-secondary);
+  box-shadow: none;
+}
+.crm-dialog__close:hover{ background: var(--bg-elevated); color: var(--text-primary); }
+.crm-dialog__close:focus-visible{ outline: 2px solid var(--tenant-primary); outline-offset: 1px; }
+/* The header under the title bar: total, buttons and what is in the order. No accent
+   line of its own (the title bar has it), and the buttons sit loose, not in a tray. */
+.crm-dialog .order-crm-record > .order-crm-record__header{ padding-top: 18px; box-shadow: none; }
+.crm-dialog .order-crm-record > .order-crm-record__header > .order-crm-record__toolbar:first-child{ padding-top: 0; border-top: 0; }
+.crm-dialog .order-crm-record__actions{ padding: 0; border: 0; background: none; }
 
 @media (max-width: 680px){
   .crm-dialog__scrim{ padding: 0; overflow: hidden; }
   .crm-dialog{ width: 100%; min-height: 100%; max-height: 100dvh; border: 0; border-radius: 0; }
+  /* Phone: the dialog is the whole screen, so the title bar is the top of the page and
+     scrolls with it rather than pinning a tall block. Name and close on the first row,
+     the status under the name. */
+  .crm-dialog .order-crm-record > .order-crm-record__hero{ position: static; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; padding: 10px 8px 12px 14px; }
+  .crm-dialog .order-crm-record > .order-crm-record__hero .order-crm-record__stage{ width: 36px; height: 36px; }
+  .crm-dialog .order-crm-record > .order-crm-record__hero .order-crm-record__identity{ align-items: flex-start; padding-top: 4px; }
+  .crm-dialog .order-crm-record__hero-end{ display: contents; }
+  .crm-dialog .order-crm-record__hero-end > .order-stage-pill{ grid-column: 1; grid-row: 2; justify-self: start; margin-left: 50px; }
+  .crm-dialog .order-crm-record__hero-end > .crm-dialog__close{ grid-column: 2; grid-row: 1; }
 }
 
 .patient-chart__panels{
@@ -15021,6 +15048,14 @@ a.eligibility-brand__identity:focus-visible strong{ color: var(--green); }
 .order-crm-record__value > small{ color: var(--text-tertiary); font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
 .order-crm-record__value > strong{ color: var(--text-primary); font-size: 24px; font-weight: 650; letter-spacing: -.04em; }
 .order-crm-record__opened{ color: var(--text-secondary); font-size: 11px; font-weight: 550; }
+.order-crm-record__items{ display: grid; gap: 8px; min-width: 0; padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--border) 80%, transparent); }
+.order-crm-record__items-head{ display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; }
+.order-crm-record__items-head > small{ color: var(--text-tertiary); font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.order-crm-record__items-head > span{ color: var(--text-secondary); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.order-crm-record__items ul{ display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.order-crm-record__items li{ display: flex; align-items: baseline; justify-content: space-between; gap: 4px 12px; min-width: 0; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-elevated); color: var(--text-primary); font-size: 14px; font-weight: 600; line-height: 1.35; }
+.order-crm-record__items li > span{ min-width: 0; overflow-wrap: anywhere; }
+.order-crm-record__items li strong{ flex: 0 0 auto; color: var(--text-secondary); font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .order-crm-legacy-po{
   margin: 0 0 12px;
   color: var(--text-secondary);
@@ -22630,34 +22665,201 @@ html[data-theme='dark'] .wpa-optional.wpa-optional{ color: #c5d4cc; background: 
   .order-activity-log__help
 ){ font-size: 13px; }
 
-/* ── Order phase layout (Stock Shipped first) ──────────────────────────────
-   What is happening, the one thing to do, then the tracker. Neutral surfaces:
-   the header chip and the primary button carry the colour. */
+/* ── Order phase layout ───────────────────────────────────────────────────
+   Every phase: what is happening, the tracker, then the one thing to do (or nothing,
+   and who it is waiting on). Neutral surfaces: the header chip and the primary
+   button carry the colour. */
 .order-phase{ display: grid; gap: 16px; margin: 18px 16px 0; }
 .order-phase__now{ display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 0 4px; color: var(--text-primary); font-size: 16px; font-weight: 600; line-height: 1.5; }
 .order-phase__now > svg{ flex: 0 0 auto; margin-top: 3px; color: var(--tenant-primary); }
 .order-phase__now.is-overdue > svg{ color: var(--color-danger); }
-.order-parcel{ border: 1px solid var(--border); border-radius: 12px; background: var(--bg-surface); }
-.order-parcel__header{ display: grid; gap: 4px; padding: 18px 20px 0; }
-.order-parcel__header h3{ margin: 0; color: var(--text-primary); font-size: 15px; font-weight: 700; }
-.order-parcel__header p{ margin: 0; max-width: 62ch; color: var(--text-secondary); font-size: 13px; line-height: 1.45; }
-.order-parcel__list{ display: grid; gap: 8px; padding: 16px 20px 18px; }
-.order-parcel__list h4{ margin: 0; color: var(--text-secondary); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-.order-parcel__list h4:not(:first-child){ margin-top: 8px; }
-.order-parcel__list ul{ display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elevated); }
-.order-parcel__list li{ display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 12px 14px; color: var(--text-primary); font-size: 14px; font-weight: 600; }
-.order-parcel__list li + li{ border-top: 1px solid var(--border); }
-.order-parcel__list li strong{ flex: 0 0 auto; font-size: 16px; font-weight: 750; font-variant-numeric: tabular-nums; }
-.order-parcel__later{ border-style: dashed !important; background: transparent !important; }
-.order-parcel__later li{ color: var(--text-secondary); font-weight: 500; }
-.order-parcel__later li strong{ color: var(--text-secondary); font-size: 14px; font-weight: 650; }
-.order-parcel__later-note{ margin: 0; color: var(--text-secondary); font-size: 13px; }
-.order-parcel__footer{ display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px; border-top: 1px solid var(--border); }
-.order-parcel__footer > p{ margin: 0; min-width: 0; color: var(--text-secondary); font-size: 13px; line-height: 1.45; }
-.order-parcel__actions{ display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; flex: 0 0 auto; }
-.order-phase .order-stage-rail{ padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-surface); }
+.order-phase .expiry-countdown-pill{ justify-self: start; margin: 0; }
+.order-task{ border: 1px solid var(--border); border-radius: 12px; background: var(--bg-surface); }
+.order-task__header{ display: grid; gap: 4px; padding: 18px 20px; }
+.order-task__header h3{ margin: 0; color: var(--text-primary); font-size: 15px; font-weight: 700; }
+.order-task__header p{ margin: 0; max-width: 62ch; color: var(--text-secondary); font-size: 13px; line-height: 1.45; }
+.order-task__body{ display: grid; gap: 14px; padding: 0 20px 18px; }
+.order-task__header + .order-task__footer{ padding-top: 0; border-top: 0; }
+.order-task__list{ display: grid; gap: 8px; }
+.order-task__list h4{ margin: 0; color: var(--text-secondary); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.order-task__list h4:not(:first-child){ margin-top: 8px; }
+.order-task__list ul{ display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elevated); }
+.order-task__list li{ display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 12px 14px; color: var(--text-primary); font-size: 14px; font-weight: 600; }
+.order-task__list li + li{ border-top: 1px solid var(--border); }
+.order-task__list li strong{ flex: 0 0 auto; font-size: 16px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.order-task__later{ border-style: dashed !important; background: transparent !important; }
+.order-task__later li{ color: var(--text-secondary); font-weight: 500; }
+.order-task__later li strong{ color: var(--text-secondary); font-size: 14px; font-weight: 650; }
+.order-task__later-note{ margin: 0; color: var(--text-secondary); font-size: 13px; }
+.order-task__aside{ margin: 0; padding: 12px 14px; border-left: 3px solid var(--border-strong, var(--border)); color: var(--text-secondary); font-size: 13px; line-height: 1.45; }
+.order-task__changes{ display: grid; margin: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elevated); }
+.order-task__changes > div{ display: flex; justify-content: space-between; gap: 16px; padding: 12px 14px; font-size: 14px; }
+.order-task__changes > div + div{ border-top: 1px solid var(--border); }
+.order-task__changes dt{ color: var(--text-secondary); font-weight: 600; }
+.order-task__changes dd{ margin: 0; color: var(--text-primary); font-weight: 700; font-variant-numeric: tabular-nums; }
+.order-task__steps{ display: grid; gap: 10px; margin: 0; padding-left: 22px; color: var(--text-primary); font-size: 14px; line-height: 1.45; }
+.order-task__steps li{ padding-left: 4px; }
+.order-task__steps li > span{ margin-right: 10px; }
+.order-task__steps .btn{ vertical-align: middle; }
+.order-task__field{ display: grid; gap: 8px; color: var(--text-secondary); font-size: 13px; font-weight: 600; }
+.order-task code{ padding: 1px 6px; border-radius: 6px; background: var(--bg-elevated); font-size: 13px; }
+.order-task .order-crm-manual-payment{ margin: 0; padding: 0; border: 0; background: transparent; }
+.order-task .order-refund-composer__breakdown{ margin: 0; }
+.order-task__footer{ display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px; border-top: 1px solid var(--border); }
+.order-task__footer > p{ margin: 0; min-width: 0; color: var(--text-secondary); font-size: 13px; line-height: 1.45; }
+.order-task__actions{ display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; flex: 0 0 auto; }
+.order-task--idle{ display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px; background: var(--bg-elevated); }
+.order-task--idle > p{ margin: 0; color: var(--text-secondary); font-size: 14px; line-height: 1.5; }
+.order-task--idle > p strong{ color: var(--text-primary); font-weight: 700; }
+.order-breakdown{ display: grid; gap: 8px; }
+.order-breakdown h4{ margin: 0; color: var(--text-secondary); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.order-breakdown table{ width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elevated); color: var(--text-primary); font-size: 14px; }
+.order-breakdown th, .order-breakdown td{ padding: 11px 14px; text-align: left; vertical-align: baseline; }
+.order-breakdown td{ width: 1%; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; font-weight: 650; }
+.order-breakdown thead th{ padding-top: 9px; padding-bottom: 9px; color: var(--text-secondary); font-size: 12px; font-weight: 700; }
+.order-breakdown thead th:not(:first-child){ text-align: right; }
+/* The global th rule is !important (uppercase, grey, filled); row labels here are content, not headings. */
+.order-breakdown th{ background: transparent !important; }
+.order-breakdown thead th{ color: var(--text-secondary) !important; font-size: 12px !important; font-weight: 700 !important; }
+.order-breakdown tbody th, .order-breakdown tfoot th{ color: var(--text-primary) !important; font-size: 14px !important; letter-spacing: normal !important; text-transform: none !important; }
+.order-breakdown tbody th{ font-weight: 600 !important; }
+.order-breakdown tfoot th{ font-weight: 750 !important; }
+.order-breakdown tbody tr th, .order-breakdown tbody tr td, .order-breakdown tfoot th, .order-breakdown tfoot td{ border-top: 1px solid var(--border); }
+.order-breakdown tfoot td{ font-weight: 750; }
+.order-breakdown td.is-kept{ color: var(--text-secondary); font-weight: 500; }
+.order-breakdown--card{ padding: 16px 20px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-surface); }
+.order-task__body > .order-breakdown + .order-crm-manual-payment{ margin-top: 4px; }
 @media (max-width: 640px){
-  .order-parcel__footer{ flex-direction: column; align-items: stretch; }
-  .order-parcel__actions{ flex-direction: column-reverse; }
-  .order-parcel__actions .btn{ justify-content: center; }
+  .order-breakdown th, .order-breakdown td{ padding: 10px 10px; }
+}
+/* The 1180px rules stack the header for the side-by-side workspace. In the dialog the
+   record is still wide on a small laptop, so keep the total beside the buttons while
+   there is room. That keeps the task's button in view. */
+.crm-dialog .order-crm-record__header{ container-type: inline-size; }
+@container (min-width: 640px){
+  .crm-dialog .order-crm-record__toolbar{ flex-direction: row; align-items: center; }
+  .crm-dialog .order-crm-record__actions{ justify-content: flex-end; }
+}
+/* Compact six-step tracker, under the "what is happening" sentence. State is carried by the marker
+   (tick, number, ring), the detail text and hidden words, not colour alone. */
+.order-tracker{ container-type: inline-size; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-surface); }
+.order-tracker__steps{ display: flex; align-items: flex-start; margin: 0; padding: 0; list-style: none; }
+.order-tracker__steps li{ display: flex; flex: 1 1 auto; align-items: flex-start; gap: 8px; min-width: 0; }
+.order-tracker__steps li:last-child{ flex: 0 0 auto; }
+.order-tracker__steps li:not(:last-child)::after{ content: ''; flex: 1 1 16px; min-width: 16px; height: 2px; margin: 10px 8px 0 0; border-radius: 2px; background: var(--border); }
+.order-tracker__steps li.is-complete:not(:last-child)::after{ background: var(--color-success); }
+.order-tracker__marker{ display: inline-flex; flex: 0 0 22px; align-items: center; justify-content: center; box-sizing: border-box; width: 22px; height: 22px; border: 1px solid var(--border-strong, var(--border)); border-radius: 50%; background: var(--bg-elevated); color: var(--text-tertiary); font-size: 12px; font-weight: 750; line-height: 1; font-variant-numeric: tabular-nums; }
+.order-tracker__marker > svg{ display: block; width: 12px; height: 12px; }
+.order-tracker__copy{ display: grid; gap: 1px; min-width: 0; padding-top: 2px; }
+.order-tracker__copy strong{ color: var(--text-secondary); font-size: 13px; font-weight: 650; line-height: 1.3; white-space: nowrap; }
+.order-tracker__copy small{ color: var(--text-secondary); font-size: 12px; font-weight: 500; line-height: 1.35; }
+.order-tracker__steps li.is-complete .order-tracker__marker{ border-color: transparent; background: color-mix(in srgb, var(--color-success) 15%, var(--bg-surface)); color: var(--color-success); }
+.order-tracker__steps li.is-complete .order-tracker__copy strong{ color: var(--text-primary); }
+.order-tracker__steps li.is-active .order-tracker__marker{ border: 2px solid var(--tenant-primary); background: var(--tenant-primary-soft); color: var(--tenant-primary-strong); }
+.order-tracker__steps li.is-active .order-tracker__copy strong{ color: var(--text-primary); font-weight: 750; }
+.order-tracker__steps li.is-partial .order-tracker__marker{ border-color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 16%, var(--bg-surface)); color: #b45309; }
+.order-tracker__steps li.is-partial .order-tracker__copy strong{ color: var(--text-primary); }
+/* Too narrow for one row with room for the connecting lines: a grid without them,
+   labels free to wrap. */
+@container (max-width: 1000px){
+  .order-tracker__steps{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; }
+  .order-tracker__steps li:not(:last-child)::after{ content: none; }
+  .order-tracker__copy strong{ white-space: normal; }
+}
+.order-tracker__summary{ display: none; }
+/* Phone: one line, the step in progress, over a six-part bar. The words carry the state. */
+@container (max-width: 480px){
+  .order-tracker__steps{ display: none; }
+  .order-tracker__summary{ display: grid; gap: 8px; }
+  .order-tracker__summary p{ display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0; }
+  .order-tracker__summary strong{ color: var(--text-primary); font-size: 14px; font-weight: 700; line-height: 1.35; }
+  .order-tracker__summary small{ color: var(--text-secondary); font-size: 13px; line-height: 1.35; }
+}
+.order-tracker__bar{ display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 4px; }
+.order-tracker__bar > span{ height: 6px; border-radius: 3px; background: var(--border); }
+.order-tracker__bar > span.is-complete{ background: var(--color-success); }
+.order-tracker__bar > span.is-active{ background: color-mix(in srgb, var(--tenant-primary) 40%, var(--bg-surface)); box-shadow: inset 0 0 0 1px var(--tenant-primary); }
+.order-tracker__bar > span.is-partial{ background: var(--color-warning); }
+.order-phase .order-resolution{ border-color: var(--border); background: var(--bg-surface); }
+@media (max-width: 640px){
+  .order-task__footer, .order-task--idle{ flex-direction: column; align-items: stretch; }
+  .order-task__actions{ flex-direction: column-reverse; }
+  .order-task__actions .btn{ justify-content: center; }
+  .order-crm-manual-payment__fields{ grid-template-columns: 1fr; }
+}
+
+/* ── Orders board card ───────────────────────────────────────────────────
+   Line one: patient and price. Line two: reference and date, wrapping between parts
+   rather than truncating. Line three, only when the lane or section heading does not
+   already say it: the status tag. Nothing here is under 12px. */
+.order-board .crm-lane__header strong{ font-size: 14px; }
+.order-board .crm-lane__section > h3{ padding: 8px 12px 6px; color: var(--text-secondary); font-size: 12px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+.crm-lane .order-board-card{
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  grid-template-rows: none;
+  align-items: start;
+  gap: 2px 10px;
+  padding: 11px 12px 12px;
+}
+.crm-lane .order-board-card .order-crm-row__stage{ grid-column: 1; grid-row: 1 / span 2; width: 28px; height: 28px; margin-top: 0; }
+.order-board-card__name{ grid-column: 2; grid-row: 1; min-width: 0; overflow: hidden; color: var(--text-primary); font-size: 14px; font-weight: 700; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.order-board-card__money{ grid-column: 3; grid-row: 1; color: var(--text-primary); font-size: 13px; font-weight: 650; line-height: 1.45; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.order-board-card__meta{ display: flex; grid-column: 2 / -1; grid-row: 2; flex-wrap: wrap; gap: 0 6px; min-width: 0; color: var(--text-secondary); font-size: 12px; line-height: 1.45; }
+.order-board-card__meta > span{ white-space: nowrap; }
+.order-board-card__meta > span + span::before{ content: '·'; margin-right: 6px; color: var(--text-tertiary); }
+.order-board-card__tag{ display: flex; grid-column: 2 / -1; grid-row: 3; min-width: 0; margin-top: 6px; }
+.crm-lane .order-board-card .order-board-card__tag .order-stage-pill{ height: auto; min-height: 22px; padding: 2px 9px; border-color: transparent; box-shadow: none; font-size: 12px; font-weight: 700; letter-spacing: 0; line-height: 1.35; text-align: left; white-space: normal; }
+
+/* Narrow lane (five or six lanes on a laptop): the reference line runs under the icon
+   too, so it stays on one line instead of wrapping the date. */
+@container crm-lane (max-width: 250px){
+  .crm-lane .order-board-card{ gap: 4px 8px; padding: 10px 10px 11px; }
+  .crm-lane .order-board-card .order-crm-row__stage{ grid-row: 1; width: 26px; height: 26px; }
+  .order-board-card__name, .order-board-card__money{ align-self: center; }
+  .order-board-card__meta, .order-board-card__tag{ grid-column: 1 / -1; }
+}
+
+/* Narrower still (five lanes on a small laptop): the icon gives its width to the name,
+   since the lane and section already say the status, and reference and date stack so a
+   wrapped line never starts with a stray separator. */
+@container crm-lane (max-width: 195px){
+  .crm-lane .order-board-card{ grid-template-columns: minmax(0, 1fr) auto; }
+  .crm-lane .order-board-card .order-crm-row__stage{ display: none; }
+  .order-board-card__name{ grid-column: 1; }
+  .order-board-card__money{ grid-column: 2; }
+  .order-board-card__meta{ flex-direction: column; }
+  .order-board-card__meta > span + span::before{ content: none; }
+  .order-board .crm-lane__section > h3 span{ white-space: normal; }
+}
+
+/* ── Order dialog header buttons on a phone ─────────────────────────────
+   One even row: icon over a short label, no wrapping onto a second line. */
+.order-action-label--short{ display: none; }
+@container (max-width: 560px){
+  .crm-dialog .order-crm-record__actions{ display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 6px; padding: 0; border: 0; background: none; }
+  .crm-dialog .order-crm-record__actions .btn{ flex-direction: column; justify-content: center; gap: 4px; min-width: 0; min-height: 56px; padding: 6px 4px; font-size: 12px; line-height: 1.2; text-align: center; white-space: nowrap; }
+  .crm-dialog .order-action-label--long{ display: none; }
+  .crm-dialog .order-action-label--short{ display: inline; }
+}
+
+/* The cancel question takes focus when it replaces the task; keep it clear of the
+   pinned title bar when the dialog scrolls to it. */
+.crm-dialog .order-task--cancel :is(h3, textarea){ scroll-margin-top: 96px; }
+.order-task--cancel h3:focus{ outline: none; }
+
+/* Shared confirm (components/ConfirmDialog): "Are you sure?", what will happen, Close
+   and Continue. Portalled above records; colour stays on the icon and Continue. */
+.confirm-dialog-backdrop{ position: fixed; z-index: 1520; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(13, 25, 21, .48); backdrop-filter: blur(3px); }
+.confirm-dialog{ display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; width: min(440px, 100%); padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-surface); box-shadow: 0 24px 70px rgba(10, 22, 18, .24); }
+.confirm-dialog--plain{ grid-template-columns: minmax(0, 1fr); }
+.confirm-dialog__icon{ display: grid; width: 40px; height: 40px; place-items: center; border-radius: 9px; color: var(--tenant-primary-strong); background: color-mix(in srgb, var(--tenant-primary) 10%, var(--bg-surface)); }
+.confirm-dialog--danger .confirm-dialog__icon{ color: var(--color-danger); background: color-mix(in srgb, var(--color-danger) 10%, var(--bg-surface)); }
+.confirm-dialog h2{ margin: 2px 0 0; color: var(--text-primary); font-size: 17px; line-height: 1.3; }
+.confirm-dialog p{ margin: 6px 0 0; color: var(--text-secondary); font-size: 14px; line-height: 1.5; }
+.confirm-dialog footer{ grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.confirm-dialog footer .btn{ min-height: 44px; }
+@media (max-width: 480px){
+  .confirm-dialog-backdrop{ padding: 12px; align-items: end; }
+  .confirm-dialog footer{ flex-direction: column-reverse; }
+  .confirm-dialog footer .btn{ width: 100%; justify-content: center; }
 }

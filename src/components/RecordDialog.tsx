@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
@@ -10,6 +10,8 @@ const layerListeners = new Set<() => void>();
 
 export const RECORD_DIALOG_BASE_Z = 1400;
 export const RECORD_DIALOG_LAYER_STEP = 10;
+/** Confirm steps portalled over a record. While one is open, Escape and focus belong to it. */
+const CONFIRM_OVER_RECORD = '.order-handout-backdrop, .confirm-dialog-backdrop';
 
 function emitRecordLayerChange() {
   layerListeners.forEach(listener => listener());
@@ -26,6 +28,23 @@ export function currentTopRecordLayer() {
 
 export function recordDialogZIndex(layer: number) {
   return RECORD_DIALOG_BASE_Z + layer * RECORD_DIALOG_LAYER_STEP;
+}
+
+/** The open dialog's close action, for the close button in the record's title bar. */
+const RecordDialogCloseContext = createContext<(() => void) | null>(null);
+
+/**
+ * Close button for the record's own title bar, so it sits in the row with the name and
+ * status instead of floating over the content. Renders nothing outside a dialog.
+ */
+export function RecordDialogClose() {
+  const close = useContext(RecordDialogCloseContext);
+  if (!close) return null;
+  return (
+    <button type="button" className="crm-dialog__close icon-button" aria-label="Close record" onClick={close}>
+      <X size={18} aria-hidden="true" />
+    </button>
+  );
 }
 
 function subscribeRecordLayers(onChange: () => void) {
@@ -74,7 +93,7 @@ export default function RecordDialog({ label, layer, onClose, children }: {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isTopRef.current) return;
-      if (document.querySelector('.order-handout-backdrop')) return;
+      if (document.querySelector(CONFIRM_OVER_RECORD)) return;
       if (event.key === 'Escape') {
         onCloseRef.current();
         return;
@@ -112,9 +131,11 @@ export default function RecordDialog({ label, layer, onClose, children }: {
 
   useEffect(() => {
     if (!isTop) return;
-    if (document.querySelector('.order-handout-backdrop')) return;
+    if (document.querySelector(CONFIRM_OVER_RECORD)) return;
     dialogRef.current?.focus({ preventScroll: true });
   }, [isTop]);
+
+  const closeIfTop = () => { if (isTopRef.current) onCloseRef.current(); };
 
   return createPortal(
     <div
@@ -135,12 +156,9 @@ export default function RecordDialog({ label, layer, onClose, children }: {
         ref={dialogRef}
         tabIndex={-1}
       >
-        <div className="crm-dialog__chrome">
-          <button type="button" className="crm-dialog__close icon-button" aria-label="Close record" onClick={() => { if (isTop) onCloseRef.current(); }}>
-            <X size={16} aria-hidden="true" />
-          </button>
-        </div>
-        <div className="crm-dialog__body">{children}</div>
+        <RecordDialogCloseContext.Provider value={closeIfTop}>
+          <div className="crm-dialog__body">{children}</div>
+        </RecordDialogCloseContext.Provider>
       </div>
     </div>,
     document.body,

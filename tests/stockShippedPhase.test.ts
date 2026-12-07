@@ -34,10 +34,30 @@ test('the consignment manifest wins over the fulfilment line', () => {
   assert.equal(phase?.shipmentId, 's1');
 });
 
-test('other phases keep the older layout', () => {
+test('no parcel when nothing is in transit', () => {
   assert.equal(stockShippedPhase(rx({ shipped: 0 })), null, 'nothing shipped yet');
   assert.equal(stockShippedPhase(rx({ received: 1 })), null, 'already checked in');
   assert.equal(stockShippedPhase(rx({ purchaseOrderId: null })), null, 'no Curaleaf PO');
   assert.equal(stockShippedPhase(rx({ status: 'cancelled' })), null, 'cancelled');
-  assert.equal(stockShippedPhase(rx({ shipmentIds: ['s1', 's2'] })), null, 'two consignments');
+});
+
+test('second parcel after a part check-in: only the open consignment is arriving', () => {
+  const phase = stockShippedPhase(rx({
+    ordered: 3,
+    shipped: 3,
+    received: 1,
+    shipmentIds: ['s1', 's2'],
+    shipmentStates: { s1: 'ready_for_collection', s2: 'dispatched_to_pharmacy' },
+    shipments: [{ id: 's1', items: [{ productId: 'p1', packCount: 1 }] }, { id: 's2', items: [{ productId: 'p1', packCount: 2 }] }],
+  } as Partial<Prescription>));
+  assert.equal(phase?.shipmentId, 's2');
+  assert.equal(phase?.arrivingPacks, 2);
+  assert.equal(phase?.receivedPacks, 1);
+  assert.equal(phase?.stillWithCuraleafPacks, 0);
+  assert.deepEqual(phase?.stillToCome, []);
+});
+
+test('older records without pack lines: a dispatched order is all arriving', () => {
+  const phase = stockShippedPhase(rx({ fulfilmentLines: [] } as Partial<Prescription>));
+  assert.equal(phase?.arrivingPacks, 1);
 });

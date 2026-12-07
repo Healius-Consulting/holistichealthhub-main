@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, FileText } from 'lucide-react';
+import ConfirmDialog from '../../components/ConfirmDialog';
 import {
   getAdminPartnerTerms,
   activatePharmacyOnboardingRequest,
@@ -146,6 +147,8 @@ export function PharmacyRequestRecord({
   const [busy, setBusy] = useState<null | 'activate' | FileKind>(null);
   const [error, setError] = useState<string | null>(null);
   const [holding, setHolding] = useState(false);
+  // Activate asks "Are you sure?" first; Continue runs activate unchanged.
+  const [confirmingActivate, setConfirmingActivate] = useState(false);
   // Bumped after a hold change so the send log shows the new Hold email.
   const [emailsVersion, setEmailsVersion] = useState(0);
   const [preview, setPreview] = useState<{ url: string; kind: FileKind } | null>(null);
@@ -238,12 +241,23 @@ export function PharmacyRequestRecord({
           {pending ? (
             <div className="order-crm-record__actions" role="group" aria-label="Request actions">
               <button type="button" className="btn btn-sm admin-decline-button" disabled={busy !== null} aria-expanded={holding} onClick={() => setHolding(open => !open)}>Hold</button>
-              <button type="button" className="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => void activate()}>
+              <button type="button" className="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => setConfirmingActivate(true)}>
                 {busy === 'activate' ? 'Activating…' : 'Activate'}
               </button>
             </div>
           ) : null}
         </div>
+        {confirmingActivate ? (
+          <ConfirmDialog
+            body={`This will create ${request.pharmacyName} on the platform in demonstration mode, open its eligibility link and email the pharmacy that its account is ready to try.`}
+            busy={busy === 'activate'}
+            busyLabel="Activating…"
+            onClose={() => setConfirmingActivate(false)}
+            onConfirm={() => {
+              void activate().then(() => setConfirmingActivate(false));
+            }}
+          />
+        ) : null}
       </header>
 
       <div className="patient-crm-detail__body pharmacy-dashboard">
