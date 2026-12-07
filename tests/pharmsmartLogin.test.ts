@@ -128,7 +128,7 @@ test('a ready redemption is the only path that carries a session token', () => {
 });
 
 test('the onboarding packets are the brochure and the Curaleaf form; Worldpay is an in-app step, not a spreadsheet', () => {
-  assert.deepEqual(PHARMSMART_ONBOARDING_PACKETS.map(packet => packet.title), ['Brochure', 'Curaleaf account']);
+  assert.deepEqual(PHARMSMART_ONBOARDING_PACKETS.map(packet => packet.title), ['Brochure', 'Curaleaf Account']);
   assert.deepEqual(PHARMSMART_ONBOARDING_PACKETS.map(packet => packet.detail), ['PDF', 'FORM']);
   assert.match(PHARMSMART_ONBOARDING_PACKETS[1].summary, /Fill this in and submit it here/);
   assert.equal(PHARMSMART_ONBOARDING_PACKETS.some(packet => /\.xlsx$/.test(packet.href)), false);

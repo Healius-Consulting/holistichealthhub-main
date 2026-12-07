@@ -15,7 +15,7 @@ export const PHARMSMART_ONBOARDING_CALENDLY = 'https://calendly.com/spatel-72k/3
  * pitch. Swap the wording here; the page reads nothing else.
  */
 export const PHARMACY_ONBOARDING_PITCH = {
-  eyebrow: 'For community pharmacies',
+  eyebrow: 'For Community Pharmacies',
   title: 'The clinic prescribes. You dispense. We handle everything in between.',
   lede: 'Holistic Health Hub is a private medical cannabis service that runs through your pharmacy.',
   facts: [
@@ -25,10 +25,10 @@ export const PHARMACY_ONBOARDING_PITCH = {
   ],
   steps: [
     { title: 'Intake', body: 'A patient fills in a short eligibility form through your pharmacy\'s own link or QR code.' },
-    { title: 'Remote onboarding', body: 'Our team checks eligibility and refers the patient to Curaleaf Clinic.' },
-    { title: 'Clinical review', body: 'A specialist consults remotely and sends the prescription to your pharmacy.' },
-    { title: 'Payment and ordering', body: 'You send the patient a payment link. Stock is ordered once they pay.' },
-    { title: 'Dispense and collect', body: 'You dispense, and the patient collects from your pharmacy each month.' },
+    { title: 'Remote Onboarding', body: 'Our team checks eligibility and refers the patient to Curaleaf Clinic.' },
+    { title: 'Clinical Review', body: 'A specialist consults remotely and sends the prescription to your pharmacy.' },
+    { title: 'Payment and Ordering', body: 'You send the patient a payment link. Stock is ordered once they pay.' },
+    { title: 'Dispense and Collect', body: 'You dispense, and the patient collects from your pharmacy each month.' },
   ],
 } as const;
 
@@ -48,9 +48,9 @@ export const PARTNERSHIP_LOGOS = [
 ] as const;
 
 export const PHARMACY_ONBOARDING_CHOICES = [
-  { id: 'setup', label: 'Set up now' },
-  { id: 'demo', label: 'Book a demo' },
-  { id: 'later', label: 'Not yet' },
+  { id: 'setup', label: 'Set Up Now' },
+  { id: 'demo', label: 'Book a Demo' },
+  { id: 'later', label: 'Not Yet' },
 ] as const;
 
 export type PharmacyOnboardingChoice = typeof PHARMACY_ONBOARDING_CHOICES[number]['id'];
@@ -65,7 +65,7 @@ export const PHARMSMART_ONBOARDING_PACKETS = [
   },
   {
     href: '/onboarding/curaleaf-healius-new-account-form.pdf',
-    title: 'Curaleaf account',
+    title: 'Curaleaf Account',
     detail: 'FORM',
     summary: 'Fill this in and submit it here.',
     action: 'submit',

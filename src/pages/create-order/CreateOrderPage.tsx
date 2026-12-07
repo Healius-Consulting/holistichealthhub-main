@@ -1158,8 +1158,8 @@ export default function CreateOrderPage() {
     return (
       <div className={`rx-patient-change${mode === 'link' ? ' is-linking' : ''}`}>
         <label className="rx-patient-change__heading" htmlFor={`rx-patient-${activeOrder.id}`}>
-          <small>{mode === 'change' ? 'Change linked patient' : 'Link patient'}</small>
-          <strong>{mode === 'change' ? 'Search approved patients' : 'Find an approved patient'}</strong>
+          <small>{mode === 'change' ? 'Change Linked Patient' : 'Link Patient'}</small>
+          <strong>{mode === 'change' ? 'Search Approved Patients' : 'Find an Approved Patient'}</strong>
           <span>{mode === 'change' ? 'The prescription already on this draft is kept. Payment stays locked if the new patient does not match it.' : 'Type a patient name or mobile number.'}</span>
         </label>
         <div className="rx-patient-combobox" onBlur={event => { if (mode === 'link') return; if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPatientSearchOpen(false); }}>

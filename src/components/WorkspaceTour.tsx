@@ -120,7 +120,7 @@ export default function WorkspaceTour() {
         <p id="workspace-tour-body">{step.body}</p>
         <div className="workspace-tour__actions">
           <button type="button" className="workspace-tour__skip" onClick={() => persistWorkspaceTourCompleted(true)}>
-            Skip tour
+            Skip Tour
           </button>
           <div className="workspace-tour__nav">
             <button type="button" className="btn btn-secondary" disabled={stepIndex === 0} onClick={() => setStepIndex(index => Math.max(0, index - 1))}>

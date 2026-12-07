@@ -27,7 +27,7 @@ export default function PharmacySubprocessors() {
     <div className="page-body pharmacy-subprocessors">
       <section className="card pharmacy-subprocessors__card" aria-labelledby="pharmacy-subprocessors-title">
         <header>
-          <h2 id="pharmacy-subprocessors-title">Sub-processors</h2>
+          <h2 id="pharmacy-subprocessors-title">Sub-Processors</h2>
           <p>The companies Holistic Health Hub uses to run the platform, what each one does and where it holds data.</p>
           {updated ? <p className="pharmacy-subprocessors__updated">Last updated {updated}</p> : null}
         </header>
@@ -40,9 +40,9 @@ export default function PharmacySubprocessors() {
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Sub-processor</th>
+                  <th scope="col">Sub-Processor</th>
                   <th scope="col">Purpose</th>
-                  <th scope="col">Data location</th>
+                  <th scope="col">Data Location</th>
                 </tr>
               </thead>
               <tbody>

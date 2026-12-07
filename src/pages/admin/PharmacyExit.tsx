@@ -95,7 +95,7 @@ export function OffboardPharmacyPanel({
       <div className="admin-request-decline__actions">
         <button type="button" className="btn btn-sm" disabled={busy} onClick={onCancel}>Cancel</button>
         <button type="button" className="btn btn-sm btn-danger" disabled={busy || !matches} onClick={() => void submit()}>
-          {busy ? 'Offboarding…' : 'Offboard pharmacy'}
+          {busy ? 'Offboarding…' : 'Offboard Pharmacy'}
         </button>
       </div>
     </section>
@@ -223,7 +223,7 @@ export function PharmacyExitCard({
               </button>
             ) : null}
             <button type="button" className={`btn btn-sm${view.exitExport ? '' : ' btn-primary'}`} disabled={busy !== null} onClick={() => void run('export')}>
-              {busy === 'export' ? 'Making the export…' : view.exitExport ? 'Make it again' : 'Make exit export'}
+              {busy === 'export' ? 'Making the export…' : view.exitExport ? 'Make It Again' : 'Make Exit Export'}
             </button>
           </span>
         </div>
@@ -237,7 +237,7 @@ export function PharmacyExitCard({
           <div className="admin-request-decline__actions">
             <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => setConfirmReinstate(false)}>Cancel</button>
             <button type="button" className="btn btn-sm btn-primary" disabled={busy !== null} onClick={() => void run('reinstate')}>
-              {busy === 'reinstate' ? 'Reinstating…' : 'Reinstate pharmacy'}
+              {busy === 'reinstate' ? 'Reinstating…' : 'Reinstate Pharmacy'}
             </button>
           </div>
         </div>

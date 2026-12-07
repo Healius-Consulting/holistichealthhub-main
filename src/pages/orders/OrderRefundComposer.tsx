@@ -69,11 +69,11 @@ export function OrderRefundComposer({
     <div className="order-refund-composer">
       <div className="order-refund-composer__modes" role="radiogroup" aria-label="Refund type">
         <button type="button" role="radio" aria-checked={draft.scope === 'full'} className={draft.scope === 'full' ? 'is-selected' : ''} onClick={() => patch({ scope: 'full' })}>
-          <strong>Full refund</strong>
+          <strong>Full Refund</strong>
           <small>Return every paid item and charge</small>
         </button>
         <button type="button" role="radio" aria-checked={draft.scope === 'partial'} className={draft.scope === 'partial' ? 'is-selected' : ''} onClick={() => patch({ scope: 'partial' })}>
-          <strong>Partial refund</strong>
+          <strong>Partial Refund</strong>
           <small>Choose medicines and a share of pharmacy charges</small>
         </button>
       </div>
@@ -135,7 +135,7 @@ export function OrderRefundComposer({
       {confirmStep.dialog}
       <div className="order-refund-composer__footer">
         <span>
-          <small>{draft.scope === 'full' ? 'Total to refund' : 'Selected refund'}</small>
+          <small>{draft.scope === 'full' ? 'Total to Refund' : 'Selected Refund'}</small>
           <strong>{money(composition.amountPence / 100)}</strong>
         </span>
         {error ? <p className="order-refund-composer__error" role="alert">{error}</p> : null}
@@ -156,7 +156,7 @@ export function OrderRefundComposer({
         >
           <Banknote size={13} /> {busy
             ? order.payment.route === 'worldpay' ? 'Sending to Worldpay…' : 'Preparing refund…'
-            : draft.scope === 'full' ? 'Refund full payment' : 'Refund selected amount'}
+            : draft.scope === 'full' ? 'Refund Full Payment' : 'Refund Selected Amount'}
         </button>
       </div>
     </div>

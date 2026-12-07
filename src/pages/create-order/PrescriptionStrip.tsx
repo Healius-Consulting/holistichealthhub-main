@@ -96,7 +96,7 @@ export default function PrescriptionStrip({
         {canAdd ? (
           <button type="button" className="btn btn-secondary btn-sm rx-prescription-strip__add" onClick={onAdd}>
             <Plus size={14} aria-hidden="true" />
-            Add prescription
+            Add Prescription
           </button>
         ) : null}
       </div>

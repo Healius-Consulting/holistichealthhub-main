@@ -75,7 +75,7 @@ export function sandboxOverview(input: {
       orderReference: reference(order),
       recordTarget: target(order),
       summary: age === 0 ? 'Payment link sent today.' : `Payment outstanding for ${age} day${age === 1 ? '' : 's'}.`,
-      actionLabel: 'Open order',
+      actionLabel: 'Open Order',
     });
   }
   for (const order of readyForCollection) {
@@ -90,7 +90,7 @@ export function sandboxOverview(input: {
       orderReference: reference(order),
       recordTarget: target(order),
       summary: `Ready to collect for ${age} day${age === 1 ? '' : 's'}.`,
-      actionLabel: 'Open order',
+      actionLabel: 'Open Order',
     });
   }
   priorityItems.sort((left, right) => right.ageDays - left.ageDays);

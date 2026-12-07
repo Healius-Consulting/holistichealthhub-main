@@ -25,13 +25,13 @@ type AccountRow = {
 export type SummaryHold = { reason: OnboardingHoldReason | null; heldAt: string | null };
 
 function activationState(organisation: PharmacyTenant, testPharmacy: boolean, hold: SummaryHold | null): { value: string; tone: Tone; detail: string } {
-  if (testPharmacy) return { value: 'Test pharmacy', tone: 'ok', detail: 'Always on, against the Curaleaf and Worldpay sandboxes.' };
+  if (testPharmacy) return { value: 'Test Pharmacy', tone: 'ok', detail: 'Always on, against the Curaleaf and Worldpay sandboxes.' };
   if (organisation.status === 'offboarded') return { value: 'Offboarded', tone: 'stop', detail: 'It has left Holistic Health Hub. Staff are locked out and the eligibility link is off; its patient records are deleted 60 days after offboarding. HHH keeps its finance records.' };
   if (organisation.status === 'paused') return { value: 'Suspended', tone: 'stop', detail: 'Staff are locked out and the eligibility link is off until HHH lifts the suspension.' };
   if (hold) {
     const since = formatRequestDate(hold.heldAt);
     return {
-      value: 'On hold',
+      value: 'On Hold',
       tone: 'stop',
       detail: `${holdReasonLabel(hold.reason)}${since ? `, since ${since}` : ''}. Staff see only the hold message for this reason; the eligibility link is off until HHH lifts the hold.`,
     };
@@ -44,7 +44,7 @@ function curaleafRow(organisation: PharmacyTenant, testPharmacy: boolean, openCu
   const code = organisation.curaleafPharmacyCode;
   // An offboarded branch is not going live: show where Curaleaf stood, with nothing to do.
   if (organisation.status === 'offboarded') {
-    return { label: 'Curaleaf', value: code ? (organisation.curaleafEnvironment === 'production' ? 'Live' : 'Test') : 'Not connected', tone: 'wait', detail: code ? `PHAR code ${code}. Closed: the pharmacy is offboarded.` : 'Closed: the pharmacy is offboarded.' };
+    return { label: 'Curaleaf', value: code ? (organisation.curaleafEnvironment === 'production' ? 'Live' : 'Test') : 'Not Connected', tone: 'wait', detail: code ? `PHAR code ${code}. Closed: the pharmacy is offboarded.` : 'Closed: the pharmacy is offboarded.' };
   }
   if (organisation.curaleafEnvironment === 'production' && code) {
     return { label: 'Curaleaf', value: 'Live', tone: 'ok', detail: `PHAR code ${code}`, action: { label: 'Manage', onClick: openCuraleaf } };
@@ -55,17 +55,17 @@ function curaleafRow(organisation: PharmacyTenant, testPharmacy: boolean, openCu
       value: 'Test',
       tone: testPharmacy ? 'ok' : 'wait',
       detail: testPharmacy ? `Sandbox account ${code}` : `Connected to Curaleaf's test estate (${code}). Replace with live credentials to go live.`,
-      action: { label: testPharmacy ? 'Manage' : 'Add live credentials', onClick: openCuraleaf },
+      action: { label: testPharmacy ? 'Manage' : 'Add Live Credentials', onClick: openCuraleaf },
     };
   }
-  return { label: 'Curaleaf', value: 'Not connected', tone: 'wait', detail: 'Waiting for Curaleaf to send the PHAR code and API key.', action: { label: 'Enter credentials', onClick: openCuraleaf } };
+  return { label: 'Curaleaf', value: 'Not Connected', tone: 'wait', detail: 'Waiting for Curaleaf to send the PHAR code and API key.', action: { label: 'Enter Credentials', onClick: openCuraleaf } };
 }
 
 function worldpayRow(organisation: PharmacyTenant, formSentAt: string | null, testPharmacy: boolean): AccountRow {
   const form = testPharmacy ? '' : formSentAt ? ` Form sent ${formatRequestDate(formSentAt)}.` : ' Form not sent yet.';
   if (organisation.worldpayState === 'live') return { label: 'Worldpay', value: 'Live', tone: 'ok', detail: `Card payment links are live.${form}` };
   if (organisation.worldpayState === 'test') return { label: 'Worldpay', value: 'Test', tone: 'wait', detail: `Sandbox merchant only.${form}` };
-  return { label: 'Worldpay', value: 'Not connected', tone: 'off', detail: `Payments are taken manually until a merchant is connected.${form}` };
+  return { label: 'Worldpay', value: 'Not Connected', tone: 'off', detail: `Payments are taken manually until a merchant is connected.${form}` };
 }
 
 function Row({ row }: { row: AccountRow }) {
@@ -134,7 +134,7 @@ export function PharmacySummary({
     { label: 'Activation', ...activation },
     curaleafRow(organisation, testPharmacy, () => onOpenPanel('curaleaf')),
     {
-      label: 'Eligibility link',
+      label: 'Eligibility Link',
       value: intakeLive ? 'On' : 'Off',
       tone: intakeLive ? 'ok' : 'off',
       detail: intakeLive
@@ -186,9 +186,9 @@ export function PharmacySummary({
         <div className="pharmacy-summary__group">
           <h4 id="pharmacy-summary-revenue">Revenue</h4>
           <div className="pharmacy-summary__metrics is-revenue" aria-labelledby="pharmacy-summary-revenue">
-            <Metric label="Referral fees" value={money(fees?.total)} detail={fees?.patients ? `${fees.patients} earning patient${fees.patients === 1 ? '' : 's'}` : 'None'} />
-            <Metric label="First dispenses" value={money(fees?.firstAmount)} detail={`${fees?.firstCount ?? 0} × £50`} />
-            <Metric label="Annual fees" value={money(fees?.annualAmount)} detail={`${fees?.annualCount ?? 0} × £40`} />
+            <Metric label="Referral Fees" value={money(fees?.total)} detail={fees?.patients ? `${fees.patients} earning patient${fees.patients === 1 ? '' : 's'}` : 'None'} />
+            <Metric label="First Dispenses" value={money(fees?.firstAmount)} detail={`${fees?.firstCount ?? 0} × £50`} />
+            <Metric label="Annual Fees" value={money(fees?.annualAmount)} detail={`${fees?.annualCount ?? 0} × £40`} />
           </div>
         </div>
         <p className="pharmacy-summary__note">Fees accrue on the first collected dispense (£50) and each active anniversary (£40). This is an operational ledger, not an invoice.</p>

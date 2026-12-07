@@ -68,14 +68,14 @@ export default function Step3FormularyPanel({
         <div className="rx-formulary-actions">
           {selectedRx?.items.length ? (
             <span className="pill pill-green">
-              <CheckCircle size={11} /> {selectedRx.entryMode === 'clinic' && !editingClinicFormulary ? 'Matched automatically' : `${selectedRx.items.length} selected`}
+              <CheckCircle size={11} /> {selectedRx.entryMode === 'clinic' && !editingClinicFormulary ? 'Matched Automatically' : `${selectedRx.items.length} selected`}
             </span>
           ) : null}
           {selectedRx?.entryMode === 'clinic' && selectedRx.clinicScanId ? (
             editingClinicFormulary ? (
-              <button type="button" className="btn btn-sm btn-primary" onClick={onSaveFormulary}><Save size={13} /> Save formulary</button>
+              <button type="button" className="btn btn-sm btn-primary" onClick={onSaveFormulary}><Save size={13} /> Save Formulary</button>
             ) : (
-              <button type="button" className="btn btn-secondary btn-sm" onClick={onToggleEditFormulary}><Pencil size={13} /> Edit formulary</button>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={onToggleEditFormulary}><Pencil size={13} /> Edit Formulary</button>
             )
           ) : null}
         </div>
@@ -87,7 +87,7 @@ export default function Step3FormularyPanel({
           detail="Try again now. If this continues, contact your HHH administrator; pharmacy staff do not need to change the connection."
           action={(
             <button type="button" className="btn btn-secondary btn-sm" onClick={onRetryCatalogue}>
-              <RefreshCw size={14} aria-hidden="true" /> Try again
+              <RefreshCw size={14} aria-hidden="true" /> Try Again
             </button>
           )}
         />
@@ -95,7 +95,7 @@ export default function Step3FormularyPanel({
       {isCuraleafTestCatalogue(catalogueSource, catalogueEnvironment) ? (
         <ProviderStatusNotice
           state="waiting"
-          title="Curaleaf test catalogue"
+          title="Curaleaf Test Catalogue"
           detail={paymentPreview
             ? 'Prices and stock are from the sandbox estate. Use this table to practise building a prescription. Payment stays locked until Curaleaf is live.'
             : 'Prices and stock are from the sandbox estate. Send for payment and Curaleaf placement use these sandbox keys.'}
@@ -109,7 +109,7 @@ export default function Step3FormularyPanel({
           detail="Medicines cannot be added until the Curaleaf catalogue arrives. Try again now; if it stays empty, contact your HHH administrator."
           action={(
             <button type="button" className="btn btn-secondary btn-sm" onClick={onRetryCatalogue}>
-              <RefreshCw size={14} aria-hidden="true" /> Try again
+              <RefreshCw size={14} aria-hidden="true" /> Try Again
             </button>
           )}
         />
@@ -132,7 +132,7 @@ export default function Step3FormularyPanel({
         />
       ) : (
         <div className="rx-line-editor">
-          <div className="rx-line-editor__heading"><span><small>Curaleaf formulary result</small><strong>{selectedRx.items.length} prescribed product{selectedRx.items.length === 1 ? '' : 's'}</strong></span><span>Matched automatically · read-only</span></div>
+          <div className="rx-line-editor__heading"><span><small>Curaleaf Formulary Result</small><strong>{selectedRx.items.length} prescribed product{selectedRx.items.length === 1 ? '' : 's'}</strong></span><span>Matched automatically · read-only</span></div>
           {selectedRx.items.length === 0 ? (
             <div className="rx-inline-empty"><FileScan size={20} /><span><strong>Medicines appear after the barcode scan</strong><small>Curaleaf supplies the formula, prescribed quantity and matching pack automatically.</small></span></div>
           ) : (

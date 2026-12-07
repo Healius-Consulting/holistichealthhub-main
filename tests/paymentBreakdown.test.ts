@@ -69,7 +69,7 @@ test('a task about one prescription lists only its own lines', () => {
   const order = demo(114);
   const oil = order.prescriptions[1]!;
   const nameOf = (item: { name?: string; productId: string }) => item.name ?? item.productId;
-  // Replace or refund Rx 2: the oil only, with no shared charges and no Rx tag.
+  // Refund or Replace Rx 2: the oil only, with no shared charges and no Rx tag.
   assert.deepEqual(paymentBreakdownRows(order, undefined, nameOf, oil.id).map(row => [row.label, row.paidPence]), [
     [`${oil.items[0]!.name} · 1 pack`, 12000],
   ]);

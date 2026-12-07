@@ -12,10 +12,10 @@ import type { OnboardingEmailLogEntry } from '../../../services/api-sql/src/appl
  */
 
 export const ONBOARDING_EMAIL_LABEL: Record<OnboardingEmailKind, string> = {
-  sent: 'Sent (to pharmacy)',
+  sent: 'Sent (to Pharmacy)',
   curaleafApplication: 'Application to Curaleaf',
-  activation: 'Ready to try (activation)',
-  hold: 'On hold',
+  activation: 'Ready to Try (Activation)',
+  hold: 'On Hold',
   live: 'Live',
 };
 
@@ -25,7 +25,7 @@ export function emailStatusLabel(status: OnboardingEmailLogEntry['status'] | nul
   if (status === 'SENT') return 'Sent';
   if (status === 'PENDING') return 'Pending';
   if (status === 'FAILED') return 'Failed';
-  return 'Not sent';
+  return 'Not Sent';
 }
 
 export function emailStatusTone(status: OnboardingEmailLogEntry['status'] | null): EmailLogTone {

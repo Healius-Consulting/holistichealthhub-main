@@ -68,9 +68,9 @@ export default function PharmacyBrandCard({
     <section className={`pharmacy-details__card${editing ? ' is-editing' : ''}`} aria-labelledby="settings-card-brand">
       <header>
         <span className="pharmacy-details__icon" aria-hidden="true"><Palette size={16} /></span>
-        <h4 id="settings-card-brand">Brand and website</h4>
+        <h4 id="settings-card-brand">Brand and Website</h4>
         {editing ? null : (
-          <button type="button" className="btn btn-sm" aria-label="Edit brand and website" onClick={start}>
+          <button type="button" className="btn btn-sm" aria-label="Edit Brand and Website" onClick={start}>
             <Pencil size={13} /> Edit
           </button>
         )}

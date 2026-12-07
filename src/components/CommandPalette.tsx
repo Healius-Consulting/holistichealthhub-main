@@ -20,7 +20,7 @@ interface CommandPaletteProps {
   emptyLabel?: string;
 }
 
-export default function CommandPalette({ commands: suppliedCommands, contextLabel = 'Pharmacy operations', placeholder = 'Search patients, orders, products or actions…', emptyLabel = 'No matching result' }: CommandPaletteProps = {}) {
+export default function CommandPalette({ commands: suppliedCommands, contextLabel = 'Pharmacy Operations', placeholder = 'Search patients, orders, products or actions…', emptyLabel = 'No matching result' }: CommandPaletteProps = {}) {
   const { state, dispatch } = useApp();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -40,15 +40,15 @@ export default function CommandPalette({ commands: suppliedCommands, contextLabe
   };
 
   const defaultCommands: CommandDefinition[] = [
-    { label: 'Open overview', detail: 'Today’s position and priority queue', group: 'Navigate', icon: <Home size={16} />, run: () => navigate('home') },
-    { label: 'Patients hub', detail: 'CRM for enquiries, referred patients and order status', group: 'Navigate', keywords: 'find patient directory crm', icon: <UserSearch size={16} />, run: () => navigate('patients') },
+    { label: 'Open Overview', detail: 'Today’s position and priority queue', group: 'Navigate', icon: <Home size={16} />, run: () => navigate('home') },
+    { label: 'Patients Hub', detail: 'CRM for enquiries, referred patients and order status', group: 'Navigate', keywords: 'find patient directory crm', icon: <UserSearch size={16} />, run: () => navigate('patients') },
     { label: 'Orders', detail: 'Payments, Curaleaf progress, delivery and collection', group: 'Navigate', keywords: 'billing track supplier provider prescription fulfilment', icon: <Package size={16} />, run: () => navigate('orders') },
-    { label: 'Curaleaf catalogue', detail: 'Products, pack sizes and patient prices', group: 'Navigate', icon: <Tags size={16} />, run: () => navigate('formulary') },
-    { label: 'Settings & support', detail: 'Pharmacy details, payment routes, eligibility link and QR assets', group: 'Navigate', keywords: 'resources eligibility content pack', icon: <Settings size={16} />, run: () => navigate('settings') },
+    { label: 'Curaleaf Catalogue', detail: 'Products, pack sizes and patient prices', group: 'Navigate', icon: <Tags size={16} />, run: () => navigate('formulary') },
+    { label: 'Settings & Support', detail: 'Pharmacy details, payment routes, eligibility link and QR assets', group: 'Navigate', keywords: 'resources eligibility content pack', icon: <Settings size={16} />, run: () => navigate('settings') },
     { label: 'Help and FAQ', detail: 'Answers about setting up and using the platform, and the guides', group: 'Navigate', keywords: 'faq questions guide brochure onboarding support', icon: <LifeBuoy size={16} />, run: () => navigate('help') },
-    { label: 'Key contacts', detail: 'Who to phone or email for the clinic, supply and support', group: 'Navigate', keywords: 'help phone email curaleaf clinic labs healius', icon: <LifeBuoy size={16} />, run: () => navigate('contacts') },
-    { label: 'Start a prescription', detail: 'Create a new draft session', group: 'Actions', icon: <FilePlus size={16} />, run: () => { dispatch({ type: 'NEW_ORDER' }); navigate('create'); } },
-    { label: 'Open patient records', detail: 'See patients activated for this pharmacy by HHH', group: 'Actions', icon: <Users size={16} />, run: () => navigate('patients') },
+    { label: 'Key Contacts', detail: 'Who to phone or email for the clinic, supply and support', group: 'Navigate', keywords: 'help phone email curaleaf clinic labs healius', icon: <LifeBuoy size={16} />, run: () => navigate('contacts') },
+    { label: 'Start a Prescription', detail: 'Create a new draft session', group: 'Actions', icon: <FilePlus size={16} />, run: () => { dispatch({ type: 'NEW_ORDER' }); navigate('create'); } },
+    { label: 'Open Patient Records', detail: 'See patients activated for this pharmacy by HHH', group: 'Actions', icon: <Users size={16} />, run: () => navigate('patients') },
   ];
 
   const needle = query.trim().toLowerCase();
@@ -188,7 +188,7 @@ export default function CommandPalette({ commands: suppliedCommands, contextLabe
           />
           <button onClick={() => setOpen(false)} aria-label="Close command palette"><X size={15} /></button>
         </div>
-        <div id="command-palette-help" className="command-palette__meta"><span>{contextLabel}<em>Live workspace search</em></span><kbd>↑↓</kbd><small>navigate</small><kbd>↵</kbd><small>open</small></div>
+        <div id="command-palette-help" className="command-palette__meta"><span>{contextLabel}<em>Live workspace search</em></span><kbd>↑↓</kbd><small>Navigate</small><kbd>↵</kbd><small>Open</small></div>
         <div className="command-palette__results" aria-live="polite">
           {results.map((command, index) => (
             <Fragment key={`${command.group ?? 'Commands'}-${command.label}-${index}`}>

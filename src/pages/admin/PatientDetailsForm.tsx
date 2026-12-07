@@ -72,7 +72,7 @@ export function PatientDetailsForm({ save, initial, onCancel, onSaved, note }: {
       {error ? <p className="admin-activation__error" role="alert">{error}</p> : null}
       <div className="admin-intake-actions">
         <button type="button" className="btn btn-sm" disabled={busy} onClick={onCancel}>Cancel</button>
-        <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !dirty}>{busy ? 'Saving…' : 'Save details'}</button>
+        <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !dirty}>{busy ? 'Saving…' : 'Save Details'}</button>
       </div>
     </form>
   );

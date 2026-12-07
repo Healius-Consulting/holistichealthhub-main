@@ -136,10 +136,10 @@ export default function ContentPacks({
                     {issued(group) ? <span className="content-pack__issued"> · {issued(group)}</span> : null}
                   </small>
                   {group.source === 'website_kit' && group.libraryUrl ? (
-                    <small><a href={group.libraryUrl} target="_blank" rel="noopener noreferrer">Open the block library <ExternalLink size={11} aria-hidden="true" /></a></small>
+                    <small><a href={group.libraryUrl} target="_blank" rel="noopener noreferrer">Open the Block Library <ExternalLink size={11} aria-hidden="true" /></a></small>
                   ) : null}
                 </span>
-                {group.source === 'counter_print' && !counterPrint.on ? <span className="pharmacy-details__tag">Coming soon</span> : button(group)}
+                {group.source === 'counter_print' && !counterPrint.on ? <span className="pharmacy-details__tag">Coming Soon</span> : button(group)}
               </li>
             ))}
           </ul>

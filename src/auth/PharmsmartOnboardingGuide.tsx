@@ -43,7 +43,7 @@ function BrochureCard({ onOpen }: { onOpen: () => void }) {
     <button type="button" className="onb__brochure-card" onClick={onOpen}>
       <span className="onb__brochure-icon" aria-hidden="true"><FileText size={20} /></span>
       <span className="onb__brochure-text">
-        <strong>Read the partner brochure</strong>
+        <strong>Read the Partner Brochure</strong>
         <span>Everything on this page in more detail, as a PDF you can download.</span>
       </span>
       <ArrowRight size={18} aria-hidden="true" className="onb__brochure-arrow" />
@@ -210,8 +210,8 @@ export function PharmsmartWelcome({
 
   const fromPharmsmart = Boolean(welcome.gphcNumber?.trim());
   const signIn = accountHref
-    ? <a className="onb__signin" href={accountHref} target="_blank" rel="noopener noreferrer">Sign in</a>
-    : <button className="onb__signin" type="button" onClick={onUseEmail}>Sign in</button>;
+    ? <a className="onb__signin" href={accountHref} target="_blank" rel="noopener noreferrer">Sign In</a>
+    : <button className="onb__signin" type="button" onClick={onUseEmail}>Sign In</button>;
 
   const requestState = requestStateView(welcome.onboardingRequest);
   // On hold: only the message for the reason. No forms, demo, sign-in link or way into the account.
@@ -238,7 +238,7 @@ export function PharmsmartWelcome({
             <HhhBrandMark />
             <span>
               <strong>Holistic Health Hub</strong>
-              <small>Pharmacy onboarding</small>
+              <small>Pharmacy Onboarding</small>
             </span>
           </div>
           <div className="onb__account onb__account--routes">
@@ -283,7 +283,7 @@ export function PharmsmartWelcome({
           </div>
 
           <aside className="onb__how" aria-labelledby="onb-how">
-            <h2 id="onb-how">How it works for patients</h2>
+            <h2 id="onb-how">How It Works for Patients</h2>
             <ol>
               {PHARMACY_ONBOARDING_PITCH.steps.map(step => (
                 <li key={step.title}>
@@ -298,7 +298,7 @@ export function PharmsmartWelcome({
           {choice === 'setup' ? (
             <section className="onb__panel" aria-labelledby="onb-setup">
               <div className="onb__panel-head">
-                <h2 id="onb-setup" ref={setupHeadingRef} tabIndex={-1}>{finished ? 'You are all set' : setup.termsRequired ? 'Three steps to set up' : 'Two steps to set up'}</h2>
+                <h2 id="onb-setup" ref={setupHeadingRef} tabIndex={-1}>{finished ? 'You are all set' : setup.termsRequired ? 'Three Steps to Set Up' : 'Two Steps to Set Up'}</h2>
                 <span className="onb__progress">{Number(submitted) + (setup.termsRequired ? Number(termsAccepted) : 0) + Number(setup.worldpay === 'sent')} of {setup.termsRequired ? 3 : 2} done</span>
               </div>
               <p>
@@ -309,12 +309,12 @@ export function PharmsmartWelcome({
               <ol className="onb__forms">
                 <li className={submitted ? 'is-done' : undefined}>
                   <div>
-                    <h3>Curaleaf account<NeedMark /></h3>
+                    <h3>Curaleaf Account<NeedMark /></h3>
                     <p>Opens your account with Curaleaf Laboratories, so you can order stock. You will need your GPhC premises number, company name, invoice and delivery addresses, and an accounts contact.</p>
                   </div>
                   {submitted
                     ? <p className="onb__done">Sent</p>
-                    : <button type="button" className="onb__button onb__button--primary" onClick={() => setQuickStartOpen(true)}>Fill in</button>}
+                    : <button type="button" className="onb__button onb__button--primary" onClick={() => setQuickStartOpen(true)}>Fill In</button>}
                 </li>
                 {setup.termsRequired ? (
                   <li className={termsAccepted ? 'is-done' : undefined}>
@@ -324,12 +324,12 @@ export function PharmsmartWelcome({
                     </div>
                     {termsAccepted
                       ? <p className="onb__done">Accepted</p>
-                      : <button type="button" className="onb__button onb__button--primary" onClick={() => setTermsOpen(true)} disabled={!submitted}>Read and accept</button>}
+                      : <button type="button" className="onb__button onb__button--primary" onClick={() => setTermsOpen(true)} disabled={!submitted}>Read and Accept</button>}
                   </li>
                 ) : null}
                 <li className={setup.worldpay === 'sent' ? 'is-done' : undefined}>
                   <div>
-                    <h3>Worldpay card payments<NeedMark optional /></h3>
+                    <h3>Worldpay Card Payments<NeedMark optional /></h3>
                     <p>Lets patients pay by card through a secure link. You will need the bank account for payouts and each owner's date of birth and home address. You can skip this and do it later.</p>
                   </div>
                   {setup.worldpay === 'sent'
@@ -338,9 +338,9 @@ export function PharmsmartWelcome({
                       ? <p className="onb__done">Skipped</p>
                       : (
                         <span className="onb__actions">
-                          <button type="button" className="onb__button onb__button--primary" onClick={() => setWorldpayOpen(true)} disabled={!worldpayReady}>{worldpayDraft ? 'Continue application' : 'Fill in'}</button>
+                          <button type="button" className="onb__button onb__button--primary" onClick={() => setWorldpayOpen(true)} disabled={!worldpayReady}>{worldpayDraft ? 'Continue Application' : 'Fill In'}</button>
                           {worldpayReady
-                            ? <button type="button" className="onb__button onb__button--quiet" onClick={() => setSetup(current => ({ ...current, worldpay: 'skipped' }))}>Skip for now</button>
+                            ? <button type="button" className="onb__button onb__button--quiet" onClick={() => setSetup(current => ({ ...current, worldpay: 'skipped' }))}>Skip for Now</button>
                             : null}
                         </span>
                       )}
@@ -352,8 +352,8 @@ export function PharmsmartWelcome({
           {choice === 'demo' || calendarWanted ? (
             <section className="onb__panel" aria-labelledby="onb-demo" hidden={choice !== 'demo'}>
               <div className="onb__panel-head">
-                <h2 id="onb-demo">Book a 30-minute demo</h2>
-                <a href={bookingUrl} target="_blank" rel="noopener noreferrer">Open in a new tab</a>
+                <h2 id="onb-demo">Book a 30-Minute Demo</h2>
+                <a href={bookingUrl} target="_blank" rel="noopener noreferrer">Open in a New Tab</a>
               </div>
               <p>Pick a time with Shaylen Patel. You can set up afterwards from this page.</p>
               <div className="onb__calendar-wrap" aria-busy={!calendarLoaded}>
@@ -365,11 +365,11 @@ export function PharmsmartWelcome({
 
           {choice === 'later' ? (
             <section className="onb__panel" aria-labelledby="onb-later">
-              <h2 id="onb-later">No problem</h2>
+              <h2 id="onb-later">No Problem</h2>
               <p>Nothing has been set up for this pharmacy. Come back to this page whenever you are ready, or read the brochure in the meantime.</p>
               <BrochureCard onOpen={() => setViewing(BROCHURE.href)} />
               {deferral === 'failed'
-                ? <p className="onb__error">We could not save your answer. <button type="button" onClick={() => void recordNotYet()}>Try again</button></p>
+                ? <p className="onb__error">We could not save your answer. <button type="button" onClick={() => void recordNotYet()}>Try Again</button></p>
                 : null}
             </section>
           ) : null}
@@ -383,7 +383,7 @@ export function PharmsmartWelcome({
         ) : null}
           {openPacket ? createPortal(
             <div className="onboarding-dialog" role="presentation">
-              <button className="onboarding-dialog__backdrop" type="button" aria-label="Close preview" onClick={() => setViewing(null)} />
+              <button className="onboarding-dialog__backdrop" type="button" aria-label="Close Preview" onClick={() => setViewing(null)} />
               <div className="onboarding-dialog__panel" role="dialog" aria-modal="true" aria-labelledby="onboarding-preview-title">
                 <header>
                   <h2 id="onboarding-preview-title">{openPacket.title}</h2>

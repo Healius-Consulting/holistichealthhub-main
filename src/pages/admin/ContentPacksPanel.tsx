@@ -66,7 +66,7 @@ export function ContentPacksPanel() {
     }
   };
 
-  if (!view || !draft) return error ? <><p className="wpa-banner is-red" role="alert">{error}</p><button type="button" className="btn btn-sm" onClick={load}>Try again</button></> : <p className="wpa-muted">Loading…</p>;
+  if (!view || !draft) return error ? <><p className="wpa-banner is-red" role="alert">{error}</p><button type="button" className="btn btn-sm" onClick={load}>Try Again</button></> : <p className="wpa-muted">Loading…</p>;
 
   const dirty = JSON.stringify(draft.cards) !== JSON.stringify(view.cards)
     || draft.groups.some((group, index) => group.label !== view.groups[index]!.label || (group.libraryUrl ?? '') !== (view.groups[index]!.libraryUrl ?? ''));
@@ -130,7 +130,7 @@ export function ContentPacksPanel() {
                     <span className="wpa-field__label">Button label</span>
                     <input className="input" value={group.label} maxLength={80} onChange={event => setDraft(current => current && { ...current, groups: current.groups.map((entry, index) => index === groupIndex ? { ...entry, label: event.target.value } : entry) })} />
                   </label>
-                  <span className={`wpa-pill ${view.groups[groupIndex]!.visible ? 'is-green' : 'is-muted'}`}>{view.groups[groupIndex]!.visible ? 'Shown to pharmacies' : 'Hidden: no file yet'}</span>
+                  <span className={`wpa-pill ${view.groups[groupIndex]!.visible ? 'is-green' : 'is-muted'}`}>{view.groups[groupIndex]!.visible ? 'Shown to Pharmacies' : 'Hidden: No File Yet'}</span>
                 </div>
                 {group.id === 'C.1' ? (
                   <label className="wpa-field">
@@ -166,7 +166,7 @@ export function ContentPacksPanel() {
                       {group.file ? (
                         confirmWithdraw === group.id ? (
                           <span className="wpa-inline">
-                            <button type="button" className="btn btn-sm btn-danger" disabled={busy !== null} onClick={() => void act(`withdraw:${group.id}`, () => withdrawContentPackFile(group.id), `Withdrew ${group.id}.`).then(worked => { if (worked) setConfirmWithdraw(null); })}>Yes, withdraw</button>
+                            <button type="button" className="btn btn-sm btn-danger" disabled={busy !== null} onClick={() => void act(`withdraw:${group.id}`, () => withdrawContentPackFile(group.id), `Withdrew ${group.id}.`).then(worked => { if (worked) setConfirmWithdraw(null); })}>Yes, Withdraw</button>
                             <button type="button" className="btn btn-sm" onClick={() => setConfirmWithdraw(null)}>Cancel</button>
                           </span>
                         ) : <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => setConfirmWithdraw(group.id)}>Withdraw</button>
@@ -181,8 +181,8 @@ export function ContentPacksPanel() {
       ))}
 
       <div className="packs-admin__save">
-        <button type="button" className="btn btn-sm" disabled={!dirty || busy !== null} onClick={() => setDraft(structuredClone(view))}>Undo changes</button>
-        <button type="button" className="btn btn-primary btn-sm" disabled={!dirty || busy !== null || isLocalPortalPreview} onClick={() => void saveText()}>{busy === 'text' ? 'Saving…' : 'Save wording'}</button>
+        <button type="button" className="btn btn-sm" disabled={!dirty || busy !== null} onClick={() => setDraft(structuredClone(view))}>Undo Changes</button>
+        <button type="button" className="btn btn-primary btn-sm" disabled={!dirty || busy !== null || isLocalPortalPreview} onClick={() => void saveText()}>{busy === 'text' ? 'Saving…' : 'Save Wording'}</button>
       </div>
     </div>
   );

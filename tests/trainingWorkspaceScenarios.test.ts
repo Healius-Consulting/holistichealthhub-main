@@ -113,7 +113,7 @@ test('a two-prescription order splits into a card per prescription', () => {
   assert.equal(oil.record.order.cancellation?.status, 'resolution_required');
 });
 
-test('sandbox pack is honest: no empty To send draft, Training flower, or fake GMC wall', () => {
+test('sandbox pack is honest: no empty Processing draft, Training flower, or fake GMC wall', () => {
   assert.equal(workspace.orders.some(order => order.orderNumber === 'TRAINING-100' || order.payment.status === 'none'), false);
   const names = workspace.orders.flatMap(order => order.prescriptions.flatMap(rx => rx.items.map(item => item.name)));
   const demoNames = Object.values(TRAINING_PRODUCTS).map(product => product.name);

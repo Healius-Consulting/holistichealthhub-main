@@ -29,7 +29,7 @@ export function attributedInCare(split: AttributedStageSplit) {
 }
 
 export function attributedCareLabel(split: AttributedStageSplit) {
-  if (split.referred && split.active) return 'Referred & active';
+  if (split.referred && split.active) return 'Referred & Active';
   if (split.active) return 'Active';
   return 'Referred';
 }

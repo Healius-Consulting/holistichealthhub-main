@@ -356,7 +356,7 @@ function AdminHeader({ view, setView, pending = 0, freshIntake = 0, pharmacyRequ
   const groups: WorkspaceNavGroup<AdminView>[] = [
     { label: 'Administration', items: [
       { key: 'overview', label: 'Overview', icon: <LayoutDashboard size={17} />, count: pharmacyRequests },
-      { key: 'referrals', label: 'Patient intake', icon: <UserCheck size={17} />, count: pending, fresh: freshIntake },
+      { key: 'referrals', label: 'Patient Intake', icon: <UserCheck size={17} />, count: pending, fresh: freshIntake },
       { key: 'patients', label: 'Patients', icon: <Users size={17} /> },
       { key: 'finance', label: 'Finance', icon: <PoundSterling size={17} /> },
     ] },
@@ -367,10 +367,10 @@ function AdminHeader({ view, setView, pending = 0, freshIntake = 0, pharmacyRequ
     groups={groups}
     mobilePrimaryKeys={['overview', 'referrals', 'patients', 'finance']}
     onNavigate={setView}
-    brand={{ title: 'Holistic Health Hub', subtitle: 'Operations console', logo: <HhhBrandMark /> }}
-    user={{ initials: staffName.split(' ').map(part => part[0]).join('').slice(0, 2).toUpperCase(), name: staffName, role: 'HHH administrator' }}
-    footerAction={{ label: 'View admins', icon: <Users size={14} />, onClick: onViewAdmins }}
-    exitAction={{ label: 'Sign out', icon: <LogOut size={14} />, onClick: () => void signOutStaff() }}
+    brand={{ title: 'Holistic Health Hub', subtitle: 'Operations Console', logo: <HhhBrandMark /> }}
+    user={{ initials: staffName.split(' ').map(part => part[0]).join('').slice(0, 2).toUpperCase(), name: staffName, role: 'HHH Administrator' }}
+    footerAction={{ label: 'View Admins', icon: <Users size={14} />, onClick: onViewAdmins }}
+    exitAction={{ label: 'Sign Out', icon: <LogOut size={14} />, onClick: () => void signOutStaff() }}
     moreTitle="More administration tools"
   />;
 }
@@ -429,15 +429,15 @@ function OnboardPharmacy({ onClose, onCreated }: { onClose: () => void; onCreate
       <aside ref={onboardingDialogRef} className="drawer admin-onboarding-drawer" role="dialog" aria-modal="true" aria-labelledby="onboard-title" tabIndex={-1}>
         <div className="drawer-header">
           <div>
-            <p className="section-label">HHH operations</p>
-            <h2 id="onboard-title">Onboard a pharmacy</h2>
+            <p className="section-label">HHH Operations</p>
+            <h2 id="onboard-title">Onboard a Pharmacy</h2>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button>
         </div>
         <form className="admin-onboard-form" onSubmit={submit}>
           <div className="drawer-body onboarding-form">
             <section className="admin-onboard-section">
-              <div className="form-section-heading"><span>01</span><div><strong>Registered organisation</strong><small>Legal and GPhC identity used for compliance evidence.</small></div></div>
+              <div className="form-section-heading"><span>01</span><div><strong>Registered Organisation</strong><small>Legal and GPhC identity used for compliance evidence.</small></div></div>
               <label>Registered pharmacy name<input className="input" value={name} onChange={event => setName(event.target.value)} required /></label>
               <label>Company name<input className="input" value={tradingName} onChange={event => setTradingName(event.target.value)} required /></label>
               <div className="form-grid-two"><label>GPhC number<input className="input" value={gphcNumber} onChange={event => setGphcNumber(event.target.value)} required /></label><label>Superintendent pharmacist<input className="input" value={superintendent} onChange={event => setSuperintendent(event.target.value)} required /></label></div>
@@ -445,7 +445,7 @@ function OnboardPharmacy({ onClose, onCreated }: { onClose: () => void; onCreate
             </section>
 
             <section className="admin-onboard-section">
-              <div className="form-section-heading onboarding-address-heading"><span>02</span><div><strong>Registered address</strong><small>Stored in a consistent, matchable format for the public eligibility journey.</small></div></div>
+              <div className="form-section-heading onboarding-address-heading"><span>02</span><div><strong>Registered Address</strong><small>Stored in a consistent, matchable format for the public eligibility journey.</small></div></div>
               <div className="onboarding-address-grid">
                 <label>Address line 1<input className="input" value={addressLine1} onChange={event => setAddressLine1(event.target.value)} autoComplete="address-line1" required /></label>
                 <label>Address line 2<input className="input" value={addressLine2} onChange={event => setAddressLine2(event.target.value)} autoComplete="address-line2" /></label>
@@ -461,7 +461,7 @@ function OnboardPharmacy({ onClose, onCreated }: { onClose: () => void; onCreate
             </section>
 
             <section className="admin-onboard-section">
-              <div className="form-section-heading"><span>03</span><div><strong>Pharmacy workspace colour</strong><small>Used only in that pharmacy’s staff portal. HHH admin keeps the Holistic Health Hub palette.</small></div></div>
+              <div className="form-section-heading"><span>03</span><div><strong>Pharmacy Workspace Colour</strong><small>Used only in that pharmacy’s staff portal. HHH admin keeps the Holistic Health Hub palette.</small></div></div>
               <div className="admin-workspace-preview">
                 <div className="brand-colour-field">
                   <input type="color" value={primary} onChange={event => setPrimary(event.target.value)} aria-label="Pharmacy workspace primary colour" />
@@ -481,7 +481,7 @@ function OnboardPharmacy({ onClose, onCreated }: { onClose: () => void; onCreate
                     <strong>{name || 'Pharmacy workspace'}</strong>
                     <small>Staff portal and eligibility form</small>
                   </span>
-                  <span className="brand-preview-button" style={{ background: onboardingTheme.primary, color: onboardingTheme.onPrimary }}>Primary action</span>
+                  <span className="brand-preview-button" style={{ background: onboardingTheme.primary, color: onboardingTheme.onPrimary }}>Primary Action</span>
                   <span className="preview-secondary" style={{ background: onboardingTheme.secondary, color: onboardingTheme.onSecondary }}>Secondary</span>
                 </div>
               </div>
@@ -492,7 +492,7 @@ function OnboardPharmacy({ onClose, onCreated }: { onClose: () => void; onCreate
           </div>
           <div className="drawer-actions">
             <button type="button" className="btn" onClick={onClose}>Cancel</button>
-            <button type="submit" className="btn btn-primary" disabled={busy}><Plus size={14} /> {busy ? 'Creating securely…' : 'Create onboarding record'}</button>
+            <button type="submit" className="btn btn-primary" disabled={busy}><Plus size={14} /> {busy ? 'Creating Securely…' : 'Create Onboarding Record'}</button>
           </div>
         </form>
       </aside>
@@ -661,8 +661,8 @@ function PlatformAdminDialog({ onClose, focusInvite = false }: { onClose: () => 
       <aside ref={dialogRef} className="drawer admin-onboarding-drawer admin-admins-drawer" role="dialog" aria-modal="true" aria-labelledby="admins-dialog-title" tabIndex={-1}>
         <div className="drawer-header">
           <div>
-            <p className="section-label">Platform access</p>
-            <h2 id="admins-dialog-title">HHH administrators</h2>
+            <p className="section-label">Platform Access</p>
+            <h2 id="admins-dialog-title">HHH Administrators</h2>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close administrators"><X size={18} /></button>
         </div>
@@ -671,7 +671,7 @@ function PlatformAdminDialog({ onClose, focusInvite = false }: { onClose: () => 
           <form className="admin-staff-invite-form" onSubmit={invite}>
             <label htmlFor="admin-invite-name">Admin name<input id="admin-invite-name" ref={nameInputRef} className="input" value={displayName} onChange={event => setDisplayName(event.target.value)} autoComplete="off" required /></label>
             <label htmlFor="admin-invite-email">Work email address<input id="admin-invite-email" className="input" type="email" value={email} onChange={event => setEmail(event.target.value)} autoComplete="off" required /></label>
-            <button className="btn btn-primary" type="submit" disabled={busy}><UserPlus size={14} /> {busy ? 'Creating account…' : 'Invite admin'}</button>
+            <button className="btn btn-primary" type="submit" disabled={busy}><UserPlus size={14} /> {busy ? 'Creating Account…' : 'Invite Admin'}</button>
           </form>
           {error && <div className="banner banner-red" role="alert"><AlertCircle size={16} /> {error}</div>}
           {invitation && <div className="staff-invitation-result"><ShieldCheck size={17} /><div><strong>Admin account created · {emailDelivery === 'sent' ? 'Setup email queued' : emailDelivery === 'failed' ? 'Email not queued' : 'Preparing email'}</strong><span>{emailDelivery === 'sent' ? 'A password setup email has been queued. They will choose a password and set up two-factor authentication before entering the admin portal.' : 'A setup email could not be queued. Retry the invitation from this window. The setup link is not shown in the browser.'}</span></div></div>}
@@ -869,14 +869,14 @@ function PharmacyStaffManager({ organisation, onCountChange }: { organisation: P
     <section className="pharmacy-details__card admin-staff-card" aria-labelledby="pharmacy-staff-title">
       <header>
         <span className="pharmacy-details__icon" aria-hidden="true"><Users size={16} /></span>
-        <h4 id="pharmacy-staff-title">Staff accounts</h4>
+        <h4 id="pharmacy-staff-title">Staff Accounts</h4>
         <span className="pharmacy-details__tag">{staff.length} account{staff.length === 1 ? '' : 's'}</span>
       </header>
       <p className="pharmacy-details__note">Add the people who sign in to this pharmacy's workspace. Owner marks the main contact only; it adds no extra permissions.</p>
       <form className="admin-staff-invite-form" onSubmit={invite}>
         <label>Staff member name<input className="input" value={displayName} onChange={event => setDisplayName(event.target.value)} autoComplete="off" required /></label>
         <label>Work email address<input className="input" type="email" value={email} onChange={event => setEmail(event.target.value)} autoComplete="off" required /></label>
-        <button className="btn btn-primary" type="submit" disabled={busy}><UserPlus size={14} /> {busy ? 'Creating account…' : 'Add staff account'}</button>
+        <button className="btn btn-primary" type="submit" disabled={busy}><UserPlus size={14} /> {busy ? 'Creating Account…' : 'Add Staff Account'}</button>
       </form>
       {error && <div className="banner banner-red" role="alert"><AlertCircle size={16} /> {error}</div>}
       {invitation && <div className="staff-invitation-result"><ShieldCheck size={17} /><div><strong>{invitation.contactRole === 'owner' ? 'Owner account created' : 'Staff account created'} · {emailDelivery === 'sent' ? 'Setup email queued' : emailDelivery === 'failed' ? 'Email not queued' : 'Preparing email'}</strong><span>{emailDelivery === 'sent' ? 'A password setup email has been queued. They will choose a password and set up two-factor authentication before entering the pharmacy workspace.' : 'A setup email could not be queued. Retry the invitation from this screen. The setup link is not shown in the browser.'}</span></div></div>}
@@ -897,7 +897,7 @@ function PharmacyStaffManager({ organisation, onCountChange }: { organisation: P
                   disabled={account.status === 'disabled' || assigningUid === account.uid}
                   onClick={() => void assignOwner(account)}
                 >
-                  {assigningUid === account.uid ? 'Assigning…' : 'Assign as owner'}
+                  {assigningUid === account.uid ? 'Assigning…' : 'Assign as Owner'}
                 </button>
               ) : null}
               <button className="icon-btn" type="button" disabled={account.status !== 'invited' || resendingUid === account.uid} title={account.status === 'invited' ? 'Resend setup email' : 'Only pending invitations can be resent'} aria-label={`Resend setup email to ${account.displayName}`} onClick={() => void resendStaffInvite(account)}><MailPlus size={16} /></button>
@@ -1084,7 +1084,7 @@ export default function AdminPortal() {
     setReferralBusy(true);
     setReferralError(null);
     const now = new Date();
-    const actor = state.staffSession?.name ?? 'HHH administrator';
+    const actor = state.staffSession?.name ?? 'HHH Administrator';
     try {
       if (!isLocalPortalPreview) {
         if (referralDialog.action === 'records') {
@@ -1615,17 +1615,17 @@ export default function AdminPortal() {
   const pendingAdminDecisions = state.submissions.filter(submission => submission.status === 'New' || submission.status === 'Under HHH review').length;
   const adminCommands = useMemo<CommandDefinition[]>(() => [
     { label: 'Pharmacies', detail: 'Manage pharmacy organisations', group: 'Navigate', icon: <LayoutDashboard size={16} />, run: () => { setView('overview'); } },
-    { label: 'Patient onboarding', detail: 'Record patient calls and decisions', group: 'Navigate', icon: <UserCheck size={16} />, run: () => { setView('referrals'); } },
-    { label: 'Patient register', detail: 'Cross-pharmacy patient ownership', group: 'Navigate', icon: <Users size={16} />, run: () => { setView('patients'); } },
-    { label: 'Referral finance', detail: '£50 first dispenses and £40 annual fees', group: 'Navigate', icon: <PoundSterling size={16} />, run: () => { setView('finance'); } },
-    { label: 'Pharmacy requests', detail: 'New pharmacies waiting to be activated', group: 'Navigate', icon: <Building2 size={16} />, run: () => { setView('overview'); setOverviewFilter('requests'); setQuery(''); } },
-    { label: 'Onboarding settings', detail: 'Onboarding emails, hold page, Worldpay, demo pharmacies, addresses and Partner Terms', keywords: 'emails wording hold terms reply-to training partner content', group: 'Navigate', icon: <Settings2 size={16} />, run: () => setSettingsSection('email:sent') },
-    { label: 'Worldpay applications', detail: 'Submitted merchant applications', group: 'Navigate', icon: <Building2 size={16} />, run: () => setSettingsSection('worldpay') },
-    { label: 'Demo pharmacies', detail: 'GPhC numbers used to show onboarding: delete one to start again', group: 'Navigate', icon: <Building2 size={16} />, run: () => setSettingsSection('demo') },
-    { label: 'Hold page wording', detail: 'What a pharmacy on hold sees', keywords: 'hold message reason', group: 'Navigate', icon: <Mail size={16} />, run: () => setSettingsSection('holdPage') },
-    { label: 'Invite admin', detail: 'Add another HHH administrator account', group: 'Actions', icon: <UserPlus size={16} />, run: () => { setAdminDialogFocus('invite'); setShowAdminDialog(true); } },
-    { label: 'View admins', detail: 'HHH administrator accounts', group: 'Navigate', icon: <Users size={16} />, run: () => { setAdminDialogFocus('list'); setShowAdminDialog(true); } },
-    { label: 'Onboard pharmacy (Legacy)', detail: 'Create a pharmacy by hand. New pharmacies now join from the onboarding page.', group: 'Actions', icon: <Plus size={16} />, run: () => { setView('overview'); setShowOnboarding(true); } },
+    { label: 'Patient Onboarding', detail: 'Record patient calls and decisions', group: 'Navigate', icon: <UserCheck size={16} />, run: () => { setView('referrals'); } },
+    { label: 'Patient Register', detail: 'Cross-pharmacy patient ownership', group: 'Navigate', icon: <Users size={16} />, run: () => { setView('patients'); } },
+    { label: 'Referral Finance', detail: '£50 first dispenses and £40 annual fees', group: 'Navigate', icon: <PoundSterling size={16} />, run: () => { setView('finance'); } },
+    { label: 'Pharmacy Requests', detail: 'New pharmacies waiting to be activated', group: 'Navigate', icon: <Building2 size={16} />, run: () => { setView('overview'); setOverviewFilter('requests'); setQuery(''); } },
+    { label: 'Onboarding Settings', detail: 'Onboarding emails, hold page, Worldpay, demo pharmacies, addresses and Partner Terms', keywords: 'emails wording hold terms reply-to training partner content', group: 'Navigate', icon: <Settings2 size={16} />, run: () => setSettingsSection('email:sent') },
+    { label: 'Worldpay Applications', detail: 'Submitted merchant applications', group: 'Navigate', icon: <Building2 size={16} />, run: () => setSettingsSection('worldpay') },
+    { label: 'Demo Pharmacies', detail: 'GPhC numbers used to show onboarding: delete one to start again', group: 'Navigate', icon: <Building2 size={16} />, run: () => setSettingsSection('demo') },
+    { label: 'Hold Page Wording', detail: 'What a pharmacy on hold sees', keywords: 'hold message reason', group: 'Navigate', icon: <Mail size={16} />, run: () => setSettingsSection('holdPage') },
+    { label: 'Invite Admin', detail: 'Add another HHH administrator account', group: 'Actions', icon: <UserPlus size={16} />, run: () => { setAdminDialogFocus('invite'); setShowAdminDialog(true); } },
+    { label: 'View Admins', detail: 'HHH administrator accounts', group: 'Navigate', icon: <Users size={16} />, run: () => { setAdminDialogFocus('list'); setShowAdminDialog(true); } },
+    { label: 'Onboard Pharmacy (Legacy)', detail: 'Create a pharmacy by hand. New pharmacies now join from the onboarding page.', group: 'Actions', icon: <Plus size={16} />, run: () => { setView('overview'); setShowOnboarding(true); } },
     ...state.organisations.map((organisation): CommandDefinition => ({
       label: organisation.name,
       detail: `GPhC ${organisation.gphcNumber}`,
@@ -1737,14 +1737,14 @@ export default function AdminPortal() {
     if (status === 'live') return 'Live';
     if (status === 'paused') return 'Suspended';
     if (status === 'offboarded') return 'Offboarded';
-    if (isHeldOrganisationStatus(status)) return 'On hold';
+    if (isHeldOrganisationStatus(status)) return 'On Hold';
     return 'Awaiting Curaleaf';
   };
   const pharmacyTone = (organisation: PharmacyTenant) => organisation.status === 'live' ? 'paid' : organisation.status === 'paused' || organisation.status === 'offboarded' || isHeldPharmacy(organisation) ? 'danger' : 'warning';
   /** A pharmacy is Test, Awaiting Curaleaf or Live; rejected ones leave the directory. */
   const pharmacyStageLabel = (organisation: PharmacyTenant) => {
     if (isTrainingDirectoryPharmacy(organisation)) return 'Test';
-    if (isHeldPharmacy(organisation)) return 'On hold';
+    if (isHeldPharmacy(organisation)) return 'On Hold';
     return awaitingCuraleaf(organisation) ? 'Awaiting Curaleaf' : statusLabel(organisation.status);
   };
   const intakeIsLive = (organisation: PharmacyTenant) => {
@@ -1871,7 +1871,7 @@ export default function AdminPortal() {
             : selectedPharmacy?.status === 'offboarded'
               ? 'Offboarded'
             : selectedPharmacy && isHeldPharmacy(selectedPharmacy)
-              ? 'On hold'
+              ? 'On Hold'
               : 'Awaiting Curaleaf';
     const formUrl = referralLink;
     const selectedIntakeLive = selectedPharmacy ? intakeIsLive(selectedPharmacy) : false;
@@ -1904,10 +1904,10 @@ export default function AdminPortal() {
             <span className={`order-stage-pill order-tone--${tone}`}>{pharmacyStageLabel(organisation)}</span>
             {awaitingCuraleaf(organisation) || isHeldPharmacy(organisation) ? (
               <span className={`order-stage-pill ${pharmacyRequests.worldpayFor(organisation.gphcNumber) ? 'order-tone--paid' : 'order-tone--neutral'}`}>
-                {pharmacyRequests.worldpayFor(organisation.gphcNumber) ? 'Worldpay form sent' : 'Worldpay form not sent'}
+                {pharmacyRequests.worldpayFor(organisation.gphcNumber) ? 'Worldpay Form Sent' : 'Worldpay Form Not Sent'}
               </span>
             ) : (
-              <span className={`order-stage-pill ${worldpayStateTone(organisation.worldpayState)}`}>Worldpay {organisation.worldpayState === 'live' ? 'live' : organisation.worldpayState === 'test' ? 'test' : 'not connected'}</span>
+              <span className={`order-stage-pill ${worldpayStateTone(organisation.worldpayState)}`}>Worldpay {organisation.worldpayState === 'live' ? 'Live' : organisation.worldpayState === 'test' ? 'Test' : 'Not Connected'}</span>
             )}
           </span>
           <span className="order-crm-row__position">
@@ -1967,7 +1967,7 @@ export default function AdminPortal() {
             <article className="order-crm-metric">
               <span className="order-crm-metric__icon"><Users size={16} /></span>
               <span>
-                <small>Patient reach</small>
+                <small>Patient Reach</small>
                 <strong>{patientReach == null ? (overviewAttributionStatus === 'error' ? '—' : 'Loading') : patientReach}</strong>
                 <em>{overviewAttributionStatus === 'error' ? 'Register unavailable' : 'Attributed records across the portfolio'}</em>
               </span>
@@ -1975,7 +1975,7 @@ export default function AdminPortal() {
             <article className="order-crm-metric">
               <span className="order-crm-metric__icon"><PoundSterling size={16} /></span>
               <span>
-                <small>Accrued fees</small>
+                <small>Accrued Fees</small>
                 <strong>{financeReady ? referralFeeFormatter.format(portfolioAccrued) : 'Loading'}</strong>
                 <em>{adminFinanceError ? 'Ledger unavailable' : `${firstDispenseCount} first dispenses · £50 + £40 annual`}</em>
               </span>
@@ -1983,7 +1983,7 @@ export default function AdminPortal() {
             <article className="order-crm-metric">
               <span className="order-crm-metric__icon"><UserCheck size={16} /></span>
               <span>
-                <small>Intake queue</small>
+                <small>Intake Queue</small>
                 <strong>{intakeWaiting == null ? (openIntakeStatus === 'error' ? '—' : 'Loading') : intakeWaiting}</strong>
                 <em>{
                   intakeWaiting == null
@@ -2012,10 +2012,10 @@ export default function AdminPortal() {
             />
           </div>
             <button type="button" className="btn btn-sm" onClick={() => setSettingsSection('email:sent')}>
-              <Settings2 size={14} aria-hidden="true" /> Onboarding settings
+              <Settings2 size={14} aria-hidden="true" /> Onboarding Settings
             </button>
             <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowOnboarding(true)}>
-              <Plus size={14} /> Onboard pharmacy (Legacy)
+              <Plus size={14} /> Onboard Pharmacy (Legacy)
             </button>
           </div>
           <div className="order-crm-filters" role="group" aria-label="Filter pharmacies">
@@ -2024,7 +2024,7 @@ export default function AdminPortal() {
               { key: 'requests' as const, label: 'Awaiting Curaleaf', count: awaitingCount },
               { key: 'registered' as const, label: 'Live', count: state.organisations.filter(org => !isTrainingDirectoryPharmacy(org) && !awaitingCuraleaf(org) && !isHeldPharmacy(org)).length },
               { key: 'training' as const, label: 'Testing', count: trainingCount },
-              ...(onHoldCount || overviewFilter === 'on_hold' ? [{ key: 'on_hold' as const, label: 'On hold', count: onHoldCount }] : []),
+              ...(onHoldCount || overviewFilter === 'on_hold' ? [{ key: 'on_hold' as const, label: 'On Hold', count: onHoldCount }] : []),
             ]).map(filter => (
               <button
                 type="button"
@@ -2043,7 +2043,7 @@ export default function AdminPortal() {
           <div className="banner banner-amber" role="alert">
             <AlertCircle size={16} />
             <span><strong>Referral finance is temporarily unavailable</strong><small>{adminFinanceError}</small></span>
-            <button className="btn btn-sm" type="button" onClick={() => setAdminFinanceRefresh(value => value + 1)}>Try again</button>
+            <button className="btn btn-sm" type="button" onClick={() => setAdminFinanceRefresh(value => value + 1)}>Try Again</button>
           </div>
         ) : null}
 
@@ -2060,7 +2060,7 @@ export default function AdminPortal() {
                       <Building2 size={26} />
                       <strong>{query ? 'No pharmacies match' : 'Nothing waiting on Curaleaf'}</strong>
                       <span>{pharmacyRequests.status === 'error' ? (pharmacyRequests.error ?? 'Try again shortly.') : 'New requests appear here when a pharmacy sends the Curaleaf account form. Activated pharmacies stay here until their PHAR code and API key are entered.'}</span>
-                      {pharmacyRequests.status === 'error' ? <button type="button" className="btn btn-sm" onClick={() => void pharmacyRequests.reload()}>Try again</button> : null}
+                      {pharmacyRequests.status === 'error' ? <button type="button" className="btn btn-sm" onClick={() => void pharmacyRequests.reload()}>Try Again</button> : null}
                     </div>
                   ) : (
                     <div className="order-crm-empty">
@@ -2075,7 +2075,7 @@ export default function AdminPortal() {
                       <section className="order-crm-list-group admin-request-group" aria-label="New pharmacy requests">
                         <header>
                           <span>
-                            <strong>New requests</strong>
+                            <strong>New Requests</strong>
                             <small>Activate or hold</small>
                           </span>
                           <b>{overviewRequests.length}</b>
@@ -2099,7 +2099,7 @@ export default function AdminPortal() {
                       <section className="order-crm-list-group" aria-label="Pharmacies on hold">
                         <header>
                           <span>
-                            <strong>On hold</strong>
+                            <strong>On Hold</strong>
                             <small>Change the reason or lift the hold</small>
                           </span>
                           <b>{heldRequests.length + heldPharmacies.length}</b>
@@ -2145,10 +2145,10 @@ export default function AdminPortal() {
                       </section>
                     ) : null}
                     {trainingPharmacies.length ? (
-                      <section className="order-crm-list-group" aria-label="Testing pharmacies">
+                      <section className="order-crm-list-group" aria-label="Testing Pharmacies">
                         <header>
                           <span>
-                            <strong>Testing pharmacies</strong>
+                            <strong>Testing Pharmacies</strong>
                             <small>Sandbox pharmacies</small>
                           </span>
                           <b>{trainingPharmacies.length}</b>
@@ -2213,7 +2213,7 @@ export default function AdminPortal() {
                       </div>
                     ) : (
                       <div className="order-crm-record__value">
-                        <small>Accrued fees</small>
+                        <small>Accrued Fees</small>
                         <strong>{financeReady ? referralFeeFormatter.format(selectedFees?.total ?? 0) : 'Loading'}</strong>
                         <span className="order-crm-record__opened">{selectedFees ? `${selectedFees.patients} earning patient${selectedFees.patients === 1 ? '' : 's'}` : 'No fee events yet'}</span>
                       </div>
@@ -2231,14 +2231,14 @@ export default function AdminPortal() {
                       ) : null}
                       {selectedCanSuspend || selectedSuspended ? (
                         <button type="button" className={`btn btn-sm${selectedSuspended ? '' : ' admin-decline-button'}`} aria-expanded={suspendOpen} onClick={() => setSuspendOpen(open => !open)}>
-                          {selectedSuspended ? 'Lift suspension' : 'Suspend'}
+                          {selectedSuspended ? 'Lift Suspension' : 'Suspend'}
                         </button>
                       ) : null}
                       {selectedCanOffboard ? (
                         <button type="button" className="btn btn-sm admin-decline-button" aria-expanded={offboardOpen} onClick={() => { setOffboardOpen(open => !open); setSuspendOpen(false); }}>Offboard</button>
                       ) : null}
-                      {selectedAwaiting || selectedHeld ? null : <button type="button" className="btn btn-sm" onClick={() => { setFinanceOrganisationId(selectedPharmacy.id); setView('finance'); }}>Open ledger</button>}
-                      <button type="button" className="btn btn-primary btn-sm" onClick={() => goToSection('identity')}><Pencil size={13} /> Edit details</button>
+                      {selectedAwaiting || selectedHeld ? null : <button type="button" className="btn btn-sm" onClick={() => { setFinanceOrganisationId(selectedPharmacy.id); setView('finance'); }}>Open Ledger</button>}
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => goToSection('identity')}><Pencil size={13} /> Edit Details</button>
                     </div>
                   </div>
                 </header>
@@ -2397,7 +2397,7 @@ export default function AdminPortal() {
                         <section id="pharmacy-section-curaleaf" className="pharmacy-details__card is-wide pharmacy-curaleaf-card" aria-labelledby="pharmacy-details-curaleaf">
                           <header>
                             <span className="pharmacy-details__icon" aria-hidden="true"><LockKeyhole size={16} /></span>
-                            <h4 id="pharmacy-details-curaleaf">Curaleaf connection</h4>
+                            <h4 id="pharmacy-details-curaleaf">Curaleaf Connection</h4>
                           </header>
                           <p className="pharmacy-details__note">The PHAR code and API key Curaleaf send. Live credentials take the pharmacy live; keys are stored server-side and never shown again.</p>
                           <CuraleafConnectionPanel
@@ -2472,21 +2472,21 @@ export default function AdminPortal() {
           <div className="admin-referral-item__identity">
             <CompactPatientCell name={submission.name} email={submission.email} mobile={submission.mobile} dob={submission.dob} />
             <div className="admin-referral-item__pharmacy">
-              <span className="admin-referral-item__label">Attributed pharmacy</span>
+              <span className="admin-referral-item__label">Attributed Pharmacy</span>
               <strong>{organisation?.name ?? submission.pharmacyName}</strong>
               <small>Token-attributed record</small>
             </div>
           </div>
 
           <div className="admin-referral-item__screening">
-            <span className="admin-referral-item__label">Screening summary</span>
+            <span className="admin-referral-item__label">Screening Summary</span>
             <ConditionList conditions={submission.conditions} primaryCondition={submission.primaryCondition} />
             <small>{submission.tried2 ? 'Two treatments reported' : 'Treatment history requires review'} · {submission.psychExclusion ? 'Exclusion flagged' : 'No psychosis exclusion reported'}</small>
           </div>
 
           <div className="admin-referral-item__workflow">
             <div>
-              <span className="admin-referral-item__label">Call / check</span>
+              <span className="admin-referral-item__label">Call / Check</span>
               <strong>{recordsComplete ? 'Completed' : 'Pending'}</strong>
               <small>{submission.recordsCheck?.completedAt ? new Date(submission.recordsCheck.completedAt).toLocaleDateString('en-GB') : recordsComplete ? 'Recorded in the audit trail' : 'Patient call and records check required'}</small>
             </div>
@@ -2494,15 +2494,15 @@ export default function AdminPortal() {
               <span className="admin-referral-item__label">Referral</span>
               <div className="onboarding-status-stack"><span className={`pill onboarding-status-pill ${onboardingStatusPillClass(submission.status)}`}>{onboardingStatusLabel(submission.status)}</span>{submission.reviewerDisplay && <small>{submission.reviewerDisplay} · {submission.reviewedAt ? new Date(submission.reviewedAt).toLocaleDateString('en-GB') : ''}</small>}</div>
             </div>
-            {isNegativeEligibilityStatus(submission.status) && <div className="admin-referral-item__pharmacy-reason"><span className="admin-referral-item__label">Pharmacy-facing reason</span><strong>{pharmacyDecisionReason(submission)}</strong>{submission.pharmacyDecisionReasonNeedsReview && <small><AlertCircle size={12} /> Legacy fallback — HHH review required</small>}</div>}
+            {isNegativeEligibilityStatus(submission.status) && <div className="admin-referral-item__pharmacy-reason"><span className="admin-referral-item__label">Pharmacy-Facing Reason</span><strong>{pharmacyDecisionReason(submission)}</strong>{submission.pharmacyDecisionReasonNeedsReview && <small><AlertCircle size={12} /> Legacy fallback — HHH review required</small>}</div>}
           </div>
 
           <div className="admin-referral-actions" aria-label={`Actions for ${submission.name}`}>
-            {!recordsComplete && <button className="btn btn-sm" onClick={() => openAction('records')}><PhoneCall size={13} /> Log call / records check</button>}
-            {!referralComplete && !isNegativeEligibilityStatus(submission.status) && <button className="btn btn-sm btn-primary" disabled={!recordsComplete} onClick={() => openAction('complete')}><UserCheck size={13} /> Complete referral</button>}
+            {!recordsComplete && <button className="btn btn-sm" onClick={() => openAction('records')}><PhoneCall size={13} /> Log Call / Records Check</button>}
+            {!referralComplete && !isNegativeEligibilityStatus(submission.status) && <button className="btn btn-sm btn-primary" disabled={!recordsComplete} onClick={() => openAction('complete')}><UserCheck size={13} /> Complete Referral</button>}
             {!referralComplete && !isNegativeEligibilityStatus(submission.status) && <button className="btn btn-sm" disabled={!recordsComplete} onClick={() => openAction('decline')}><UserX size={13} /> Decline</button>}
-            {isNegativeEligibilityStatus(submission.status) && <button className="btn btn-sm" onClick={() => openAction('reason')}><Pencil size={13} /> {submission.pharmacyDecisionReasonNeedsReview ? 'Review pharmacy reason' : 'Edit pharmacy reason'}</button>}
-            {referralComplete && emailStatus === 'not_sent' && <button className="btn btn-sm btn-primary" onClick={() => openAction('email')}><ExternalLink size={13} /> Send email</button>}
+            {isNegativeEligibilityStatus(submission.status) && <button className="btn btn-sm" onClick={() => openAction('reason')}><Pencil size={13} /> {submission.pharmacyDecisionReasonNeedsReview ? 'Review Pharmacy Reason' : 'Edit Pharmacy Reason'}</button>}
+            {referralComplete && emailStatus === 'not_sent' && <button className="btn btn-sm btn-primary" onClick={() => openAction('email')}><ExternalLink size={13} /> Send Email</button>}
             {referralComplete && emailStatus !== 'not_sent' && <span className={`pill ${emailStatus === 'failed' ? 'pill-red' : 'pill-green'}`}>Email {emailStatus.replace('_', ' ')}</span>}
           </div>
         </article>
@@ -2511,13 +2511,13 @@ export default function AdminPortal() {
     return (
       <>
         <AdminIntakeV2 onOpenRecord={openRegisterRecord} summarySlot={headerSummary} onFreshChange={setFreshIntakeCount} />
-        <section className="integration-boundary card"><ShieldCheck size={20} /><div><strong>HHH referral boundary</strong><p>The current assigned pharmacy can see this enquiry. Completing referral above marks them referred for that pharmacy. This does not diagnose, prescribe, replace a doctor’s prescription, or replace the pharmacy’s legal and professional checks before dispensing.</p></div></section>
+        <section className="integration-boundary card"><ShieldCheck size={20} /><div><strong>HHH Referral Boundary</strong><p>The current assigned pharmacy can see this enquiry. Completing referral above marks them referred for that pharmacy. This does not diagnose, prescribe, replace a doctor’s prescription, or replace the pharmacy’s legal and professional checks before dispensing.</p></div></section>
         <section className="card admin-referral-section">
-          <div className="admin-directory-head"><div><p className="section-label">Legacy compatibility</p><h2>Previous-form applications</h2><p>Only schema-v1 applications use this older workflow. New main-site and dedicated-link cases are managed in the HHH intake workspace above.</p></div><span className="pill pill-amber">{pending.length} waiting</span></div>
+          <div className="admin-directory-head"><div><p className="section-label">Legacy Compatibility</p><h2>Previous-Form Applications</h2><p>Only schema-v1 applications use this older workflow. New main-site and dedicated-link cases are managed in the HHH intake workspace above.</p></div><span className="pill pill-amber">{pending.length} waiting</span></div>
           {pending.length ? <div className="admin-referral-list">{pending.map(submission => referralCard(submission, 'queue'))}</div> : <div className="empty-state">No onboarding decisions are waiting.</div>}
         </section>
         <section className="card admin-referral-section admin-referral-section--history">
-          <div className="admin-directory-head"><div><p className="section-label">Legacy audit trail</p><h2>Previous-form decision history</h2><p>Historic v1 decisions remain available without changing their records or issued links.</p></div><span className="pill pill-neutral">{reviewed.length} recorded</span></div>
+          <div className="admin-directory-head"><div><p className="section-label">Legacy Audit Trail</p><h2>Previous-Form Decision History</h2><p>Historic v1 decisions remain available without changing their records or issued links.</p></div><span className="pill pill-neutral">{reviewed.length} recorded</span></div>
           {reviewed.length ? <div className="admin-referral-list">{reviewed.map(submission => referralCard(submission, 'history'))}</div> : <div className="empty-state">No decisions have been recorded.</div>}
         </section>
       </>
@@ -2636,7 +2636,7 @@ export default function AdminPortal() {
             <article className="order-crm-metric">
               <span className="order-crm-metric__icon"><PoundSterling size={16} /></span>
               <span>
-                <small>Accrued fees</small>
+                <small>Accrued Fees</small>
                 <strong>{financeReady ? referralFeeFormatter.format(registerAccrued) : 'Loading'}</strong>
                 <em>{adminFinanceError ? 'Ledger unavailable' : 'First dispense £50 · annual £40'}</em>
               </span>
@@ -2688,7 +2688,7 @@ export default function AdminPortal() {
           </div>
           <div className="order-crm-filters" role="group" aria-label="Filter the patient register by stage">
             <button type="button" className={patientStatus === 'all' ? 'active' : ''} aria-pressed={patientStatus === 'all'} onClick={() => setPatientStatus('all')}>
-              <span>All stages</span><strong>{scopeTotal}</strong>
+              <span>All Stages</span><strong>{scopeTotal}</strong>
             </button>
             {REGISTER_STAGES.map(stage => (
               <button type="button" key={stage} className={patientStatus === stage ? 'active' : ''} aria-pressed={patientStatus === stage} onClick={() => setPatientStatus(stage)}>
@@ -2701,7 +2701,7 @@ export default function AdminPortal() {
               <label className="admin-register-crm__select">
                 <small>Pharmacy</small>
                 <select value={patientOrganisationId} onChange={event => setPatientOrganisationId(event.target.value)} aria-label="Filter by pharmacy">
-                  <option value="all">All pharmacies</option>
+                  <option value="all">All Pharmacies</option>
                   {state.organisations.map(organisation => <option key={organisation.id} value={organisation.id}>{organisation.name}</option>)}
                 </select>
               </label>
@@ -2715,7 +2715,7 @@ export default function AdminPortal() {
               </label>
               {filtersActive ? (
                 <button type="button" className="btn btn-sm admin-filter-bar__clear" onClick={() => { setQuery(''); setPatientOrganisationId('all'); setPatientStatus('all'); setPatientFrom(''); setPatientTo(''); setHideTestPatients(true); }}>
-                  Clear all
+                  Clear All
                 </button>
               ) : null}
             </div>
@@ -2732,14 +2732,14 @@ export default function AdminPortal() {
           <div className="banner banner-amber" role="alert">
             <AlertCircle size={16} />
             <span><strong>Referral finance is temporarily unavailable</strong><small>{adminFinanceError}</small></span>
-            <button className="btn btn-sm" type="button" onClick={() => setAdminFinanceRefresh(value => value + 1)}>Try again</button>
+            <button className="btn btn-sm" type="button" onClick={() => setAdminFinanceRefresh(value => value + 1)}>Try Again</button>
           </div>
         ) : null}
 
         <div className="order-crm-workspace">
-          <aside className="order-crm-list" aria-label="Patient register">
+          <aside className="order-crm-list" aria-label="Patient Register">
             <header>
-              <span><small>{patientStatus === 'all' ? 'All stages' : onboardingStatusLabel(patientStatus)}</small><strong>{patientRegisterLoading && !isLocalPortalPreview ? 'Loading' : patientStatus === 'all' ? `${displayedPatients.length} record${displayedPatients.length === 1 ? '' : 's'}` : `${displayedPatients.length} of ${scopeTotal}`}</strong></span>
+              <span><small>{patientStatus === 'all' ? 'All Stages' : onboardingStatusLabel(patientStatus)}</small><strong>{patientRegisterLoading && !isLocalPortalPreview ? 'Loading' : patientStatus === 'all' ? `${displayedPatients.length} record${displayedPatients.length === 1 ? '' : 's'}` : `${displayedPatients.length} of ${scopeTotal}`}</strong></span>
             </header>
             <div className="order-crm-list__scroller">
               <div className="order-crm-list__rows">
@@ -2811,13 +2811,13 @@ export default function AdminPortal() {
                   </div>
                   <div className="order-crm-record__toolbar">
                     <div className="order-crm-record__value">
-                      <small>Accrued fees</small>
+                      <small>Accrued Fees</small>
                       <strong>{financeReady ? referralFeeFormatter.format(selectedFeeTotal) : 'Loading'}</strong>
                       <span className="order-crm-record__opened">{selectedFees.length ? `${selectedFees.length} fee event${selectedFees.length === 1 ? '' : 's'}` : 'No fee events yet'}</span>
                     </div>
                     <div className="order-crm-record__actions" role="group" aria-label="Patient record actions">
-                      <button type="button" className="btn btn-sm" onClick={openSelectedLedger}>Open ledger</button>
-                      <button type="button" className="btn btn-primary btn-sm" onClick={() => openPharmacyOnOverview(selectedRegisterPatient.organisationId, 'identity')}>Manage pharmacy</button>
+                      <button type="button" className="btn btn-sm" onClick={openSelectedLedger}>Open Ledger</button>
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => openPharmacyOnOverview(selectedRegisterPatient.organisationId, 'identity')}>Manage Pharmacy</button>
                     </div>
                   </div>
                 </header>
@@ -2833,12 +2833,12 @@ export default function AdminPortal() {
                         <span>{selectedIntake ? `Came in through ${selectedIntake.source}` : selectedCrm ? 'Patient record' : 'Register entry'}</span>
                       </div>
                       <div className="pharmacy-summary__metric">
-                        <small>Last recorded</small>
+                        <small>Last Recorded</small>
                         <strong>{selectedRegisterPatient.date ? formatUkDayDate(londonDateKey(selectedRegisterPatient.date) ?? '') : 'None'}</strong>
                         <span>Latest change on the record</span>
                       </div>
                       <div className="pharmacy-summary__metric">
-                        <small>Referral fees</small>
+                        <small>Referral Fees</small>
                         <strong>{financeReady ? referralFeeFormatter.format(selectedFeeTotal) : '…'}</strong>
                         <span>{firstDispenseFees.length} × £50 · {annualFees.length} × £40</span>
                       </div>
@@ -2956,7 +2956,7 @@ export default function AdminPortal() {
                       icon={PoundSterling}
                       title={financeReady ? referralFeeFormatter.format(selectedFeeTotal) : 'Loading'}
                       subtitle="First collected dispense £50 · each active anniversary £40"
-                      tag={<button type="button" className="btn btn-sm" onClick={openSelectedLedger}>Open ledger</button>}
+                      tag={<button type="button" className="btn btn-sm" onClick={openSelectedLedger}>Open Ledger</button>}
                     >
                       {selectedFees.length === 0 ? (
                         <p className="admin-intake-note">No fees yet. The first one accrues when the patient collects their first dispense.</p>
@@ -2965,7 +2965,7 @@ export default function AdminPortal() {
                           {selectedFees.map(event => (
                             <li key={event.id}>
                               <span>
-                                <strong>{event.kind === 'new-referral' ? 'First collected dispense' : event.anniversary ? `Annual fee · year ${event.anniversary}` : 'Annual patient fee'}</strong>
+                                <strong>{event.kind === 'new-referral' ? 'First Collected Dispense' : event.anniversary ? `Annual Fee · year ${event.anniversary}` : 'Annual Patient Fee'}</strong>
                                 <small>{event.occurredAt.toLocaleDateString('en-GB', { timeZone: 'Europe/London' })} · {event.pharmacyName}</small>
                               </span>
                               <b>{referralFeeFormatter.format(event.amount)}</b>
@@ -3016,7 +3016,7 @@ export default function AdminPortal() {
     const selectedPharmacy = selectedFinancePatient
       ? state.organisations.find(organisation => organisation.id === selectedFinancePatient.organisationId)
       : null;
-    const periodLabel = financePeriod === 'month' ? financeMonth : financePeriod === 'year' ? financeYear : 'All time';
+    const periodLabel = financePeriod === 'month' ? financeMonth : financePeriod === 'year' ? financeYear : 'All Time';
     // The next £40 falls on the next anniversary of the first collected dispense.
     const selectedFirstEver = selectedFinancePatient
       ? referralFeeEvents.find(event => event.patientKey === selectedFinancePatient.key && event.kind === 'new-referral')?.occurredAt ?? null
@@ -3039,7 +3039,7 @@ export default function AdminPortal() {
             <article className="order-crm-metric">
               <span className="order-crm-metric__icon"><PoundSterling size={16} /></span>
               <span>
-                <small>Total accrued</small>
+                <small>Total Accrued</small>
                 <strong>{financeReady ? referralFeeFormatter.format(totalAccrued) : 'Loading'}</strong>
                 <em>{filteredReferralFeeEvents.length} fee event{filteredReferralFeeEvents.length === 1 ? '' : 's'} · {periodLabel}</em>
               </span>
@@ -3047,7 +3047,7 @@ export default function AdminPortal() {
             <article className="order-crm-metric">
               <span className="order-crm-metric__icon"><TrendingUp size={16} /></span>
               <span>
-                <small>First dispenses</small>
+                <small>First Dispenses</small>
                 <strong>{financeReady ? referralFeeFormatter.format(newReferralEvents.reduce((sum, event) => sum + event.amount, 0)) : 'Loading'}</strong>
                 <em>{newReferralEvents.length} × £50</em>
               </span>
@@ -3055,7 +3055,7 @@ export default function AdminPortal() {
             <article className="order-crm-metric">
               <span className="order-crm-metric__icon"><CheckCircle2 size={16} /></span>
               <span>
-                <small>Annual fees</small>
+                <small>Annual Fees</small>
                 <strong>{financeReady ? referralFeeFormatter.format(annualEvents.reduce((sum, event) => sum + event.amount, 0)) : 'Loading'}</strong>
                 <em>{annualEvents.length} × £40</em>
               </span>
@@ -3063,7 +3063,7 @@ export default function AdminPortal() {
             <article className="order-crm-metric">
               <span className="order-crm-metric__icon"><Users size={16} /></span>
               <span>
-                <small>Earning patients</small>
+                <small>Earning Patients</small>
                 <strong>{patientsWithFees}</strong>
                 <em>Patients with accrued fees in this period</em>
               </span>
@@ -3088,7 +3088,7 @@ export default function AdminPortal() {
             <label className="admin-filter-bar__select">
               <span className="sr-only">Pharmacy</span>
               <select id="finance-pharmacy" className="input" value={financeOrganisationId} onChange={event => setFinanceOrganisationId(event.target.value)} aria-label="Filter by pharmacy">
-                <option value="all">All pharmacies</option>
+                <option value="all">All Pharmacies</option>
                 {state.organisations.filter(organisation => !isTrainingDirectoryPharmacy(organisation)).map(organisation => <option value={organisation.id} key={organisation.id}>{organisation.tradingName}</option>)}
               </select>
             </label>
@@ -3098,7 +3098,7 @@ export default function AdminPortal() {
           </div>
           <div className="order-crm-filters" role="group" aria-label="Reporting period">
             {([
-              { id: 'all' as const, label: 'All time' },
+              { id: 'all' as const, label: 'All Time' },
               { id: 'month' as const, label: 'Month' },
               { id: 'year' as const, label: 'Year' },
             ]).map(period => (
@@ -3134,7 +3134,7 @@ export default function AdminPortal() {
           <div className="banner banner-amber" role="alert">
             <AlertCircle size={16} />
             <span><strong>Referral finance is temporarily unavailable</strong><small>{adminFinanceError}</small></span>
-            <button className="btn btn-sm" type="button" onClick={() => setAdminFinanceRefresh(value => value + 1)}>Try again</button>
+            <button className="btn btn-sm" type="button" onClick={() => setAdminFinanceRefresh(value => value + 1)}>Try Again</button>
           </div>
         ) : null}
 
@@ -3149,7 +3149,7 @@ export default function AdminPortal() {
         ) : null}
 
         <div className="order-crm-workspace">
-          <aside className="order-crm-list" aria-label="Earning patients">
+          <aside className="order-crm-list" aria-label="Earning Patients">
             <header>
               <span><small>Ledger</small><strong>{adminFinanceLoading && !financeReady ? 'Loading' : `${visibleFinancePatients.length} patient${visibleFinancePatients.length === 1 ? '' : 's'}`}</strong></span>
             </header>
@@ -3217,7 +3217,7 @@ export default function AdminPortal() {
                   </div>
                   <div className="order-crm-record__toolbar">
                     <div className="order-crm-record__value">
-                      <small>Accrued this period</small>
+                      <small>Accrued This Period</small>
                       <strong>{referralFeeFormatter.format(selectedFinancePatient.total)}</strong>
                       <span className="order-crm-record__opened">{selectedFinanceEvents.length} event{selectedFinanceEvents.length === 1 ? '' : 's'} · {periodLabel}</span>
                     </div>
@@ -3235,9 +3235,9 @@ export default function AdminPortal() {
                           setView('patients');
                         }}
                       >
-                        Open register
+                        Open Register
                       </button>
-                      <button type="button" className="btn btn-primary btn-sm" onClick={() => openPharmacyOnOverview(selectedFinancePatient.organisationId, 'identity')}>Manage pharmacy</button>
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => openPharmacyOnOverview(selectedFinancePatient.organisationId, 'identity')}>Manage Pharmacy</button>
                     </div>
                   </div>
                 </header>
@@ -3245,17 +3245,17 @@ export default function AdminPortal() {
                 <div className="patient-crm-detail__body pharmacy-dashboard admin-intake-record">
                   <div className="pharmacy-summary__metrics admin-patient-glance">
                     <div className="pharmacy-summary__metric">
-                      <small>First dispense</small>
+                      <small>First Dispense</small>
                       <strong>{referralFeeFormatter.format(selectedFirst.reduce((sum, event) => sum + event.amount, 0))}</strong>
                       <span>{selectedFirst.length ? `Collected ${formatUkDayDate(londonDateKey(selectedFirst[0]!.occurredAt) ?? '')}` : 'Not in this period'}</span>
                     </div>
                     <div className="pharmacy-summary__metric">
-                      <small>Annual fees</small>
+                      <small>Annual Fees</small>
                       <strong>{referralFeeFormatter.format(selectedAnnual.reduce((sum, event) => sum + event.amount, 0))}</strong>
                       <span>{selectedAnnual.length} × £40</span>
                     </div>
                     <div className="pharmacy-summary__metric">
-                      <small>Next anniversary</small>
+                      <small>Next Anniversary</small>
                       <strong>{selectedNextAnniversary ? formatUkDayDate(londonDateKey(selectedNextAnniversary) ?? '') : 'None'}</strong>
                       <span>{selectedNextAnniversary ? '£40 if still active' : 'No first dispense in view'}</span>
                     </div>
@@ -3266,7 +3266,7 @@ export default function AdminPortal() {
                     </div>
                   </div>
 
-                  <RecordCard icon={PoundSterling} title="Fee events" subtitle="Newest first" tag={<span className="order-stage-pill order-tone--paid">{referralFeeFormatter.format(selectedFinancePatient.total)}</span>}>
+                  <RecordCard icon={PoundSterling} title="Fee Events" subtitle="Newest first" tag={<span className="order-stage-pill order-tone--paid">{referralFeeFormatter.format(selectedFinancePatient.total)}</span>}>
                     {selectedFinanceEvents.length === 0 ? (
                       <p className="admin-intake-note">No fee events remain for this patient after the current filters.</p>
                     ) : (
@@ -3275,7 +3275,7 @@ export default function AdminPortal() {
                           <li key={event.id} className={event.kind === 'new-referral' ? 'is-first' : 'is-annual'}>
                             <i aria-hidden="true" />
                             <span>
-                              <strong>{event.kind === 'new-referral' ? 'First collected dispense' : event.anniversary ? `Annual fee · year ${event.anniversary}` : 'Annual patient fee'}</strong>
+                              <strong>{event.kind === 'new-referral' ? 'First Collected Dispense' : event.anniversary ? `Annual Fee · year ${event.anniversary}` : 'Annual Patient Fee'}</strong>
                               <small>{event.occurredAt.toLocaleDateString('en-GB', { timeZone: 'Europe/London', day: 'numeric', month: 'short', year: 'numeric' })} · {event.pharmacyName}</small>
                             </span>
                             <b>{referralFeeFormatter.format(event.amount)}</b>
@@ -3308,18 +3308,18 @@ export default function AdminPortal() {
   };
 
   const pageMeta: Record<AdminView, { title: string }> = {
-    overview: { title: 'Portfolio overview' },
-    referrals: { title: 'HHH patient intake and referral' },
-    patients: { title: 'Patients and pharmacy attribution' },
-    finance: { title: 'HHH referral finance' },
+    overview: { title: 'Portfolio Overview' },
+    referrals: { title: 'HHH Patient Intake and Referral' },
+    patients: { title: 'Patients and Pharmacy Attribution' },
+    finance: { title: 'HHH Referral Finance' },
   };
 
   return (
     <div className={`app-shell admin-shell unified-admin-shell admin-view-${view}`}>
-      <a className="skip-link" href="#admin-main-content">Skip to main content</a>
+      <a className="skip-link" href="#admin-main-content">Skip to Main Content</a>
       <AdminHeader view={view} pending={pendingAdminDecisions} freshIntake={freshIntakeCount} pharmacyRequests={pharmacyRequests.pending.length} setView={next => { setView(next); setQuery(''); }} onViewAdmins={() => { setAdminDialogFocus('list'); setShowAdminDialog(true); }} />
       <div className="app-main">
-        <WorkspacePageHeader summary={<div ref={setHeaderSummary} className="admin-header-summary" />} section="HHH operations" context={pageMeta[view].title} title={pageMeta[view].title} commandLabel="Find anything" onSectionClick={() => { setView('overview'); setQuery(''); }} backAction={view !== 'overview' ? { label: 'Return to pharmacies', onClick: () => { setView('overview'); setQuery(''); } } : undefined} contextControl={<div className="header-context"><span>Access</span><span className="tenant-status tenant-status--live">Admin</span></div>} />
+        <WorkspacePageHeader summary={<div ref={setHeaderSummary} className="admin-header-summary" />} section="HHH Operations" context={pageMeta[view].title} title={pageMeta[view].title} commandLabel="Find Anything" onSectionClick={() => { setView('overview'); setQuery(''); }} backAction={view !== 'overview' ? { label: 'Return to Pharmacies', onClick: () => { setView('overview'); setQuery(''); } } : undefined} contextControl={<div className="header-context"><span>Access</span><span className="tenant-status tenant-status--live">Admin</span></div>} />
         <div id="admin-main-content" className="page-container admin-content" tabIndex={-1}>
           {view === 'overview' && renderOverview()}
           {view === 'referrals' && renderReferrals()}
@@ -3334,7 +3334,7 @@ export default function AdminPortal() {
         <div className="drawer-backdrop admin-onboarding-backdrop" role="presentation">
           <aside className="drawer admin-referral-drawer" role="dialog" aria-modal="true" aria-labelledby="referral-action-title">
             <div className="drawer-header">
-              <div><p className="section-label">Patient referral</p><h2 id="referral-action-title">{referralDialog.action === 'records' ? 'Log call and records check' : referralDialog.action === 'complete' ? 'Complete referral' : referralDialog.action === 'decline' ? 'Decline referral' : referralDialog.action === 'reason' ? 'Review pharmacy-facing reason' : 'Send patient email'}</h2></div>
+              <div><p className="section-label">Patient Referral</p><h2 id="referral-action-title">{referralDialog.action === 'records' ? 'Log Call and Records Check' : referralDialog.action === 'complete' ? 'Complete Referral' : referralDialog.action === 'decline' ? 'Decline Referral' : referralDialog.action === 'reason' ? 'Review Pharmacy-Facing Reason' : 'Send Patient Email'}</h2></div>
               <button className="icon-btn" disabled={referralBusy} onClick={() => setReferralDialog(null)} aria-label="Close"><X size={18} /></button>
             </div>
             <div className="drawer-body onboarding-form">
@@ -3343,7 +3343,7 @@ export default function AdminPortal() {
               {referralDialog.action !== 'email' && referralDialog.action !== 'reason' && <label>{referralDialog.action === 'records' ? 'Call / records-check notes' : 'Internal HHH decision notes'}<textarea className="input" rows={6} maxLength={2000} value={referralNotes} onChange={event => setReferralNotes(event.target.value)} placeholder="Record the operational outcome without attaching health records." /></label>}
               {referralDialog.action === 'reason' && <div className="banner banner-amber"><AlertCircle size={15} /><span><strong>Current pharmacy display</strong><small>{pharmacyDecisionReason(state.submissions.find(item => item.id === referralDialog.id)!)}</small></span></div>}
               {referralError && <div className="banner banner-red" role="alert"><AlertCircle size={16} /> {referralError}</div>}
-              <div className="drawer-actions">{referralDialog.action === 'reason' && <button type="button" className="btn btn-danger" disabled={referralBusy} onClick={() => void runReferralAction(true)}>Redact to fallback</button>}<button type="button" className="btn" disabled={referralBusy} onClick={() => setReferralDialog(null)}>Cancel</button><button type="button" className={`btn ${referralDialog.action === 'decline' ? 'btn-danger' : 'btn-primary'}`} disabled={referralBusy || (referralDialog.action === 'records' && !referralNotes.trim()) || ((referralDialog.action === 'decline' || referralDialog.action === 'reason') && referralPharmacyReason.trim().length < 3)} onClick={() => void runReferralAction()}>{referralBusy ? 'Saving…' : referralDialog.action === 'records' ? 'Save check' : referralDialog.action === 'complete' ? 'Complete referral' : referralDialog.action === 'decline' ? 'Record decline' : referralDialog.action === 'reason' ? 'Save pharmacy reason' : 'Queue patient email'}</button></div>
+              <div className="drawer-actions">{referralDialog.action === 'reason' && <button type="button" className="btn btn-danger" disabled={referralBusy} onClick={() => void runReferralAction(true)}>Redact to Fallback</button>}<button type="button" className="btn" disabled={referralBusy} onClick={() => setReferralDialog(null)}>Cancel</button><button type="button" className={`btn ${referralDialog.action === 'decline' ? 'btn-danger' : 'btn-primary'}`} disabled={referralBusy || (referralDialog.action === 'records' && !referralNotes.trim()) || ((referralDialog.action === 'decline' || referralDialog.action === 'reason') && referralPharmacyReason.trim().length < 3)} onClick={() => void runReferralAction()}>{referralBusy ? 'Saving…' : referralDialog.action === 'records' ? 'Save Check' : referralDialog.action === 'complete' ? 'Complete Referral' : referralDialog.action === 'decline' ? 'Record Decline' : referralDialog.action === 'reason' ? 'Save Pharmacy Reason' : 'Queue Patient Email'}</button></div>
             </div>
           </aside>
         </div>

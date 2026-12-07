@@ -280,7 +280,7 @@ export default function ManualPrescriptionEditor({
       {view !== 'formulary' ? (
         <div className="manual-rx-details">
           <header className="manual-rx-details__header">
-            <span><small>Manual transcription</small><strong>Complete only what is printed on the prescription</strong></span>
+            <span><small>Manual Transcription</small><strong>Complete only what is printed on the prescription</strong></span>
             <small>Patient details come from the approved patient selected in Step 1.</small>
           </header>
 
@@ -310,7 +310,7 @@ export default function ManualPrescriptionEditor({
                 onChange={issueDate => onMetadataChange('issueDate', issueDate)}
                 action={prescription.serialInherited && onUnlockInheritedSerial ? (
                   <button type="button" className="btn btn-secondary btn-sm" onClick={onUnlockInheritedSerial}>
-                    Use a different serial
+                    Use a Different Serial
                   </button>
                 ) : null}
               />
@@ -347,7 +347,7 @@ export default function ManualPrescriptionEditor({
       {view !== 'details' ? <section className="manual-rx-medicines">
         {hideSelectedList ? null : <section className="manual-rx-selected">
           <header className="manual-rx-section-heading">
-            <span><small>Section 3</small><strong>Selected medicines</strong><em>Set pack quantities for every medicine printed on the prescription.</em></span>
+            <span><small>Section 3</small><strong>Selected Medicines</strong><em>Set pack quantities for every medicine printed on the prescription.</em></span>
             <span className="manual-rx-section-count">{prescription.items.length} selected</span>
           </header>
 
@@ -375,12 +375,12 @@ export default function ManualPrescriptionEditor({
 
                   <div className="manual-pack-card__body">
                     <div className="manual-pack-fact">
-                      <span><Package size={15} /><small>Supplier pack size</small></span>
+                      <span><Package size={15} /><small>Supplier Pack Size</small></span>
                       <strong>{packSize ?? '—'} {packUnit}</strong>
                     </div>
 
                     <div className="manual-pack-quantity">
-                      <small>Packs to order</small>
+                      <small>Packs to Order</small>
                       <div className="manual-pack-stepper" aria-label={`Packs of ${item.name}`}>
                         <button type="button" aria-label={`Reduce packs of ${item.name}`} disabled={item.qty <= 1} onClick={() => updatePackQuantity(item, item.qty - 1)}><Minus size={14} /></button>
                         <span><strong>{item.qty}</strong><small>{item.qty === 1 ? 'pack' : 'packs'}</small></span>
@@ -391,8 +391,8 @@ export default function ManualPrescriptionEditor({
                     <dl className="manual-pack-pricing">
                       <div><dt>{PATIENT_PRICE_LABEL}</dt><dd>{money(item.retail)}</dd></div>
                       <div><dt>{WHOLESALE_LABEL}</dt><dd>{item.cost === null ? 'Quote required' : money(wholesaleTotal!)}</dd><small>{item.cost === null ? 'Returned on quote' : `${money(item.cost)} / pack`}</small></div>
-                      <div className={contribution !== null && contribution < 0 ? 'is-negative' : marginToneClass(margin)}><dt>Gross margin</dt><dd>{formatMargin(contribution, patientTotal)}</dd></div>
-                      <div className="manual-pack-pricing__total"><dt>Patient total</dt><dd>{money(patientTotal)}</dd><small>{item.qty} × {money(item.retail)}</small></div>
+                      <div className={contribution !== null && contribution < 0 ? 'is-negative' : marginToneClass(margin)}><dt>Gross Margin</dt><dd>{formatMargin(contribution, patientTotal)}</dd></div>
+                      <div className="manual-pack-pricing__total"><dt>Patient Total</dt><dd>{money(patientTotal)}</dd><small>{item.qty} × {money(item.retail)}</small></div>
                     </dl>
                   </div>
                 </article>

@@ -32,11 +32,11 @@ export default function DraftBasketSheet({
         onClick={onToggle}
       >
         <span>
-          <small>{progress.basketIsProvisional ? 'Provisional basket' : 'Review order'}</small>
+          <small>{progress.basketIsProvisional ? 'Provisional Basket' : 'Review Order'}</small>
           <strong>
             {progress.basketIsProvisional
               ? `${draftBasketCount} medicine${draftBasketCount === 1 ? '' : 's'} queued`
-              : `${draftBasketCount} medicine${draftBasketCount === 1 ? '' : 's'} · ${draftBasketTotal == null ? 'Quote pending' : money(draftBasketTotal)}`}
+              : `${draftBasketCount} medicine${draftBasketCount === 1 ? '' : 's'} · ${draftBasketTotal == null ? 'Quote Pending' : money(draftBasketTotal)}`}
           </strong>
         </span>
         <span className="rx-basket-sheet__hint">{open ? 'Hide' : 'Show'}{open ? <ChevronDown size={16} /> : <ChevronUp size={16} />}</span>

@@ -69,7 +69,14 @@ export type SettingsSection =
 
 type NavItem = { id: SettingsSection; label: string; keys: OnboardingContentKey[]; copy?: EditableEmailCode };
 
-const copyItem = (code: EditableEmailCode): NavItem => ({ id: `copy:${code}`, label: (EMAIL_COPY_SPECS[code] as EmailCopySpec).name, keys: [], copy: code });
+const SMALL_WORDS = new Set(['a', 'an', 'the', 'and', 'but', 'or', 'nor', 'for', 'to', 'of', 'in', 'on', 'at', 'by', 'as', 'per', 'via', 'vs', 'be', 'is', 'are', 'with', 'from']);
+/** Email names come from the server in sentence case; the menu shows them in Title Case. */
+const titleCaseLabel = (text: string) => text.split(' ').map((word, index, words) => {
+  const core = word.replace(/^[(]+|[),]+$/g, '');
+  if (index > 0 && index < words.length - 1 && SMALL_WORDS.has(core.toLowerCase())) return word.toLowerCase();
+  return word.replace(/(^|[(-])([a-z])/g, (_match, lead: string, letter: string) => lead + letter.toUpperCase());
+}).join(' ');
+const copyItem = (code: EditableEmailCode): NavItem => ({ id: `copy:${code}`, label: titleCaseLabel((EMAIL_COPY_SPECS[code] as EmailCopySpec).name), keys: [], copy: code });
 const copyItems = (group: EmailCopySpec['group']) => (Object.keys(EMAIL_COPY_SPECS) as EditableEmailCode[])
   .filter(code => (EMAIL_COPY_SPECS[code] as EmailCopySpec).group === group)
   .map(copyItem);
@@ -77,44 +84,44 @@ const copyItems = (group: EmailCopySpec['group']) => (Object.keys(EMAIL_COPY_SPE
 /** Every email the platform sends, and the pages a pharmacy sees while it waits. */
 const NAV: Array<{ group: string; items: NavItem[] }> = [
   {
-    group: 'Pharmacy pages',
+    group: 'Pharmacy Pages',
     items: [
-      { id: 'awaitingPage', label: 'Awaiting activation page', keys: ['awaitingPage'] },
-      { id: 'holdPage', label: 'Hold page', keys: ['holdPage'] },
+      { id: 'awaitingPage', label: 'Awaiting Activation Page', keys: ['awaitingPage'] },
+      { id: 'holdPage', label: 'Hold Page', keys: ['holdPage'] },
     ],
   },
   {
-    group: 'Partner onboarding emails',
+    group: 'Partner Onboarding Emails',
     items: [
-      { id: 'email:sent', label: 'Application sent', keys: ['sent'] },
-      { id: 'email:activation', label: 'Ready to try', keys: ['activation'] },
-      { id: 'email:hold', label: 'On hold', keys: ['hold'] },
+      { id: 'email:sent', label: 'Application Sent', keys: ['sent'] },
+      { id: 'email:activation', label: 'Ready to Try', keys: ['activation'] },
+      { id: 'email:hold', label: 'On Hold', keys: ['hold'] },
       { id: 'email:live', label: 'Live', keys: ['live'] },
       { id: 'email:curaleafApplication', label: 'Application to Curaleaf', keys: ['curaleafApplication'] },
     ],
   },
-  { group: 'Patient emails', items: copyItems('patient') },
-  { group: 'Pharmacy emails', items: copyItems('pharmacy') },
-  { group: 'Staff sign-in emails', items: copyItems('staff') },
+  { group: 'Patient Emails', items: copyItems('patient') },
+  { group: 'Pharmacy Emails', items: copyItems('pharmacy') },
+  { group: 'Staff Sign-In Emails', items: copyItems('staff') },
   {
-    group: 'Admin emails',
-    items: [...copyItems('admin'), { id: 'worldpayWording', label: 'Worldpay application (WP-01)', keys: [] }],
+    group: 'Admin Emails',
+    items: [...copyItems('admin'), { id: 'worldpayWording', label: 'Worldpay Application (WP-01)', keys: [] }],
   },
   {
     group: 'Worldpay',
     items: [
       { id: 'worldpay', label: 'Applications', keys: [] },
-      { id: 'worldpayWording', label: 'Emails and wording', keys: [] },
+      { id: 'worldpayWording', label: 'Emails and Wording', keys: [] },
     ],
   },
   {
     group: 'Setup',
     items: [
-      { id: 'demo', label: 'Demo pharmacies', keys: [] },
-      { id: 'addresses', label: 'Addresses and links', keys: ['addresses', 'links'] },
-      { id: 'subprocessors', label: 'Sub-processors', keys: ['subprocessors'] },
+      { id: 'demo', label: 'Demo Pharmacies', keys: [] },
+      { id: 'addresses', label: 'Addresses and Links', keys: ['addresses', 'links'] },
+      { id: 'subprocessors', label: 'Sub-Processors', keys: ['subprocessors'] },
       { id: 'terms', label: 'Partner Terms', keys: [] },
-      { id: 'packs', label: 'Content packs', keys: [] },
+      { id: 'packs', label: 'Content Packs', keys: [] },
     ],
   },
 ];
@@ -144,26 +151,26 @@ const SAMPLE_FIELDS: Record<string, string> = {
 
 /** The preview's switches: each picks the flags one real situation would send. */
 type OnboardingScenario = { label: string; options: Array<{ label: string; flags: string[] }> };
-const WORLDPAY: OnboardingScenario = { label: 'Worldpay', options: [{ label: 'Not applied', flags: ['no worldpay'] }, { label: 'Applied', flags: ['worldpay submitted'] }] };
+const WORLDPAY: OnboardingScenario = { label: 'Worldpay', options: [{ label: 'Not Applied', flags: ['no worldpay'] }, { label: 'Applied', flags: ['worldpay submitted'] }] };
 const SCENARIOS: Record<OnboardingEmailKind, OnboardingScenario[]> = {
-  sent: [WORLDPAY, { label: 'Partner Terms', options: [{ label: 'Accepted', flags: ['terms accepted'] }, { label: 'Not asked (switched off)', flags: [] }] }],
+  sent: [WORLDPAY, { label: 'Partner Terms', options: [{ label: 'Accepted', flags: ['terms accepted'] }, { label: 'Not Asked (Switched Off)', flags: [] }] }],
   curaleafApplication: [],
-  activation: [{ label: 'Training link', options: [{ label: 'Set', flags: ['training link'] }, { label: 'Not set', flags: ['no training link'] }] }, WORLDPAY],
+  activation: [{ label: 'Training Link', options: [{ label: 'Set', flags: ['training link'] }, { label: 'Not Set', flags: ['no training link'] }] }, WORLDPAY],
   hold: [
     {
       label: 'Reason',
       options: [
-        { label: 'A · Existing customer', flags: ['existing curaleaf customer'] },
-        { label: 'B · More information', flags: ['more information needed'] },
-        { label: 'C · Curaleaf declined', flags: ['curaleaf declined'] },
+        { label: 'A · Existing Customer', flags: ['existing curaleaf customer'] },
+        { label: 'B · More Information', flags: ['more information needed'] },
+        { label: 'C · Curaleaf Declined', flags: ['curaleaf declined'] },
       ],
     },
-    { label: 'Worldpay', options: [{ label: 'Not applied', flags: [] }, { label: 'Applied', flags: ['worldpay submitted'] }] },
+    { label: 'Worldpay', options: [{ label: 'Not Applied', flags: [] }, { label: 'Applied', flags: ['worldpay submitted'] }] },
   ],
   live: [
-    { label: 'Card payments', options: [{ label: 'Not set up', flags: ['worldpay not validated'] }, { label: 'Set up', flags: ['worldpay validated'] }] },
-    { label: 'Required items', options: [{ label: 'Open', flags: ['required outstanding'] }, { label: 'All done', flags: [] }] },
-    { label: 'Optional items', options: [{ label: 'Open', flags: ['optional outstanding'] }, { label: 'All done', flags: [] }] },
+    { label: 'Card Payments', options: [{ label: 'Not Set Up', flags: ['worldpay not validated'] }, { label: 'Set Up', flags: ['worldpay validated'] }] },
+    { label: 'Required Items', options: [{ label: 'Open', flags: ['required outstanding'] }, { label: 'All Done', flags: [] }] },
+    { label: 'Optional Items', options: [{ label: 'Open', flags: ['optional outstanding'] }, { label: 'All Done', flags: [] }] },
   ],
 };
 
@@ -202,7 +209,7 @@ function SubprocessorsEditor({ value, onChange }: { value: Subprocessors; onChan
   const updated = value.updatedAt ? new Date(value.updatedAt) : null;
   return (
     <div className="onb-settings__form">
-      <h3>Sub-processors</h3>
+      <h3>Sub-Processors</h3>
       <p className="onb-settings__when">
         The list pharmacies see from “Sub-processors” in the portal’s menu footer. It appears only while Published is on.
         {updated && !Number.isNaN(updated.getTime()) ? ` Last saved ${updated.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.` : ' Not saved yet.'}
@@ -226,7 +233,7 @@ function SubprocessorsEditor({ value, onChange }: { value: Subprocessors; onChan
         disabled={value.entries.length >= 50}
         onClick={() => onChange({ ...value, entries: [...value.entries, { name: '', purpose: '', dataLocation: '' }] })}
       >
-        Add a sub-processor
+        Add a Sub-Processor
       </button>
     </div>
   );
@@ -449,12 +456,12 @@ type CopySlots = Partial<Record<EmailCopySlot, string>>;
 
 /** The preview's switches for emails with more than one version. */
 const COPY_SCENARIOS: Partial<Record<EditableEmailCode, Scenario<Record<string, string | number>>[]>> = {
-  patient_enquiry_declined: [{ label: 'Version', options: [{ label: 'Not eligible', value: { variant: 'declined' } }, { label: 'Missing information', value: { variant: 'incomplete' } }, { label: 'Withdrawn', value: { variant: 'withdrawn' } }] }],
-  patient_ready_for_collection: [{ label: 'Packs', options: [{ label: 'All ready', value: {} }, { label: 'Part ready', value: { partialReady: 'true', readyPacks: 2, totalPacks: 3 } }] }],
-  pharmacy_order_cancelled: [{ label: 'Purchase order', options: [{ label: 'Known', value: {} }, { label: 'Not known', value: { purchaseOrderId: '' } }] }],
+  patient_enquiry_declined: [{ label: 'Version', options: [{ label: 'Not Eligible', value: { variant: 'declined' } }, { label: 'Missing Information', value: { variant: 'incomplete' } }, { label: 'Withdrawn', value: { variant: 'withdrawn' } }] }],
+  patient_ready_for_collection: [{ label: 'Packs', options: [{ label: 'All Ready', value: {} }, { label: 'Part Ready', value: { partialReady: 'true', readyPacks: 2, totalPacks: 3 } }] }],
+  pharmacy_order_cancelled: [{ label: 'Purchase Order', options: [{ label: 'Known', value: {} }, { label: 'Not Known', value: { purchaseOrderId: '' } }] }],
   pharmacy_order_dispatched: [{ label: 'Summary', options: [{ label: 'From Curaleaf', value: {} }, { label: 'None', value: { summary: '' } }] }],
   pharmacy_collection_completed: [{ label: 'Summary', options: [{ label: 'Given', value: {} }, { label: 'None', value: { summary: '' } }] }],
-  pharmacy_staff_invite: [{ label: 'Invite for', options: [{ label: 'A pharmacy', value: {} }, { label: 'An HHH admin', value: { pharmacyName: '' } }] }],
+  pharmacy_staff_invite: [{ label: 'Invite For', options: [{ label: 'A Pharmacy', value: {} }, { label: 'An HHH Admin', value: { pharmacyName: '' } }] }],
 };
 
 /** Local preview only (no API): what merge fields show in the sketch. */
@@ -768,7 +775,7 @@ export function OnboardingSettings({ open, section: requested, onClose }: { open
     const dirty = keys.some(isDirty);
     return (
       <div className={`onb-settings__savebar${dirty ? ' is-dirty' : ''}`}>
-        <span>{dirty ? 'Unsaved changes' : notice ?? 'Saved. Changes apply to the next email sent or page shown.'}</span>
+        <span>{dirty ? 'Unsaved Changes' : notice ?? 'Saved. Changes apply to the next email sent or page shown.'}</span>
         {dirty ? <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => revert(keys)}>Undo</button> : null}
         <button
           type="button"
@@ -791,7 +798,7 @@ export function OnboardingSettings({ open, section: requested, onClose }: { open
     if (section.startsWith('copy:')) {
       const code = section.slice('copy:'.length) as EditableEmailCode;
       if (!copySaved) {
-        return copyError ? <button type="button" className="btn btn-sm" onClick={load}>Try again</button> : <p className="wpa-muted">Loading…</p>;
+        return copyError ? <button type="button" className="btn btn-sm" onClick={load}>Try Again</button> : <p className="wpa-muted">Loading…</p>;
       }
       const value = copyDraft[code] ?? fullCopy(code, copySaved);
       const dirty = copyDirty(code);
@@ -811,7 +818,7 @@ export function OnboardingSettings({ open, section: requested, onClose }: { open
             }}
           />
           <div className={`onb-settings__savebar${dirty ? ' is-dirty' : ''}`}>
-            <span>{dirty ? 'Unsaved changes' : notice ?? (editedCount ? 'Saved. The next email sent uses this wording.' : 'This email uses its original wording.')}</span>
+            <span>{dirty ? 'Unsaved Changes' : notice ?? (editedCount ? 'Saved. The next email sent uses this wording.' : 'This email uses its original wording.')}</span>
             {dirty ? <button type="button" className="btn btn-sm" disabled={copyBusy} onClick={() => undoCopy(code)}>Undo</button> : null}
             <button type="button" className="btn btn-primary btn-sm" disabled={copyBusy || !dirty} onClick={() => void saveCopy(code)}>{copyBusy ? 'Saving…' : 'Save'}</button>
           </div>
@@ -819,7 +826,7 @@ export function OnboardingSettings({ open, section: requested, onClose }: { open
       );
     }
     if (!view || !draft) {
-      return error ? <button type="button" className="btn btn-sm" onClick={load}>Try again</button> : <p className="wpa-muted">Loading…</p>;
+      return error ? <button type="button" className="btn btn-sm" onClick={load}>Try Again</button> : <p className="wpa-muted">Loading…</p>;
     }
     if (section.startsWith('email:')) {
       const kind = section.slice('email:'.length) as OnboardingEmailKind;
@@ -834,7 +841,7 @@ export function OnboardingSettings({ open, section: requested, onClose }: { open
       return (
         <>
           <AwaitingPageEditor value={draft.awaitingPage} onChange={next => set('awaitingPage', next)} />
-          {saveBar(['awaitingPage'], 'Awaiting activation page')}
+          {saveBar(['awaitingPage'], 'Awaiting Activation Page')}
         </>
       );
     }
@@ -842,7 +849,7 @@ export function OnboardingSettings({ open, section: requested, onClose }: { open
       return (
         <>
           <HoldPageEditor value={draft.holdPage} onChange={next => set('holdPage', next)} />
-          {saveBar(['holdPage'], 'Hold page')}
+          {saveBar(['holdPage'], 'Hold Page')}
         </>
       );
     }
@@ -851,17 +858,17 @@ export function OnboardingSettings({ open, section: requested, onClose }: { open
       return (
         <>
           <div className="onb-settings__form">
-            <h3>Sending addresses</h3>
+            <h3>Sending Addresses</h3>
             <p className="onb-settings__when">The mailboxes replies reach. Both must be monitored.</p>
             <label className="wpa-field"><span className="wpa-field__label">Pharmacy Reply-To</span><input className="input" type="email" value={addresses.pharmacyReplyTo} onChange={event => set('addresses', { ...addresses, pharmacyReplyTo: event.target.value })} /><span className="wpa-field__hint">From and Reply-To on every email to the pharmacy.</span></label>
             <label className="wpa-field"><span className="wpa-field__label">Curaleaf Reply-To</span><input className="input" type="email" value={addresses.curaleafReplyTo} onChange={event => set('addresses', { ...addresses, curaleafReplyTo: event.target.value })} /><span className="wpa-field__hint">Reply-To on the application to Curaleaf: their queries come back here.</span></label>
             <label className="wpa-field"><span className="wpa-field__label">Sender name</span><input className="input" value={addresses.displayName} onChange={event => set('addresses', { ...addresses, displayName: event.target.value })} /></label>
             <h3>Training booking link</h3>
             <label className="wpa-field"><span className="wpa-field__label">Link</span><input className="input" type="url" value={links.trainingBookingUrl} placeholder="https://" onChange={event => set('links', { ...links, trainingBookingUrl: event.target.value })} /><span className="wpa-field__hint">Used in the Ready to try email and the go-live checklist’s “Book a training session” link. Leave blank to leave both out.</span></label>
-            <h3>Privacy Notice address</h3>
+            <h3>Privacy Notice Address</h3>
             <label className="wpa-field"><span className="wpa-field__label">Link</span><input className="input" type="url" value={links.privacyNoticeUrl} placeholder="https://" onChange={event => set('links', { ...links, privacyNoticeUrl: event.target.value })} /><span className="wpa-field__hint">Shown as “Privacy Notice” in the pharmacy portal’s menu footer. Leave blank to leave the link out.</span></label>
           </div>
-          {saveBar(['addresses', 'links'], 'Addresses and links')}
+          {saveBar(['addresses', 'links'], 'Addresses and Links')}
         </>
       );
     }
@@ -869,7 +876,7 @@ export function OnboardingSettings({ open, section: requested, onClose }: { open
       return (
         <>
           <SubprocessorsEditor value={draft.subprocessors} onChange={next => set('subprocessors', next)} />
-          {saveBar(['subprocessors'], 'Sub-processors')}
+          {saveBar(['subprocessors'], 'Sub-Processors')}
         </>
       );
     }
@@ -890,7 +897,7 @@ export function OnboardingSettings({ open, section: requested, onClose }: { open
           <h2 id={titleId}>Onboarding settings</h2>
           <label className="onb-settings__search">
             <Search size={14} aria-hidden="true" />
-            <input type="search" value={filter} onChange={event => setFilter(event.target.value)} placeholder="Find an email or page" aria-label="Find an email or page" />
+            <input type="search" value={filter} onChange={event => setFilter(event.target.value)} placeholder="Find an Email or Page" aria-label="Find an Email or Page" />
           </label>
           {NAV.map(group => {
             const needle = filter.trim().toLowerCase();
@@ -907,7 +914,7 @@ export function OnboardingSettings({ open, section: requested, onClose }: { open
                   onClick={() => go(entry.id)}
                 >
                   {entry.label}
-                  {entry.keys.some(isDirty) || (entry.copy && copyDirty(entry.copy)) ? <i className="onb-settings__dot" aria-label="Unsaved changes" /> : null}
+                  {entry.keys.some(isDirty) || (entry.copy && copyDirty(entry.copy)) ? <i className="onb-settings__dot" aria-label="Unsaved Changes" /> : null}
                   {!entry.keys.some(isDirty) && entry.copy && !copyDirty(entry.copy) && copySaved?.[entry.copy] ? <i className="onb-settings__edited-mark" title="Edited wording in use">Edited</i> : null}
                 </button>
               ))}

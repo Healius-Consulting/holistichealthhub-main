@@ -59,20 +59,20 @@ export function FinanceTrendChart({ rows, range, today, periodLabel, formatPence
   const zero = y(0);
   const labelEvery = Math.max(1, Math.ceil(buckets.length / Math.max(3, Math.floor(plotW / 58))));
   const hovered = hover == null ? null : buckets[hover] ?? null;
-  const by = unit === 'day' ? 'By day' : unit === 'week' ? 'By week' : 'By month';
+  const by = unit === 'day' ? 'By Day' : unit === 'week' ? 'By Week' : 'By Month';
 
   return (
     <section className="fee-chart finance-trend" aria-labelledby="finance-trend-title">
       <header className="fee-chart__head">
         <div>
-          <h3 id="finance-trend-title">Revenue and gross profit</h3>
+          <h3 id="finance-trend-title">Revenue and Gross Profit</h3>
           <small>{by} · {periodLabel}</small>
         </div>
         <ul className="fee-chart__legend" aria-label="Legend">
           <li><i className="fee-chart__swatch is-first" aria-hidden="true" />Revenue</li>
-          <li><i className="fee-chart__swatch is-annual" aria-hidden="true" />Gross profit</li>
+          <li><i className="fee-chart__swatch is-annual" aria-hidden="true" />Gross Profit</li>
         </ul>
-        <button type="button" className="btn btn-sm" aria-pressed={asTable} onClick={() => setAsTable(value => !value)}>{asTable ? 'Show chart' : 'Show table'}</button>
+        <button type="button" className="btn btn-sm" aria-pressed={asTable} onClick={() => setAsTable(value => !value)}>{asTable ? 'Show Chart' : 'Show Table'}</button>
       </header>
 
       {!anything ? (
@@ -80,7 +80,7 @@ export function FinanceTrendChart({ rows, range, today, periodLabel, formatPence
       ) : asTable ? (
         <div className="fee-chart__table">
           <table>
-            <thead><tr><th scope="col">{unit === 'day' ? 'Day' : unit === 'week' ? 'Week' : 'Month'}</th><th scope="col">Orders</th><th scope="col">Revenue</th><th scope="col">Gross profit</th></tr></thead>
+            <thead><tr><th scope="col">{unit === 'day' ? 'Day' : unit === 'week' ? 'Week' : 'Month'}</th><th scope="col">Orders</th><th scope="col">Revenue</th><th scope="col">Gross Profit</th></tr></thead>
             <tbody>
               {buckets.filter(bucket => bucket.orders || bucket.revenuePence || bucket.grossProfitPence).map(bucket => (
                 <tr key={bucket.key}>
@@ -136,9 +136,9 @@ export function FinanceTrendChart({ rows, range, today, periodLabel, formatPence
             <div className="fee-chart__tip" style={{ left: `${Math.min(Math.max(pad.left + slot * (hover! + 0.5), 110), width - 110)}px` }} role="status">
               <strong>{hovered.long}</strong>
               <span><i className="fee-chart__swatch is-first" aria-hidden="true" />Revenue <b>{formatPence(hovered.revenuePence)}</b></span>
-              <span><i className="fee-chart__swatch is-annual" aria-hidden="true" />Gross profit <b>{formatPence(hovered.grossProfitPence)}</b></span>
-              <span className="fee-chart__tip-total">Paid orders <b>{hovered.orders}</b></span>
-              {hovered.uncosted ? <span>Awaiting cost <b>{hovered.uncosted}</b></span> : null}
+              <span><i className="fee-chart__swatch is-annual" aria-hidden="true" />Gross Profit <b>{formatPence(hovered.grossProfitPence)}</b></span>
+              <span className="fee-chart__tip-total">Paid Orders <b>{hovered.orders}</b></span>
+              {hovered.uncosted ? <span>Awaiting Cost <b>{hovered.uncosted}</b></span> : null}
             </div>
           ) : null}
         </div>

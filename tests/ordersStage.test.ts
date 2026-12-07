@@ -121,9 +121,9 @@ test('mixed ready and in-flight prescriptions prioritise collectable packs', () 
   } as PatientOrder;
   assert.equal(orderStage(order).stage, 'ready');
   assert.deepEqual(orderFulfilmentHeadline(order), {
-    label: 'Split fulfilment',
+    label: 'Split Fulfilment',
     mixedPrescriptions: true,
-    prescriptionSummaries: ['Prescription 1: Awaiting Lab Acceptance', 'Prescription 2: Ready To Collect', 'Prescription 3: Out for Delivery'],
+    prescriptionSummaries: ['Prescription 1: Awaiting Lab Acceptance', 'Prescription 2: Ready to Collect', 'Prescription 3: Out for Delivery'],
   });
 });
 
@@ -147,7 +147,7 @@ test('order header uses one stable prescription stage and reserves split deliver
       fulfilmentLines: [{ productId: 'p1', ordered: 3, shipped: 1, received: 0, remaining: 2, collected: 0, requested: 3, sent: null, supplierReportedOrdered: 3, allocated: 1, returned: 0, backordered: true, quantityMismatch: false }],
     }],
   } as PatientOrder;
-  assert.equal(orderFulfilmentHeadline(splitDelivery)?.label, 'Split delivery');
+  assert.equal(orderFulfilmentHeadline(splitDelivery)?.label, 'Split Delivery');
 
   const complete = {
     date: new Date(),

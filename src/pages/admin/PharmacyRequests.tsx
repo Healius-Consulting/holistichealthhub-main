@@ -90,7 +90,7 @@ export function PharmacyRequestRow({
   onSelect: () => void;
 }) {
   const tone = requestTone(request.status);
-  const worldpayLabel = worldpaySubmittedAt ? 'Worldpay form sent' : 'Worldpay form not sent';
+  const worldpayLabel = worldpaySubmittedAt ? 'Worldpay Form Sent' : 'Worldpay Form Not Sent';
   return (
     <button
       type="button"
@@ -281,24 +281,24 @@ export function PharmacyRequestRecord({
           <header><h3 id="admin-request-forms">Forms</h3></header>
           <ul>
             <li className="pharmacy-summary__row">
-              <span className="pharmacy-summary__label">Curaleaf account</span>
+              <span className="pharmacy-summary__label">Curaleaf Account</span>
               <span className="pharmacy-summary__value">
                 <span className="pharmacy-summary__state is-ok">Received</span>
                 <small>{formatRequestDate(request.createdAt)} · signed by {request.signatureName}</small>
               </span>
               <button type="button" className="btn btn-sm" disabled={busy !== null} aria-pressed={preview?.kind === 'filled-form'} onClick={() => void showFile('filled-form')}>
-                <FileText size={13} /> {preview?.kind === 'filled-form' ? 'Hide form' : busy === 'filled-form' ? 'Opening…' : 'View form'}
+                <FileText size={13} /> {preview?.kind === 'filled-form' ? 'Hide Form' : busy === 'filled-form' ? 'Opening…' : 'View Form'}
               </button>
             </li>
             <li className="pharmacy-summary__row">
-              <span className="pharmacy-summary__label">CBPM declaration</span>
+              <span className="pharmacy-summary__label">CBPM Declaration</span>
               <span className="pharmacy-summary__value">
-                <span className={`pharmacy-summary__state ${declaration ? 'is-ok' : 'is-off'}`}>{declaration ? 'Declared' : 'Not required'}</span>
+                <span className={`pharmacy-summary__state ${declaration ? 'is-ok' : 'is-off'}`}>{declaration ? 'Declared' : 'Not Required'}</span>
                 <small>{declaration ?? CBPM_NOT_REQUIRED}</small>
               </span>
               {declaration ? (
                 <button type="button" className="btn btn-sm" disabled={busy !== null} aria-pressed={preview?.kind === 'cbpm-declaration'} onClick={() => void showFile('cbpm-declaration')}>
-                  <FileText size={13} /> {preview?.kind === 'cbpm-declaration' ? 'Hide declaration' : busy === 'cbpm-declaration' ? 'Opening…' : 'View'}
+                  <FileText size={13} /> {preview?.kind === 'cbpm-declaration' ? 'Hide Declaration' : busy === 'cbpm-declaration' ? 'Opening…' : 'View'}
                 </button>
               ) : <span aria-hidden="true" />}
             </li>
@@ -306,7 +306,7 @@ export function PharmacyRequestRecord({
               <span className="pharmacy-summary__label">Partner Terms</span>
               <span className="pharmacy-summary__value">
                 <span className={`pharmacy-summary__state ${terms ? (terms.nameMatchesPharmsmart === false ? 'is-wait' : 'is-ok') : 'is-off'}`}>
-                  {terms ? (terms.nameMatchesPharmsmart === false ? 'Accepted, name differs' : 'Accepted') : termsOn ? 'Not accepted' : 'Not required yet'}
+                  {terms ? (terms.nameMatchesPharmsmart === false ? 'Accepted, Name Differs' : 'Accepted') : termsOn ? 'Not Accepted' : 'Not Required Yet'}
                 </span>
                 <small>{terms
                   ? `${formatRequestDate(terms.acceptedAt)} · signed by ${terms.signerName} · version ${terms.termsVersion}`
@@ -319,20 +319,20 @@ export function PharmacyRequestRecord({
             <li className="pharmacy-summary__row">
               <span className="pharmacy-summary__label">Worldpay</span>
               <span className="pharmacy-summary__value">
-                <span className={`pharmacy-summary__state ${worldpaySubmittedAt ? 'is-ok' : 'is-off'}`}>{worldpaySubmittedAt ? 'Sent' : 'Not sent'}</span>
+                <span className={`pharmacy-summary__state ${worldpaySubmittedAt ? 'is-ok' : 'is-off'}`}>{worldpaySubmittedAt ? 'Sent' : 'Not Sent'}</span>
                 <small>{worldpaySubmittedAt ? `${formatRequestDate(worldpaySubmittedAt)} · emailed as a PDF, not stored` : 'Sent by the pharmacy from the onboarding page'}</small>
               </span>
               <span aria-hidden="true" />
             </li>
             <li className="pharmacy-summary__row">
-              <span className="pharmacy-summary__label">CD licence</span>
+              <span className="pharmacy-summary__label">CD Licence</span>
               <span className="pharmacy-summary__value">
-                <span className={`pharmacy-summary__state ${request.licenceFilename ? 'is-ok' : 'is-off'}`}>{request.licenceFilename ? 'Uploaded' : 'Not given'}</span>
+                <span className={`pharmacy-summary__state ${request.licenceFilename ? 'is-ok' : 'is-off'}`}>{request.licenceFilename ? 'Uploaded' : 'Not Given'}</span>
                 <small>{request.licenceFilename || 'Optional on the form'}</small>
               </span>
               {request.licenceFilename ? (
                 <button type="button" className="btn btn-sm" disabled={busy !== null} aria-pressed={preview?.kind === 'licence'} onClick={() => void showFile('licence')}>
-                  <FileText size={13} /> {preview?.kind === 'licence' ? 'Hide licence' : 'View licence'}
+                  <FileText size={13} /> {preview?.kind === 'licence' ? 'Hide Licence' : 'View Licence'}
                 </button>
               ) : <span aria-hidden="true" />}
             </li>
@@ -351,7 +351,7 @@ export function PharmacyRequestRecord({
 
         {terms ? (
           <section className="pharmacy-summary__card" aria-labelledby="admin-request-terms">
-            <header><h3 id="admin-request-terms">Partner Terms acceptance</h3></header>
+            <header><h3 id="admin-request-terms">Partner Terms Acceptance</h3></header>
             {terms.nameMatchesPharmsmart === false ? (
               <p className="banner banner-amber" role="status">
                 <AlertCircle size={14} aria-hidden="true" /> The signer's name does not match the superintendent or manager PharmSmart holds for this pharmacy. Check they can accept for {terms.registeredCompanyName} before activating.
@@ -378,7 +378,7 @@ export function PharmacyRequestRecord({
         ) : null}
 
         <section className="pharmacy-summary__card" aria-labelledby="admin-request-details">
-          <header><h3 id="admin-request-details">Application details</h3></header>
+          <header><h3 id="admin-request-details">Application Details</h3></header>
           <dl className="admin-request-details">
             {([
               ['Pharmacy name', request.pharmacyName],

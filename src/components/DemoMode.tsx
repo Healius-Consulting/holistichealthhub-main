@@ -49,13 +49,13 @@ export function DemoModeBanner() {
       <span>You’re in demo mode — nothing here is real</span>
       <div className="demo-mode-banner__actions">
         <button type="button" className="btn btn-sm" onClick={() => replayWorkspaceTour()}>
-          <Compass size={13} aria-hidden="true" /> Take the tour
+          <Compass size={13} aria-hidden="true" /> Take the Tour
         </button>
         <button type="button" className="btn btn-sm" onClick={reset}>
-          <RotateCcw size={13} aria-hidden="true" /> Reset demo
+          <RotateCcw size={13} aria-hidden="true" /> Reset Demo
         </button>
         <button type="button" className="btn btn-primary btn-sm" onClick={returnToLive}>
-          <LogIn size={13} aria-hidden="true" /> Return to live
+          <LogIn size={13} aria-hidden="true" /> Return to Live
         </button>
       </div>
     </div>

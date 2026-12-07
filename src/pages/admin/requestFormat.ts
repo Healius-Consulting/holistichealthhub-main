@@ -18,9 +18,9 @@ export function requestTone(status: PharmacyOnboardingRequestView['status']) {
 }
 
 export function requestStatusLabel(status: PharmacyOnboardingRequestView['status']) {
-  if (status === 'on_hold') return 'On hold';
+  if (status === 'on_hold') return 'On Hold';
   if (status === 'activated') return 'Activated';
-  return 'New request';
+  return 'New Request';
 }
 
 /**

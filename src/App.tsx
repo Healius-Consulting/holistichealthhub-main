@@ -150,8 +150,8 @@ function SessionExpiryNotice() {
         <strong id="session-expiry-title">Your secure session is about to lock</strong>
         <span id="session-expiry-description">Continue only if you are still actively using this pharmacy workspace.</span>
       </div>
-      <button ref={stayButton} type="button" className="btn btn-primary btn-sm" onClick={() => void continueSession()}>Stay signed in</button>
-      <button type="button" className="btn btn-sm" onClick={() => void signOutStaff()}>Sign out</button>
+      <button ref={stayButton} type="button" className="btn btn-primary btn-sm" onClick={() => void continueSession()}>Stay Signed In</button>
+      <button type="button" className="btn btn-sm" onClick={() => void signOutStaff()}>Sign Out</button>
     </section>
   );
 }
@@ -321,7 +321,7 @@ function StaffWorkspace() {
 
   return (
     <div className="app-shell" style={tenantStyle}>
-      <a className="skip-link" href="#pharmacy-main-content">Skip to main content</a>
+      <a className="skip-link" href="#pharmacy-main-content">Skip to Main Content</a>
       <Navigation />
       <div className="app-main">
         <Header />

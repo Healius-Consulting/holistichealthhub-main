@@ -86,7 +86,7 @@ export default function Step2PrescriptionPanel({
         <div className="section-heading" style={{ margin: 0 }}>
           <div>
             <p className="section-label">Step 2 · Prescription</p>
-            <h3><FileText size={17} /> Authenticate the prescription</h3>
+            <h3><FileText size={17} /> Authenticate the Prescription</h3>
           </div>
         </div>
       </header>
@@ -101,7 +101,7 @@ export default function Step2PrescriptionPanel({
               <FileScan size={15} /><span><strong>Scan Curaleaf QR</strong><small>Then upload the prescription with a clear barcode</small></span>
             </button>
             <button type="button" aria-pressed={routeChosen && selectedRx.entryMode === 'manual'} onClick={() => onChooseRoute('manual')}>
-              <Pencil size={15} /><span><strong>Enter details manually</strong><small>Then upload the signed copy and type the fields</small></span>
+              <Pencil size={15} /><span><strong>Enter Details Manually</strong><small>Then upload the signed copy and type the fields</small></span>
             </button>
           </div>
           {confirmingRouteSwitch ? (
@@ -112,8 +112,8 @@ export default function Step2PrescriptionPanel({
                 <small>This clears the current upload and prescription details. Medicines already chosen will also be removed.</small>
               </span>
               <div>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={onCancelRouteSwitch}>Keep current route</button>
-                <button type="button" className="btn btn-danger btn-sm" onClick={() => onApplyRouteSwitch(confirmingRouteSwitch)}>Switch route</button>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={onCancelRouteSwitch}>Keep Current Route</button>
+                <button type="button" className="btn btn-danger btn-sm" onClick={() => onApplyRouteSwitch(confirmingRouteSwitch)}>Switch Route</button>
               </div>
             </div>
           ) : null}
@@ -133,7 +133,7 @@ export default function Step2PrescriptionPanel({
             {(isLocalPreview || workspaceMode === 'training') && selectedRx.entryMode === 'clinic' ? (
               <button type="button" className={`rx-document-control${selectedRx.clinicScanId ? ' uploaded' : ''}`} onClick={onSyntheticScan}>
                 {selectedRx.clinicScanId ? <CheckCircle size={18} /> : <FileScan size={18} />}
-                <span><strong>{selectedRx.clinicScanId ? 'Synthetic Clinic barcode verified' : 'Use synthetic Clinic barcode'}</strong><small>Isolated local training fixture · nothing is uploaded or sent</small></span>
+                <span><strong>{selectedRx.clinicScanId ? 'Synthetic Clinic Barcode Verified' : 'Use Synthetic Clinic Barcode'}</strong><small>Isolated local training fixture · nothing is uploaded or sent</small></span>
               </button>
             ) : (
               <>
@@ -144,24 +144,24 @@ export default function Step2PrescriptionPanel({
                 <label className={`rx-document-control${selectedRx.copyFileName ? ' uploaded' : ''}${copyAttached ? ' is-attached' : ''}${readingRxId === selectedRx.id ? ' scanning' : ''}${redactionConfirmed ? '' : ' is-locked'}`}>
                   <input className="sr-only" type="file" accept={PRESCRIPTION_FILE_ACCEPT} disabled={copyAttached || uploadingRxId !== null || !redactionConfirmed} onChange={event => { const file = event.target.files?.[0]; event.currentTarget.value = ''; if (file) { setRedactionConfirmedRxId(null); onAttachFile(file); } }} />
                   {selectedRx.clinicScanId ? <CheckCircle size={18} /> : readingRxId === selectedRx.id ? <RefreshCw size={18} className="spin" /> : copyAttached ? <CheckCircle size={18} /> : <Upload size={18} />}
-                  <span><strong>{uploadingRxId === selectedRx.id ? 'Uploading securely…' : readingRxId === selectedRx.id ? 'Curaleaf is reading its barcode…' : selectedRx.copyFileName ?? (selectedRx.entryMode === 'manual' ? 'Attach signed prescription' : 'Attach barcode prescription')}</strong><small>{selectedRx.clinicScanId ? 'Barcode verified and linked to this prescription' : copyAttached ? 'Uploaded. Remove this copy to attach a different file.' : redactionConfirmed ? 'PDF, JPG or PNG · maximum 16 MB' : 'Tick the confirmation above to upload · PDF, JPG or PNG'}</small></span>
+                  <span><strong>{uploadingRxId === selectedRx.id ? 'Uploading securely…' : readingRxId === selectedRx.id ? 'Curaleaf is reading its barcode…' : selectedRx.copyFileName ?? (selectedRx.entryMode === 'manual' ? 'Attach Signed Prescription' : 'Attach Barcode Prescription')}</strong><small>{selectedRx.clinicScanId ? 'Barcode verified and linked to this prescription' : copyAttached ? 'Uploaded. Remove this copy to attach a different file.' : redactionConfirmed ? 'PDF, JPG or PNG · maximum 16 MB' : 'Tick the confirmation above to upload · PDF, JPG or PNG'}</small></span>
                 </label>
               </>
             )}
             {selectedRx.entryMode === 'clinic' && isOpenPharmacyWorkspace(workspaceMode) && !isLocalPreview && selectedRx.fileId && !selectedRx.clinicScanId && readingRxId !== selectedRx.id ? (
-              <button type="button" className="btn btn-sm rx-scan-retry" onClick={onRetryBarcode}><RefreshCw size={13} /> Check barcode again</button>
+              <button type="button" className="btn btn-sm rx-scan-retry" onClick={onRetryBarcode}><RefreshCw size={13} /> Check Barcode Again</button>
             ) : null}
             {selectedRx.copyFileName ? (
               <div className="rx-document-actions">
                 <span>Remove this copy before uploading a replacement.</span>
-                <button type="button" className="btn btn-sm btn-danger" disabled={fileRemovalBusyRxId === selectedRx.id} onClick={onRequestRemoveFile}><Trash2 size={13} /> Remove copy</button>
+                <button type="button" className="btn btn-sm btn-danger" disabled={fileRemovalBusyRxId === selectedRx.id} onClick={onRequestRemoveFile}><Trash2 size={13} /> Remove Copy</button>
               </div>
             ) : null}
             {confirmingFileRemoveRxId === selectedRx.id ? (
               <div className="rx-prescription-cancel-confirm" role="alertdialog" aria-modal="true" aria-label={`Remove ${selectedRx.copyFileName}`}>
                 <AlertTriangle size={16} />
                 <span><strong>Remove {selectedRx.copyFileName}?</strong><small>The encrypted copy will be removed from this draft. You can then upload a replacement.</small></span>
-                <div><button type="button" className="btn btn-secondary btn-sm" onClick={onCancelRemoveFile}>Keep copy</button><button type="button" className="btn btn-danger btn-sm" disabled={fileRemovalBusyRxId === selectedRx.id} onClick={onConfirmRemoveFile}>{fileRemovalBusyRxId === selectedRx.id ? 'Removing…' : 'Remove copy'}</button></div>
+                <div><button type="button" className="btn btn-secondary btn-sm" onClick={onCancelRemoveFile}>Keep Copy</button><button type="button" className="btn btn-danger btn-sm" disabled={fileRemovalBusyRxId === selectedRx.id} onClick={onConfirmRemoveFile}>{fileRemovalBusyRxId === selectedRx.id ? 'Removing…' : 'Remove Copy'}</button></div>
               </div>
             ) : null}
             {selectedRx.entryMode === 'clinic' && scanError ? (
@@ -173,7 +173,7 @@ export default function Step2PrescriptionPanel({
         {showDetails ? (
           <div className={`rx-step2-section${rxSubStep === 'details' ? ' is-current' : ''}`}>
             {rxSubStep === 'details' ? <span className="rx-guided-active-indicator" aria-hidden="true" /> : null}
-            <p className="section-label">{selectedRx.entryMode === 'manual' ? 'Manual details' : 'Scan result'}</p>
+            <p className="section-label">{selectedRx.entryMode === 'manual' ? 'Manual Details' : 'Scan Result'}</p>
             {selectedRx.entryMode === 'manual' ? (
               <ManualPrescriptionEditor
                 view="details"
@@ -190,9 +190,9 @@ export default function Step2PrescriptionPanel({
               />
             ) : selectedRx.clinicScanId ? (
               <div className="rx-clinic-result" aria-label="Curaleaf verified prescription details">
-                <div className="rx-clinic-result__status"><ShieldCheck size={18} /><span><strong>{isLocalPreview ? 'Synthetic Curaleaf response' : 'Verified by Curaleaf'}</strong><small>{isLocalPreview ? 'Read-only local training fixture' : 'Read-only supplier record'} · {selectedRx.curaleafPrescriptionState}</small></span></div>
+                <div className="rx-clinic-result__status"><ShieldCheck size={18} /><span><strong>{isLocalPreview ? 'Synthetic Curaleaf Response' : 'Verified by Curaleaf'}</strong><small>{isLocalPreview ? 'Read-only local training fixture' : 'Read-only supplier record'} · {selectedRx.curaleafPrescriptionState}</small></span></div>
                 <dl>
-                  <div><dt>Prescription serial</dt><dd>{selectedRx.serialNumber}</dd></div>
+                  <div><dt>Prescription Serial</dt><dd>{selectedRx.serialNumber}</dd></div>
                   <div><dt>Prescriber</dt><dd>{selectedRx.prescriber}</dd></div>
                   <div><dt>Issued</dt><dd>{selectedRx.issueDate ? new Date(`${selectedRx.issueDate}T00:00:00`).toLocaleDateString('en-GB') : '—'}</dd></div>
                   <div><dt>Expires</dt><dd>{selectedRx.expiryDate ? new Date(`${selectedRx.expiryDate}T00:00:00`).toLocaleDateString('en-GB') : '—'}</dd></div>

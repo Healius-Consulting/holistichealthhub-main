@@ -166,10 +166,10 @@ export function LoginPrompts() {
         <footer className="terms-prompt__foot">
           <span />
           <span className="terms-prompt__actions">
-            <button type="button" className="btn btn-sm" onClick={logOut}><LogOut size={14} aria-hidden="true" /> Log out</button>
+            <button type="button" className="btn btn-sm" onClick={logOut}><LogOut size={14} aria-hidden="true" /> Log Out</button>
             {gate.phase === 'checking' ? null : (
               <button type="button" className="btn btn-primary btn-sm" onClick={() => { setGate({ phase: 'checking' }); setCheck(value => value + 1); void claim(); }}>
-                {gate.phase === 'waiting' ? 'Check again' : 'Try again'}
+                {gate.phase === 'waiting' ? 'Check Again' : 'Try Again'}
               </button>
             )}
           </span>

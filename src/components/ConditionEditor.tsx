@@ -83,7 +83,7 @@ export default function ConditionEditor({
                   onClick={() => setPrimary(id)}
                 >
                   <Star size={13} aria-hidden="true" />
-                  {id === primary ? 'Primary' : 'Set primary'}
+                  {id === primary ? 'Primary' : 'Set Primary'}
                 </button>
                 <button
                   type="button"
@@ -128,7 +128,7 @@ export default function ConditionEditor({
 
       <div className="condition-editor__actions">
         <button type="button" className="btn btn-primary btn-sm" disabled={!canSave} onClick={() => onSave(selected, primary)}>
-          <Check size={14} aria-hidden="true" /> {saving ? 'Saving…' : 'Save conditions'}
+          <Check size={14} aria-hidden="true" /> {saving ? 'Saving…' : 'Save Conditions'}
         </button>
         <button type="button" className="btn btn-secondary btn-sm" disabled={saving} onClick={onCancel}>Cancel</button>
       </div>

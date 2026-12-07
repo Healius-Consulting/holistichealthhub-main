@@ -53,10 +53,10 @@ export function rxRouteLabel(rx: Prescription) {
 }
 
 export function rxTabStatusLabel(status: RxTabStatus) {
-  if (status === 'ready') return 'ready';
-  if (status === 'needs copy') return 'needs copy';
-  if (status === 'needs details') return 'needs details';
-  return 'needs medicines';
+  if (status === 'ready') return 'Ready';
+  if (status === 'needs copy') return 'Needs Copy';
+  if (status === 'needs details') return 'Needs Details';
+  return 'Needs Medicines';
 }
 
 export function incompletePrescriptionPaymentGates(prescriptions: Prescription[]) {

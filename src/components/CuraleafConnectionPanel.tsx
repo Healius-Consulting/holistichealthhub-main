@@ -169,10 +169,10 @@ export default function CuraleafConnectionPanel({
   };
 
   const heading = connected
-    ? (onTest ? 'Curaleaf connected on test' : 'Curaleaf connected on live')
+    ? (onTest ? 'Curaleaf Connected on Test' : 'Curaleaf Connected on Live')
     : status?.configured
-      ? 'Curaleaf needs a key update'
-      : 'Enter this pharmacy’s Curaleaf credentials';
+      ? 'Curaleaf Needs a Key Update'
+      : 'Enter This Pharmacy’s Curaleaf Credentials';
 
   const hint = firstConnect
     ? 'Paste the customer ID and API key Curaleaf issued for this pharmacy. Test keys are fine while they are still onboarding.'
@@ -192,7 +192,7 @@ export default function CuraleafConnectionPanel({
         </span>
         {connected && onTest && !rotating ? (
           <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={toggleCredentialForm}>
-            Replace with live credentials
+            Replace with Live Credentials
           </button>
         ) : rotating ? (
           <button type="button" className="btn btn-sm" disabled={busy} onClick={toggleCredentialForm}>
@@ -217,7 +217,7 @@ export default function CuraleafConnectionPanel({
           <div><span>Customer ID</span><strong>{status.customerId ?? 'Not recorded'}</strong></div>
           {/* Null means the credential has never succeeded against Curaleaf — say that
               rather than printing today's date as if it had just been confirmed. */}
-          <div><span>Last confirmed</span><strong>{formatUkDateTime(status.checkedAt, 'Never confirmed')}</strong></div>
+          <div><span>Last Confirmed</span><strong>{formatUkDateTime(status.checkedAt, 'Never confirmed')}</strong></div>
         </div>
       ) : (
         <div className="empty-state">{busy ? 'Loading the connection status…' : 'Connection status unavailable.'}</div>
@@ -252,7 +252,7 @@ export default function CuraleafConnectionPanel({
           </label>
           <button type="button" className="btn btn-sm admin-curaleaf-connect__reveal" onClick={() => setShowSecrets(value => !value)}>
             {showSecrets ? <EyeOff size={13} /> : <Eye size={13} />}
-            {showSecrets ? 'Hide key' : 'Show while entering'}
+            {showSecrets ? 'Hide Key' : 'Show While Entering'}
           </button>
           {keyLooksShort ? <small className="admin-curaleaf-connect__error">The API key looks incomplete. Paste the full key Curaleaf issued.</small> : null}
           <button type="button" className="btn btn-primary" disabled={busy || !canSave} onClick={() => {
@@ -263,10 +263,10 @@ export default function CuraleafConnectionPanel({
             {busy
               ? 'Verifying with Curaleaf…'
               : replacingTestWithLive
-                ? 'Verify live credentials'
+                ? 'Verify Live Credentials'
                 : rotating
-                  ? 'Rotate and verify key'
-                  : 'Save and verify credentials'}
+                  ? 'Rotate and Verify Key'
+                  : 'Save and Verify Credentials'}
           </button>
         </div>
       ) : null}
@@ -274,11 +274,11 @@ export default function CuraleafConnectionPanel({
       <div className="admin-curaleaf-connect__actions">
         {connected && !onTest && !rotating ? (
           <button type="button" className="btn btn-sm" disabled={busy} onClick={toggleCredentialForm}>
-            <RefreshCw size={13} /> Rotate live key
+            <RefreshCw size={13} /> Rotate Live Key
           </button>
         ) : null}
         <button type="button" className="btn btn-sm" disabled={busy || !status} onClick={() => void refresh()}>
-          <RefreshCw size={13} className={busy ? 'spin' : ''} /> Refresh connection
+          <RefreshCw size={13} className={busy ? 'spin' : ''} /> Refresh Connection
         </button>
       </div>
 

@@ -28,7 +28,7 @@ function receiptPresentation(receipt: PublicPaymentReceiptResponse) {
   if (status === 'refunded' || (refunded > 0 && !partial)) {
     return {
       tone: 'refunded' as const,
-      title: 'Payment refunded',
+      title: 'Payment Refunded',
       summary: 'A refund has been completed for this payment. It can take a few working days to appear on the original payment method.',
       badge: 'Refunded',
     };
@@ -36,30 +36,30 @@ function receiptPresentation(receipt: PublicPaymentReceiptResponse) {
   if (partial) {
     return {
       tone: 'partial' as const,
-      title: 'Partially refunded',
+      title: 'Partially Refunded',
       summary: 'Part of this payment has been refunded. Any remaining balance stays with the original payment.',
-      badge: 'Partially refunded',
+      badge: 'Partially Refunded',
     };
   }
   if (status === 'paid') {
     return {
       tone: 'paid' as const,
-      title: 'Payment receipt',
+      title: 'Payment Receipt',
       summary: 'Your payment has cleared. Your pharmacy can continue preparing the prescription.',
-      badge: 'Paid & cleared',
+      badge: 'Paid & Cleared',
     };
   }
   if (status === 'failed' || status === 'cancelled' || status === 'expired') {
     return {
       tone: 'failed' as const,
-      title: 'Payment not completed',
+      title: 'Payment Not Completed',
       summary: 'This payment was not completed. If you were charged, contact your dispensing pharmacy with the receipt reference.',
-      badge: status === 'expired' ? 'Expired' : 'Not completed',
+      badge: status === 'expired' ? 'Expired' : 'Not Completed',
     };
   }
   return {
     tone: 'pending' as const,
-    title: 'Payment pending',
+    title: 'Payment Pending',
     summary: 'This payment is still being confirmed. Check again shortly, or contact your pharmacy if you need help.',
     badge: 'Pending',
   };
@@ -156,7 +156,7 @@ export default function PaymentReceipt() {
               </div>
               {receipt.orderNumber ? (
                 <div className="receipt-card-row">
-                  <span>Order reference</span>
+                  <span>Order Reference</span>
                   <code className="receipt-ref">{receipt.orderNumber}</code>
                 </div>
               ) : null}
@@ -168,7 +168,7 @@ export default function PaymentReceipt() {
               )) : null}
               {paidLabel ? (
                 <div className={`receipt-card-row${breakdown ? ' receipt-card-row--total' : ''}`}>
-                  <span>{breakdown ? 'Total' : 'Original amount'}</span>
+                  <span>{breakdown ? 'Total' : 'Original Amount'}</span>
                   <strong>{paidLabel}</strong>
                 </div>
               ) : null}
@@ -197,7 +197,7 @@ export default function PaymentReceipt() {
             <div className="payment-return-icon payment-return-icon--failed">
               <XCircle size={40} />
             </div>
-            <h2>{loadState === 'missing' ? 'Receipt not found' : 'Receipt unavailable'}</h2>
+            <h2>{loadState === 'missing' ? 'Receipt Not Found' : 'Receipt Unavailable'}</h2>
             <p className="payment-return-summary">
               {loadState === 'missing'
                 ? 'This receipt link is invalid or no longer available. Check the link in your email, or contact your pharmacy.'
@@ -206,7 +206,7 @@ export default function PaymentReceipt() {
             {loadState === 'error' ? (
               <div className="payment-return-actions">
                 <button type="button" className="btn btn-primary payment-retry-btn" onClick={() => setRetryNonce(current => current + 1)}>
-                  <RefreshCw size={14} /> Try again
+                  <RefreshCw size={14} /> Try Again
                 </button>
               </div>
             ) : null}

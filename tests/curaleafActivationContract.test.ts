@@ -13,6 +13,6 @@ test('a pharmacy goes live only when live Curaleaf credentials are saved, with n
   assert.doesNotMatch(adminPortal, /AdminGoLivePanel|flipPharmacyLive|goLiveOrganisation/);
   assert.match(adminPortal, /org\.curaleafEnvironment !== 'production'/);
   assert.match(activation, /Test credentials do not activate a pharmacy/);
-  assert.match(curaleafPanel, /Replace with live credentials/);
+  assert.match(curaleafPanel, /Replace with Live Credentials/);
   assert.match(curaleafPanel, /environment: 'PRODUCTION'/);
 });

@@ -64,7 +64,7 @@ export function useGoLiveChecklist() {
 }
 
 const SECTION_TITLES: Record<ChecklistSection, string> = { required: 'Required', optional: 'Optional' };
-const GROUP_TITLES = { platform_live: 'Platform live', service_live: 'Service live (self-declared)' } as const;
+const GROUP_TITLES = { platform_live: 'Platform Live', service_live: 'Service Live (Self-Declared)' } as const;
 
 function formatDate(value: string | null) {
   if (!value) return null;
@@ -138,7 +138,7 @@ function ItemRow({ item, saving, demo, onToggle, onOpenWorldpayForm, worldpayDra
       <span className="go-live-checklist__text">
         {item.kind === 'self'
           ? <label htmlFor={id}>{item.label}</label>
-          : <strong>{item.link === 'worldpay_form' && worldpayDraft ? 'Continue your Worldpay application' : item.label}</strong>}
+          : <strong>{item.link === 'worldpay_form' && worldpayDraft ? 'Continue Your Worldpay Application' : item.label}</strong>}
         {item.detail ? <ChecklistDetail detail={item.detail} trainingUrl={trainingUrl} onNavigate={onNavigate} /> : null}
         <small className="go-live-checklist__meta">
           Owner: {ownerLabel(item.owners)}
@@ -149,7 +149,7 @@ function ItemRow({ item, saving, demo, onToggle, onOpenWorldpayForm, worldpayDra
       {item.link === 'worldpay_form' ? (
         onOpenWorldpayForm && !demo ? (
           <button type="button" className="btn btn-sm" onClick={onOpenWorldpayForm}>
-            {worldpayDraft ? 'Continue' : 'Open form'} <ExternalLink size={12} aria-hidden="true" />
+            {worldpayDraft ? 'Continue' : 'Open Form'} <ExternalLink size={12} aria-hidden="true" />
           </button>
         ) : (
           <small className="go-live-checklist__hint">{demo ? 'Not sent from demo mode.' : 'Send it from the Onboarding page.'}</small>
@@ -297,15 +297,15 @@ export function GoLiveChecklistPrompt({ onOpenWorldpayForm }: { onOpenWorldpayFo
       <section className="go-live-prompt" role="dialog" aria-modal="true" aria-labelledby="go-live-prompt-title">
         <header>
           <div>
-            <h3 id="go-live-prompt-title">Go-live checklist</h3>
+            <h3 id="go-live-prompt-title">Go-Live Checklist</h3>
             <p>{checklist.percent}% done. Tick what your pharmacy has done; nothing on the platform waits on this list.</p>
           </div>
-          <button ref={closeButton} type="button" className="btn btn-sm" aria-label="Close the go-live checklist" onClick={dismiss}><X size={14} /></button>
+          <button ref={closeButton} type="button" className="btn btn-sm" aria-label="Close the Go-Live Checklist" onClick={dismiss}><X size={14} /></button>
         </header>
         {error ? <p className="go-live-checklist__error" role="alert">{error}</p> : null}
         <GoLiveChecklistView checklist={checklist} saving={saving} demo={demo} onToggle={(itemKey, done) => void toggle(itemKey, done)} onOpenWorldpayForm={onOpenWorldpayForm} onNavigate={() => setDismissed(true)} />
         <footer>
-          <button type="button" className="btn btn-primary btn-sm" onClick={dismiss}>Remind me next time</button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={dismiss}>Remind Me Next Time</button>
         </footer>
       </section>
     </div>

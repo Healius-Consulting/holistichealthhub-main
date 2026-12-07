@@ -30,7 +30,7 @@ const SHIPMENT_STATE_LABELS: Record<string, string> = {
   dispatched: 'Stock Shipped',
   partially_received: 'Part Stock Received',
   received: 'Stock Received',
-  ready_for_collection: 'Ready To Collect',
+  ready_for_collection: 'Ready to Collect',
   collected: 'Collected',
 };
 

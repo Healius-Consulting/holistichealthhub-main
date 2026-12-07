@@ -119,20 +119,20 @@ export function FeeChart({ events, period, month, year, formatMoney, now }: {
     <section className="fee-chart" aria-labelledby="fee-chart-title">
       <header className="fee-chart__head">
         <div>
-          <h3 id="fee-chart-title">Fees over time</h3>
+          <h3 id="fee-chart-title">Fees Over Time</h3>
           <small>{subtitle}</small>
         </div>
         <ul className="fee-chart__legend" aria-label="Legend">
-          <li><i className="fee-chart__swatch is-first" aria-hidden="true" />First dispenses <b>{formatMoney(firstTotal)}</b></li>
-          <li><i className="fee-chart__swatch is-annual" aria-hidden="true" />Annual fees <b>{formatMoney(annualTotal)}</b></li>
+          <li><i className="fee-chart__swatch is-first" aria-hidden="true" />First Dispenses <b>{formatMoney(firstTotal)}</b></li>
+          <li><i className="fee-chart__swatch is-annual" aria-hidden="true" />Annual Fees <b>{formatMoney(annualTotal)}</b></li>
         </ul>
-        <button type="button" className="btn btn-sm" aria-pressed={asTable} onClick={() => setAsTable(value => !value)}>{asTable ? 'Show chart' : 'Show table'}</button>
+        <button type="button" className="btn btn-sm" aria-pressed={asTable} onClick={() => setAsTable(value => !value)}>{asTable ? 'Show Chart' : 'Show Table'}</button>
       </header>
 
       {asTable ? (
         <div className="fee-chart__table">
           <table>
-            <thead><tr><th scope="col">Period</th><th scope="col">First dispenses</th><th scope="col">Annual fees</th><th scope="col">Total</th></tr></thead>
+            <thead><tr><th scope="col">Period</th><th scope="col">First Dispenses</th><th scope="col">Annual Fees</th><th scope="col">Total</th></tr></thead>
             <tbody>
               {buckets.filter(bucket => bucket.first || bucket.annual).map(bucket => (
                 <tr key={bucket.key}>
@@ -176,8 +176,8 @@ export function FeeChart({ events, period, month, year, formatMoney, now }: {
           {hovered ? (
             <div className="fee-chart__tip" style={{ left: `${Math.min(Math.max(pad.left + slot * (hover! + 0.5), 100), width - 100)}px` }} role="status">
               <strong>{hovered.long}</strong>
-              <span><i className="fee-chart__swatch is-first" aria-hidden="true" />First dispenses <b>{hovered.firstCount} · {formatMoney(hovered.first)}</b></span>
-              <span><i className="fee-chart__swatch is-annual" aria-hidden="true" />Annual fees <b>{hovered.annualCount} · {formatMoney(hovered.annual)}</b></span>
+              <span><i className="fee-chart__swatch is-first" aria-hidden="true" />First Dispenses <b>{hovered.firstCount} · {formatMoney(hovered.first)}</b></span>
+              <span><i className="fee-chart__swatch is-annual" aria-hidden="true" />Annual Fees <b>{hovered.annualCount} · {formatMoney(hovered.annual)}</b></span>
               <span className="fee-chart__tip-total">Total <b>{formatMoney(hovered.first + hovered.annual)}</b></span>
             </div>
           ) : null}

@@ -67,7 +67,7 @@ export default function WorkspaceNavigation<Key extends string>({
   exitAction,
   footerAction,
   links,
-  moreTitle = 'More workspace tools',
+  moreTitle = 'More Workspace Tools',
 }: WorkspaceNavigationProps<Key>) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   // Always collapsed on first paint. Hover, keyboard focus, or the pin button expand it.

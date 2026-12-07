@@ -17,7 +17,7 @@ interface WorkspacePageHeaderProps {
   summary?: ReactNode;
 }
 
-export default function WorkspacePageHeader({ section, context, title, contextControl, actions, identity, commandLabel = 'Quick find', onSectionClick, backAction, summary }: WorkspacePageHeaderProps) {
+export default function WorkspacePageHeader({ section, context, title, contextControl, actions, identity, commandLabel = 'Quick Find', onSectionClick, backAction, summary }: WorkspacePageHeaderProps) {
   const toolbar = (
     <div className="app-header__actions">
       {actions}

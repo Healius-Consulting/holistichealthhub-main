@@ -22,13 +22,13 @@ export const ONBOARDING_CONTACT = 'onboarding@holistichealthhub.live';
 export function applicationSteps(at: 'awaiting' | 'on_hold'): StatusStep[] {
   const held = at === 'on_hold';
   return [
-    { label: 'Application sent', detail: 'Your Curaleaf form and Partner Terms reached us.', state: 'done' },
+    { label: 'Application Sent', detail: 'Your Curaleaf form and Partner Terms reached us.', state: 'done' },
     {
-      label: 'Account set-up',
+      label: 'Account Set-Up',
       detail: held ? 'Paused while your application is on hold.' : 'Curaleaf Laboratories usually open new accounts in three to five days.',
       state: held ? 'paused' : 'current',
     },
-    { label: 'Ready to try', detail: 'We email you, and your team can explore the platform on example data.', state: 'todo' },
+    { label: 'Ready to Try', detail: 'We email you, and your team can explore the platform on example data.', state: 'todo' },
     { label: 'Live', detail: 'Ordering, card payments and your eligibility link switch on.', state: 'todo' },
   ];
 }
@@ -42,9 +42,9 @@ function StepMark({ state, index }: { state: StatusStep['state']; index: number 
 
 const STEP_STATE_LABEL: Record<StatusStep['state'], string> = {
   done: 'Done',
-  current: 'In progress',
-  paused: 'On hold',
-  todo: 'To come',
+  current: 'In Progress',
+  paused: 'On Hold',
+  todo: 'To Come',
 };
 
 export function OnboardingStatusPage({
@@ -123,7 +123,7 @@ export function OnboardingStatusPage({
           </div>
 
           <aside className="onb-status__aside" aria-label="Where your application is">
-            <h2>Your application</h2>
+            <h2>Your Application</h2>
             <ol className="onb-status__steps">
               {steps.map((step, index) => (
                 <li key={step.label} className={`is-${step.state}`}>

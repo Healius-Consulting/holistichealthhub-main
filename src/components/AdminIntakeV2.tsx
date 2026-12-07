@@ -38,12 +38,12 @@ const sameId = (left: string, right: string) => left.replaceAll('-', '').toLower
 const isWebsite = (record: V2EligibilityQueueItem) => record.sourceType === 'general_hhh_website';
 
 const REVIEW_META: Record<string, { label: string; tone: string }> = {
-  not_started: { label: 'Not started', tone: 'neutral' },
-  due: { label: 'Follow-up due', tone: 'warning' },
-  attempted: { label: 'Contact attempted', tone: 'warning' },
-  in_progress: { label: 'In progress', tone: 'curaleaf-review' },
-  completed: { label: 'Review complete', tone: 'paid' },
-  unable_to_contact: { label: 'Unable to contact', tone: 'danger' },
+  not_started: { label: 'Not Started', tone: 'neutral' },
+  due: { label: 'Follow-Up Due', tone: 'warning' },
+  attempted: { label: 'Contact Attempted', tone: 'warning' },
+  in_progress: { label: 'In Progress', tone: 'curaleaf-review' },
+  completed: { label: 'Review Complete', tone: 'paid' },
+  unable_to_contact: { label: 'Unable to Contact', tone: 'danger' },
 };
 
 const previewGeneral: V2EligibilityQueueItem = {
@@ -544,7 +544,7 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
       .sort((left, right) => Number(right.current) - Number(left.current) || Number(right.sameArea) - Number(left.sameArea) || left.name.localeCompare(right.name));
   }, [appState.organisations, candidateQuery, candidates, currentDestinationId, patientArea]);
   const canRefer = reviewComplete && destinationSaved;
-  const queueLabel = queueFilter === 'website' ? 'Website' : queueFilter === 'qr' ? 'QR links' : 'Intake queue';
+  const queueLabel = queueFilter === 'website' ? 'Website' : queueFilter === 'qr' ? 'QR Links' : 'Intake Queue';
   const chooseOutcome = (outcome: ReferralOutcome) => {
     setReferralOutcome(outcome);
     if (outcome === 'complete' || declineReason) return;
@@ -564,8 +564,8 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
         <div className="order-crm-summary__tiles">
           <SummaryMetric label="Open" value={String(allRecords.length)} detail="Enquiries awaiting HHH referral" icon={Inbox} tone="primary" />
           <SummaryMetric label="Website" value={String(general.length)} detail="Main HHH site forms" icon={Globe} tone="primary" />
-          <SummaryMetric label="QR links" value={String(referrals.length)} detail="Pharmacy dedicated links" icon={QrCode} tone="primary" />
-          <SummaryMetric label="In review" value={String(inProgressCount)} detail="Follow-up due or in progress" icon={ClipboardList} tone="warning" />
+          <SummaryMetric label="QR Links" value={String(referrals.length)} detail="Pharmacy dedicated links" icon={QrCode} tone="primary" />
+          <SummaryMetric label="In Review" value={String(inProgressCount)} detail="Follow-up due or in progress" icon={ClipboardList} tone="warning" />
         </div>
       </section>,
         summarySlot,
@@ -586,7 +586,7 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
           {([
             { key: 'all' as const, label: 'All', count: allRecords.length },
             { key: 'website' as const, label: 'Website', count: general.length },
-            { key: 'qr' as const, label: 'QR links', count: referrals.length },
+            { key: 'qr' as const, label: 'QR Links', count: referrals.length },
           ]).map(filter => (
             <button
               type="button"
@@ -620,8 +620,8 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
                 <div className="order-crm-empty"><CheckCircle2 size={26} /><strong>No patients waiting</strong><span>Try another filter or search term.</span></div>
               ) : queueFilter === 'all' ? (
                 <>
-                  <IntakeListGroup label="Main website" detail="holistichealthhub.live forms" records={websiteRows} selectedId={selected?.id ?? null} onSelect={record => void open(record)} />
-                  <IntakeListGroup label="QR links" detail="Pharmacy dedicated links" records={qrRows} selectedId={selected?.id ?? null} onSelect={record => void open(record)} />
+                  <IntakeListGroup label="Main Website" detail="holistichealthhub.live forms" records={websiteRows} selectedId={selected?.id ?? null} onSelect={record => void open(record)} />
+                  <IntakeListGroup label="QR Links" detail="Pharmacy dedicated links" records={qrRows} selectedId={selected?.id ?? null} onSelect={record => void open(record)} />
                 </>
               ) : (
                 filteredRecords.map(record => (
@@ -671,7 +671,7 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
                         <CopyButton text={destinationPharmacy.postcode} label="Pharmacy postcode" />
                       </span>
                     ) : null}
-                    <span className="order-crm-record__opened">{reviewComplete ? 'Review complete' : 'Review still open'}</span>
+                    <span className="order-crm-record__opened">{reviewComplete ? 'Review Complete' : 'Review Still Open'}</span>
                   </div>
                   <div className="order-crm-record__actions" role="group" aria-label="Enquiry actions">
                     <button type="button" className="btn btn-sm admin-decline-button" aria-expanded={withdrawOpen} onClick={() => setWithdrawOpen(value => !value)}>
@@ -691,7 +691,7 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
                     <textarea className="input" rows={2} value={withdrawNote} onChange={event => setWithdrawNote(event.target.value)} aria-label="Note, kept with the record" placeholder="Note, kept with the record (optional)" />
                     <div className="admin-request-decline__actions">
                       <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setWithdrawOpen(false)}>Cancel</button>
-                      <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={() => void recordWithdrawal()}>{busy ? 'Recording…' : 'Record withdrawal'}</button>
+                      <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={() => void recordWithdrawal()}>{busy ? 'Recording…' : 'Record Withdrawal'}</button>
                     </div>
                   </section>
                 ) : null}
@@ -709,11 +709,11 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
                           <li key={`${match.kind}:${match.id}`}>
                             <span className={`pill ${onboardingStatusPillClass(match.stage)}`}>{onboardingStatusLabel(match.stage)}</span>
                             <span>
-                              <strong>{match.kind === 'patient' ? 'Patient record' : 'Application'}{match.organisationName ? ` · ${match.organisationName}` : ''}</strong>
+                              <strong>{match.kind === 'patient' ? 'Patient Record' : 'Application'}{match.organisationName ? ` · ${match.organisationName}` : ''}</strong>
                               <small>{match.name} · last updated {shortDate(match.date)} · matched on {match.matchedOn === 'email' ? 'email address' : 'name and date of birth'}</small>
                             </span>
-                            {match.kind === 'patient' || !isOpenStage(match.stage) ? (onOpenRecord ? <button type="button" className="btn btn-sm" onClick={() => openDuplicate(match)}>View record</button> : null)
-                              : <button type="button" className="btn btn-sm" onClick={() => openDuplicate(match)}>Open in queue</button>}
+                            {match.kind === 'patient' || !isOpenStage(match.stage) ? (onOpenRecord ? <button type="button" className="btn btn-sm" onClick={() => openDuplicate(match)}>View Record</button> : null)
+                              : <button type="button" className="btn btn-sm" onClick={() => openDuplicate(match)}>Open in Queue</button>}
                           </li>
                         ))}
                       </ul>
@@ -769,9 +769,9 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
                   <h3 id="intake-heading-eligibility" className="pharmacy-dashboard__heading">Eligibility</h3>
                   <RecordCard
                     icon={ShieldAlert}
-                    title="Screening checks"
+                    title="Screening Checks"
                     subtitle="A flag does not decide the application. You do."
-                    tag={<span className={`order-stage-pill order-tone--${flaggedChecks.length ? 'warning' : 'paid'}`}>{flaggedChecks.length ? `${flaggedChecks.length} flag${flaggedChecks.length === 1 ? '' : 's'}` : 'All clear'}</span>}
+                    tag={<span className={`order-stage-pill order-tone--${flaggedChecks.length ? 'warning' : 'paid'}`}>{flaggedChecks.length ? `${flaggedChecks.length} flag${flaggedChecks.length === 1 ? '' : 's'}` : 'All Clear'}</span>}
                   >
                     <ul className="screening-checks">
                       {SCREENING_CHECKS.map(check => {
@@ -786,7 +786,7 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
                               {flagged ? <p>{check.guidance}</p> : null}
                             </span>
                             {flagged ? (
-                              <button type="button" className="btn btn-sm" onClick={() => declineForCheck(check.declineReason)}>Decline for this reason</button>
+                              <button type="button" className="btn btn-sm" onClick={() => declineForCheck(check.declineReason)}>Decline for This Reason</button>
                             ) : null}
                           </li>
                         );
@@ -798,7 +798,7 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
                     icon={Stethoscope}
                     title="Conditions"
                     subtitle={detailConditions.length ? `${detailConditions.length} from the patient’s form` : 'None given'}
-                    tag={editingConditions ? undefined : <button type="button" className="btn btn-sm" onClick={() => { setConditionError(null); setEditingConditions(true); }}><Pencil size={13} aria-hidden="true" /> Edit conditions</button>}
+                    tag={editingConditions ? undefined : <button type="button" className="btn btn-sm" onClick={() => { setConditionError(null); setEditingConditions(true); }}><Pencil size={13} aria-hidden="true" /> Edit Conditions</button>}
                   >
                     {editingConditions ? (
                       <ConditionEditor
@@ -826,7 +826,7 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
                       icon={Building2}
                       title={destinationPharmacy?.name ?? 'No pharmacy yet'}
                       subtitle={destinationPharmacy ? [destinationPharmacy.gphc ? `GPhC ${destinationPharmacy.gphc}` : null, destinationPharmacy.postcode].filter(Boolean).join(' · ') || 'GPhC and postcode not recorded' : 'Choose one to send the enquiry to'}
-                      tag={<span className={`order-stage-pill order-tone--${hasDestination ? 'paid' : 'warning'}`}>{hasDestination ? 'Saved' : 'Not saved'}</span>}
+                      tag={<span className={`order-stage-pill order-tone--${hasDestination ? 'paid' : 'warning'}`}>{hasDestination ? 'Saved' : 'Not Saved'}</span>}
                     >
                       <dl className="pharmacy-details__list">
                         {destinationPharmacy ? (
@@ -841,7 +841,7 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
                       </dl>
                       <p className="admin-intake-note">The pharmacy it is with can see this enquiry until you refer it or move it. {HOLISTIC_HEALTH_HUB_ALLOCATION_LABEL} is always available as a holding place.</p>
                     </RecordCard>
-                    <RecordCard icon={RefreshCw} title={hasDestination ? 'Move to another pharmacy' : 'Choose a pharmacy'} subtitle={`${candidateRows.length} of ${candidates.length} eligible${patientArea ? ` · ${patientArea} area first` : ''}`}>
+                    <RecordCard icon={RefreshCw} title={hasDestination ? 'Move to Another Pharmacy' : 'Choose a Pharmacy'} subtitle={`${candidateRows.length} of ${candidates.length} eligible${patientArea ? ` · ${patientArea} area first` : ''}`}>
                       <div className="admin-intake-form">
                         <div className="search-box admin-intake-picker__search">
                           <Search size={15} aria-hidden="true" />
@@ -865,8 +865,8 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
                                   <small>{[row.gphc ? `GPhC ${row.gphc}` : null, row.postcode].filter(Boolean).join(' · ') || 'GPhC and postcode not recorded'}</small>
                                 </span>
                                 <span className="admin-intake-picker__tags">
-                                  {row.current ? <span className="order-stage-pill order-tone--paid">Now with</span> : null}
-                                  {row.sameArea && !row.current ? <span className="order-stage-pill order-tone--curaleaf-review">Same area</span> : null}
+                                  {row.current ? <span className="order-stage-pill order-tone--paid">Now With</span> : null}
+                                  {row.sameArea && !row.current ? <span className="order-stage-pill order-tone--curaleaf-review">Same Area</span> : null}
                                   {row.kind ? <span className="order-stage-pill order-tone--neutral">{row.kind}</span> : null}
                                 </span>
                               </button>
@@ -876,21 +876,21 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
                         {destination && !sameId(destination, currentDestinationId) ? (
                           <div className="admin-intake-picker__confirm">
                             <p><strong>{hasDestination ? 'Moving to' : 'Sending to'} {pickedName}</strong>{hasDestination ? <> from {destinationName}. {destinationName} will stop seeing the enquiry.</> : '.'}</p>
-                            <label>Reason<select className="input" value={reason} onChange={event => setReason(event.target.value as typeof reason)}><option value="patient_preference">Patient preference</option><option value="capacity">Capacity</option><option value="delivery_or_collection">Delivery or collection needs</option><option value="geographic_coverage">Geographic coverage</option><option value="service_compatibility">Service compatibility</option><option value="administrative_correction">Administrative correction</option></select></label>
+                            <label>Reason<select className="input" value={reason} onChange={event => setReason(event.target.value as typeof reason)}><option value="patient_preference">Patient Preference</option><option value="capacity">Capacity</option><option value="delivery_or_collection">Delivery or Collection Needs</option><option value="geographic_coverage">Geographic Coverage</option><option value="service_compatibility">Service Compatibility</option><option value="administrative_correction">Administrative Correction</option></select></label>
                             {movingFromPharmacy ? (
                               <label>How the patient agreed<select className="input" value={agreementChannel} onChange={event => setAgreementChannel(event.target.value as PatientAgreementChannel | '')} required>
                                 <option value="">Choose how they agreed…</option>
-                                <option value="phone">By phone</option>
-                                <option value="email">By email</option>
-                                <option value="sms">By text message</option>
-                                <option value="in_person">In person</option>
+                                <option value="phone">By Phone</option>
+                                <option value="email">By Email</option>
+                                <option value="sms">By Text Message</option>
+                                <option value="in_person">In Person</option>
                                 <option value="not_applicable">N/A</option>
                               </select><small>Needed because it is already with {destinationName}.</small></label>
                             ) : null}
                             <label>Private HHH note (optional)<textarea className="input" rows={2} value={allocationNote} onChange={event => setAllocationNote(event.target.value)} /></label>
                             <div className="admin-intake-actions">
                               <button type="button" className="btn btn-sm" disabled={busy} onClick={() => { setDestination(currentDestinationId); setAgreementChannel(''); setAllocationNote(''); }}>Cancel</button>
-                              <button type="button" className="btn btn-primary btn-sm" disabled={busy || (movingFromPharmacy && !agreementChannel)} onClick={() => void saveDestination()}>{hasDestination ? 'Move enquiry' : 'Save pharmacy'}</button>
+                              <button type="button" className="btn btn-primary btn-sm" disabled={busy || (movingFromPharmacy && !agreementChannel)} onClick={() => void saveDestination()}>{hasDestination ? 'Move Enquiry' : 'Save Pharmacy'}</button>
                             </div>
                           </div>
                         ) : null}
@@ -901,7 +901,7 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
 
                 <section id="intake-section-review" className="pharmacy-dashboard__section" aria-labelledby="intake-heading-review">
                   <h3 id="intake-heading-review" className="pharmacy-dashboard__heading">Review</h3>
-                  <RecordCard icon={ClipboardList} title="HHH review" subtitle="Only HHH sees this. Pharmacies do not." tag={<span className={`order-stage-pill order-tone--${reviewMeta(detail.followUpStatus).tone}`}>{reviewMeta(detail.followUpStatus).label}</span>}>
+                  <RecordCard icon={ClipboardList} title="HHH Review" subtitle="Only HHH sees this. Pharmacies do not." tag={<span className={`order-stage-pill order-tone--${reviewMeta(detail.followUpStatus).tone}`}>{reviewMeta(detail.followUpStatus).label}</span>}>
                     <div className="admin-intake-review" role="radiogroup" aria-label="HHH review status">
                       {REVIEW_OPTIONS.map(option => {
                         const saved = option.id === String(detail.followUpStatus ?? 'not_started');
@@ -931,7 +931,7 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
                         {reviewStatus !== detail.followUpStatus ? (
                           <>
                             <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setReviewStatus(String(detail.followUpStatus ?? 'not_started') as ReviewStatus)}>Undo</button>
-                            <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void saveReview()}>Save status</button>
+                            <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void saveReview()}>Save Status</button>
                           </>
                         ) : reviewComplete ? (
                           <button type="button" className="btn btn-sm" onClick={() => goToSection('referral')}>Go to Referral</button>
@@ -981,7 +981,7 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
                               <strong>Referring with {flaggedChecks.length === 1 ? 'a screening flag' : `${flaggedChecks.length} screening flags`}</strong>
                               <small>{flaggedChecks.map(check => check.short).join(' and ')}. Make sure you have confirmed {flaggedChecks.length === 1 ? 'it' : 'them'} with the patient.</small>
                             </span>
-                            <button type="button" className="btn btn-sm" onClick={() => goToSection('eligibility')}>Review checks</button>
+                            <button type="button" className="btn btn-sm" onClick={() => goToSection('eligibility')}>Review Checks</button>
                           </div>
                         ) : null}
                         <div className="admin-intake-clinic-choice" role="radiogroup" aria-label="Curaleaf account">
@@ -998,19 +998,19 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
                           <ul className="admin-intake-checklist" aria-label="Before referring">
                             <li className={destinationSaved ? 'is-done' : ''}>
                               <CheckCircle2 size={14} aria-hidden="true" />
-                              <span>Pharmacy saved</span>
+                              <span>Pharmacy Saved</span>
                               {destinationSaved ? null : <button type="button" className="btn btn-sm" onClick={() => goToSection('pharmacy')}>Go to Pharmacy</button>}
                             </li>
                             <li className={reviewComplete ? 'is-done' : ''}>
                               <CheckCircle2 size={14} aria-hidden="true" />
-                              <span>Review completed</span>
+                              <span>Review Completed</span>
                               {reviewComplete ? null : <button type="button" className="btn btn-sm" onClick={() => goToSection('review')}>Go to Review</button>}
                             </li>
                           </ul>
                         ) : null}
                         <label>Onboarding note<textarea className="input" rows={2} value={onboardingNote} onChange={event => setOnboardingNote(event.target.value)} /></label>
                         <div className="admin-intake-actions">
-                          <button type="button" className="btn btn-primary btn-sm" disabled={busy || !canRefer} onClick={() => setConfirmingDecision('approved')}><Send size={14} /> {existingClinicAccount ? 'Refer existing Curaleaf patient' : 'Refer and activate patient'}</button>
+                          <button type="button" className="btn btn-primary btn-sm" disabled={busy || !canRefer} onClick={() => setConfirmingDecision('approved')}><Send size={14} /> {existingClinicAccount ? 'Refer Existing Curaleaf Patient' : 'Refer and Activate Patient'}</button>
                         </div>
                       </div>
                     ) : (
@@ -1018,7 +1018,7 @@ export default function AdminIntakeV2({ onOpenRecord, summarySlot = null, onFres
                         <label>Reason for {referralOutcome === 'rejected' ? 'rejection' : 'decline'}<select className="input" value={declineReason} onChange={event => setDeclineReason(event.target.value as DeclineReason | '')}><option value="">Choose a reason…</option>{DECLINE_REASONS.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select><small>Never quoted to the patient. It only chooses which email they get.</small></label>
                         <label>Onboarding note<textarea className="input" rows={2} value={onboardingNote} onChange={event => setOnboardingNote(event.target.value)} /></label>
                         <div className="admin-intake-actions">
-                          <button type="button" className="btn btn-sm admin-decline-button" disabled={busy || !declineReason} onClick={() => setConfirmingDecision('declined')}>{referralOutcome === 'rejected' ? 'Reject application' : 'Decline application'}</button>
+                          <button type="button" className="btn btn-sm admin-decline-button" disabled={busy || !declineReason} onClick={() => setConfirmingDecision('declined')}>{referralOutcome === 'rejected' ? 'Reject Application' : 'Decline Application'}</button>
                         </div>
                       </div>
                     )}
@@ -1093,7 +1093,7 @@ function IntakeListRow({ record, selected, onSelect }: { record: V2EligibilityQu
         {(() => {
           const flags = screeningFlagsOf(record);
           if (!flags.length) return null;
-          const label = flags.length > 1 ? `${flags.length} flags` : SCREENING_CHECKS.find(check => check.rule === flags[0])?.short ?? 'Screening flag';
+          const label = flags.length > 1 ? `${flags.length} flags` : SCREENING_CHECKS.find(check => check.rule === flags[0])?.short ?? 'Screening Flag';
           return <span className="order-stage-pill order-tone--warning" title={`Screening: ${flags.map(flag => SCREENING_CHECKS.find(check => check.rule === flag)?.short).join(', ')}`}>{label}</span>;
         })()}
         {record.duplicateOf?.length ? <span className="order-stage-pill order-tone--curaleaf-review" title="Another record looks like the same person">Duplicate · {onboardingStatusLabel(record.duplicateOf[0].stage)}</span> : null}

@@ -140,7 +140,7 @@ export function derivePatientJourneyStage(input: {
 export const PATIENT_JOURNEY_STEPS = [
   { key: 'enquiry' as const, label: 'Enquiry' },
   { key: 'referred' as const, label: 'Referred' },
-  { key: 'active' as const, label: 'Active care' },
+  { key: 'active' as const, label: 'Active Care' },
 ] as const;
 
 export function patientJourneyStepIndex(stage: PatientJourneyStage) {

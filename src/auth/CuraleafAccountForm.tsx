@@ -267,18 +267,18 @@ export function CuraleafAccountForm({
 
   return createPortal(
     <div className="onboarding-dialog" role="presentation">
-      <button className="onboarding-dialog__backdrop" type="button" aria-label="Close form" onClick={onClose} disabled={busy} />
+      <button className="onboarding-dialog__backdrop" type="button" aria-label="Close Form" onClick={onClose} disabled={busy} />
       <form className="onboarding-dialog__panel wpa" role="dialog" aria-modal="true" aria-labelledby={titleId} onSubmit={event => void submit(event)} noValidate>
         <FormTop
-          eyebrow="Curaleaf account"
-          title={fields.pharmacyName.trim() || 'Your pharmacy'}
+          eyebrow="Curaleaf Account"
+          title={fields.pharmacyName.trim() || 'Your Pharmacy'}
           titleId={titleId}
           onClose={onClose}
-          closeLabel="Close form"
+          closeLabel="Close Form"
           disabled={busy}
           closeRef={closeRef}
         >
-          <Stepper steps={['Your details', 'Check and sign']} current={step} onGo={index => (index === 1 ? setStep(1) : toCheck())} locked={busy || Boolean(alreadyReceived)} />
+          <Stepper steps={['Your Details', 'Check and Sign']} current={step} onGo={index => (index === 1 ? setStep(1) : toCheck())} locked={busy || Boolean(alreadyReceived)} />
         </FormTop>
         <div className="wpa-body" ref={bodyRef}>
           <div className="wpa-content">
@@ -287,19 +287,19 @@ export function CuraleafAccountForm({
 
             {step === 1 ? (
               <>
-                <FormIntro title="Your details">These go onto the Curaleaf account form, so you can order stock from Curaleaf Laboratories.</FormIntro>
+                <FormIntro title="Your Details">These go onto the Curaleaf account form, so you can order stock from Curaleaf Laboratories.</FormIntro>
                 <RequiredKey />
                 {filledCount ? (
                   <p className="wpa-note">We filled in {filledCount === 1 ? 'one detail' : `${filledCount} details`} for you. Check each one is right for your pharmacy, and use Change to correct it.</p>
                 ) : null}
-                {group('The pharmacy', ['pharmacyName', 'registeredCompanyName', 'gphcNumber', 'pharmacistName', 'signerPosition'])}
+                {group('The Pharmacy', ['pharmacyName', 'registeredCompanyName', 'gphcNumber', 'pharmacistName', 'signerPosition'])}
                 {group('Addresses', ['invoiceAddress', 'deliveryAddress'])}
-                {group('Contact details', ['pharmacyEmail', 'pharmacyPhone', 'accountsEmail', 'accountsPhone', 'faxNumber'])}
+                {group('Contact Details', ['pharmacyEmail', 'pharmacyPhone', 'accountsEmail', 'accountsPhone', 'faxNumber'])}
               </>
             ) : (
               <>
-                <FormIntro title="Check and sign">Check your answers. They are written onto the Curaleaf account form exactly as shown.</FormIntro>
-                <SummaryCard title="The pharmacy" step={1} onEdit={() => setStep(1)}>
+                <FormIntro title="Check and Sign">Check your answers. They are written onto the Curaleaf account form exactly as shown.</FormIntro>
+                <SummaryCard title="The Pharmacy" step={1} onEdit={() => setStep(1)}>
                   <Row label="Pharmacy name" value={fields.pharmacyName} />
                   <Row label="Registered company name" value={fields.registeredCompanyName} />
                   <Row label="GPhC premises number" value={fields.gphcNumber} />
@@ -310,14 +310,14 @@ export function CuraleafAccountForm({
                   <Row label="Invoice address" value={fields.invoiceAddress} />
                   <Row label="Delivery address" value={fields.deliveryAddress} />
                 </SummaryCard>
-                <SummaryCard title="Contact details" step={1} onEdit={() => setStep(1)}>
+                <SummaryCard title="Contact Details" step={1} onEdit={() => setStep(1)}>
                   <Row label="Pharmacy email" value={fields.pharmacyEmail} />
                   <Row label="Pharmacy telephone" value={fields.pharmacyPhone} />
                   <Row label="Accounts email" value={fields.accountsEmail} />
                   <Row label="Accounts telephone" value={fields.accountsPhone} />
                   <Row label="Fax number" value={fields.faxNumber} />
                 </SummaryCard>
-                <h4>CBPM declaration</h4>
+                <h4>CBPM Declaration</h4>
                 {declaration ? (
                   <div className="wpa-card cbpm-declaration" aria-label="Customer CBPM Order Declaration">
                     <p className="cbpm-declaration__title">{declaration.title}</p>
@@ -347,7 +347,7 @@ export function CuraleafAccountForm({
                 ) : declarationFailed ? (
                   <div className="wpa-card">
                     <p className="wpa-alert" role="alert">The CBPM declaration could not be loaded, so the form cannot be submitted yet.</p>
-                    <button type="button" className="btn btn-sm" onClick={() => setDeclarationAttempt(attempt => attempt + 1)}>Try again</button>
+                    <button type="button" className="btn btn-sm" onClick={() => setDeclarationAttempt(attempt => attempt + 1)}>Try Again</button>
                   </div>
                 ) : (
                   <div className="wpa-card"><p className="wpa-muted" role="status">Loading the CBPM declaration…</p></div>
@@ -357,7 +357,7 @@ export function CuraleafAccountForm({
                   <p className="curaleaf-account-form__sign"><strong className={signature ? undefined : 'is-empty'}>{signature || 'Add the pharmacist / contact name'}</strong></p>
                   <small className="wpa-tiny">Signed with the pharmacist / contact name, on the account form and the CBPM declaration. The date is added when you submit.</small>
                 </div>
-                <h4>What happens next</h4>
+                <h4>What Happens Next</h4>
                 <div className="wpa-card is-soft">
                   <ol>
                     <li>You accept the Partner Terms on the next screen.</li>

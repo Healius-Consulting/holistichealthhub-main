@@ -21,5 +21,5 @@ test('attributed counts add referred and closed records for one pharmacy', () =>
   assert.equal(attributedInCare(leamLane!), 21);
   assert.equal(attributedCareLabel(leamLane!), 'Referred');
   assert.equal(attributedClosedNote({ referred: 1, active: 2, declined: 1, withdrawn: 1, suspended: 1 }), '1 withdrawn · 1 suspended');
-  assert.equal(attributedCareLabel({ referred: 2, active: 3, declined: 0, withdrawn: 0, suspended: 0 }), 'Referred & active');
+  assert.equal(attributedCareLabel({ referred: 2, active: 3, declined: 0, withdrawn: 0, suspended: 0 }), 'Referred & Active');
 });

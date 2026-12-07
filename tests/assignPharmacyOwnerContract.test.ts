@@ -7,6 +7,6 @@ const adminPortal = readFileSync(new URL('../src/pages/AdminPortal.tsx', import.
 
 test('admin staff can assign a pharmacy owner after a setup invite', () => {
   assert.match(api, /\/v1\/portal\/admin\/staff\/\$\{encodeURIComponent\(uid\)\}\/owner/);
-  assert.match(adminPortal, /Assign as owner/);
+  assert.match(adminPortal, /Assign as Owner/);
   assert.match(adminPortal, /assignPharmacyOwner/);
 });

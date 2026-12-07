@@ -67,12 +67,14 @@ export const ORDER_BOARD_LANES: Array<{
   /** Show the sub-headings even when only one has cards: in Delivery the heading is what
    *  says whether a parcel is still being packed or already with the courier. */
   alwaysShowSections?: boolean;
+  /** A standing instruction for the whole lane, shown with its description on hover. */
+  note?: string;
 }> = [
-  { key: 'needs-action', label: 'Needs action', detail: 'Exceptions, quote reviews and cancellations' },
-  { key: 'awaiting-payment', label: 'Awaiting payment', detail: 'Payment link is with the patient' },
-  { key: 'curaleaf', label: 'With Curaleaf', detail: 'Sending, prescription check and awaiting lab acceptance' },
+  { key: 'needs-action', label: 'Needs Action', detail: 'Exceptions, quote reviews and cancellations' },
+  { key: 'awaiting-payment', label: 'Awaiting Payment', detail: 'Waiting for the patient to pay, at the till or by Worldpay link' },
+  { key: 'curaleaf', label: 'With Curaleaf', detail: 'Sending, prescription check and awaiting lab acceptance', note: 'To cancel after placement, please call Curaleaf.' },
   { key: 'delivery', label: 'Delivery', detail: 'Accepted by Curaleaf: being packed or with the courier', alwaysShowSections: true },
-  { key: 'ready', label: 'Ready To Collect', detail: 'Verified and waiting for the patient' },
+  { key: 'ready', label: 'Ready to Collect', detail: 'Verified and waiting for the patient' },
 ];
 
 /**
@@ -136,8 +138,8 @@ const WAITING_TO_SHIP_SECTION: OrderBoardSection = { key: 'packing', label: 'Wai
 const OUT_FOR_DELIVERY_SECTION: OrderBoardSection = { key: 'shipped', label: 'Out for Delivery', rank: 1 };
 
 const CURALEAF_SECTIONS: Partial<Record<OrderStage, OrderBoardSection>> = {
-  paid: { key: 'to-send', label: 'To send', rank: 0 },
-  'curaleaf-pending': { key: 'rx-check', label: 'Prescription check', rank: 1 },
+  paid: { key: 'processing', label: 'Processing', rank: 0 },
+  'curaleaf-pending': { key: 'rx-check', label: 'Prescription Check', rank: 1 },
   'curaleaf-approved': { key: 'awaiting-lab', label: 'Awaiting Lab Acceptance', rank: 2 },
 };
 
@@ -171,18 +173,18 @@ export function orderLaneRank(record: OrderLaneInput) {
 
 /**
  * Card-facing stage copy. Lane headers may name the supplier; cards use the same
- * fulfilment language as the order record (Stock Ordered → Ready To Collect).
+ * fulfilment language as the order record (Stock Ordered → Ready to Collect).
  */
 const CARD_STAGE_LABELS: Partial<Record<OrderStage, string>> = {
-  'awaiting-payment': 'Awaiting payment',
-  paid: 'Ready to send',
-  'curaleaf-pending': 'Prescription check',
+  'awaiting-payment': 'Awaiting Payment',
+  paid: 'Ready to Send',
+  'curaleaf-pending': 'Prescription Check',
   'curaleaf-approved': 'Curaleaf Lab Acceptance',
   dispatched: 'Out for Delivery',
   delivered: 'Stock Received',
-  ready: 'Ready To Collect',
+  ready: 'Ready to Collect',
   collected: 'Collected',
-  rejected: 'Prescription issue',
+  rejected: 'Prescription Issue',
   archived: 'Archived',
   cancelled: 'Cancelled',
 };
@@ -203,30 +205,25 @@ export function orderBoardStatusLabel(record: OrderLaneInput): string | null {
 
 /**
  * Card-only shortenings, applied last. A lane card gives a tag roughly 100px, and the
- * board reads as a mess when half the tags wrap to two lines and the casing switches
- * between Title Case and sentence case mid-column. The record dialog keeps the long
- * form, so nothing here loses meaning — it just stops shouting on the board.
+ * board reads as a mess when half the tags wrap to two lines. Every board label is in
+ * Title Case, like the timeline steps, so the casing never switches mid-column. The
+ * record dialog keeps the long form, so nothing here loses meaning.
  */
 const CARD_TAG_SHORTENINGS: Record<string, string> = {
-  'Prescription check': 'Rx check',
-  'Prescription issue': 'Rx issue',
-  'Ready to send': 'To send',
-  'Curaleaf Lab Acceptance': 'Lab accept',
-  'Awaiting Lab Acceptance': 'Awaiting lab',
+  'Prescription Check': 'Rx Check',
+  'Prescription Issue': 'Rx Issue',
+  'Ready to Send': 'Processing',
+  'Curaleaf Lab Acceptance': 'Lab Accept',
+  'Awaiting Lab Acceptance': 'Awaiting Lab',
   'Waiting to be Shipped': 'Packing',
   'Out for Delivery': 'Shipped',
-  'Part Stock Received': 'Part received',
+  'Part Stock Received': 'Part Received',
   'Stock Received': 'Received',
   'Stock Shipped': 'Shipped',
-  'Part Stock Shipped': 'Part shipped',
-  'Ready To Collect': 'Ready',
-  'Quote Review': 'Quote review',
-  'Refund Due': 'Refund due',
-  'Replace or Refund': 'Replace or refund',
-  'Stock Hold': 'Stock hold',
-  'Needs Action': 'Needs action',
+  'Part Stock Shipped': 'Part Shipped',
+  'Ready to Collect': 'Ready',
   'Reconciliation': 'Reconcile',
-  'Cancelled Purchase Order': 'PO cancelled',
+  'Cancelled Purchase Order': 'PO Cancelled',
 };
 
 /** Shared slug so a section key and a card tag can be compared without string luck. */
@@ -259,7 +256,7 @@ export function orderSplitCardLabel(record: OrderLaneInput): string | null {
   if (split.collected > 0 && split.collected < total) return `${ofPacks(split.collected, total)} collected`;
   if (split.inTransit > 0) return `${ofPacks(split.inTransit, total)} shipped`;
   if (split.dispensedAtCuraleaf > 0 && split.awaitingDispense > 0) return `${ofPacks(split.dispensedAtCuraleaf, total)} accepted`;
-  return 'Split delivery';
+  return 'Split Delivery';
 }
 
 /** Long form for the card tooltip and the accessible name; the pill stays short. */

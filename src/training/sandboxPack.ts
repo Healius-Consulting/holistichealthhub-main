@@ -474,7 +474,7 @@ function sandboxOrders(organisationId: string, now: Date): PatientOrder[] {
         paymentLinkStatus: 'not_applicable',
       },
     }),
-    order(ctx, 110, 'quinn', tick(2, '15:00'), paid(110, tick(2, '15:00', 6), flower, 'Refund due. Confirm the ePOS reference when it is done.'), [
+    order(ctx, 110, 'quinn', tick(2, '15:00'), paid(110, tick(2, '15:00', 6), flower, 'Refund due. Add the refund reference when it is done.'), [
       placedRx(1101, 'cancelled', [['flower']], 'allocated', { placed: tick(2, '15:00', 12) }, {
         purchaseOrderState: 'CANCELLED',
         curaleafPrescriptionState: 'CANCELLED',

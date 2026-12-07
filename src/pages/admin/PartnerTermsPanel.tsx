@@ -29,9 +29,9 @@ const day = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-GB',
 
 const STATUS_LABEL: Record<PartnerTermsPharmacyStatus['status'], string> = {
   signed: 'Signed',
-  open: 'Open now',
-  viewed: 'Seen, not signed',
-  not_seen: 'Not seen yet',
+  open: 'Open Now',
+  viewed: 'Seen, Not Signed',
+  not_seen: 'Not Seen Yet',
 };
 
 const KINDS: Array<{ kind: PartnerTermsDocumentKind; title: string; short: string }> = [
@@ -87,7 +87,7 @@ export function PartnerTermsPanel() {
     }
   };
 
-  if (!view) return error ? <><p className="wpa-banner is-red" role="alert">{error}</p><button type="button" className="btn btn-sm" onClick={load}>Try again</button></> : <p className="wpa-muted">Loading…</p>;
+  if (!view) return error ? <><p className="wpa-banner is-red" role="alert">{error}</p><button type="button" className="btn btn-sm" onClick={load}>Try Again</button></> : <p className="wpa-muted">Loading…</p>;
 
   const current = view.documents.find(document => document.id === view.currentDocumentId) ?? null;
   const currentPrivacy = view.documents.find(document => document.id === view.currentPrivacyDocumentId) ?? null;
@@ -133,7 +133,7 @@ export function PartnerTermsPanel() {
           </span>
           <span className="wpa-inline">
             <button type="button" className="btn btn-sm" onClick={() => setConfirmingEnable(false)} disabled={busy !== null}>Cancel</button>
-            <button type="button" className="btn btn-sm btn-primary" onClick={() => void act('switch', () => setPartnerTermsEnabled(true), 'Switched on. Pharmacies are held at the gate until they sign.')} disabled={busy !== null}>{busy === 'switch' ? 'Switching on…' : 'Yes, switch on'}</button>
+            <button type="button" className="btn btn-sm btn-primary" onClick={() => void act('switch', () => setPartnerTermsEnabled(true), 'Switched on. Pharmacies are held at the gate until they sign.')} disabled={busy !== null}>{busy === 'switch' ? 'Switching On…' : 'Yes, Switch On'}</button>
           </span>
         </div>
       ) : null}
@@ -162,7 +162,7 @@ export function PartnerTermsPanel() {
               <tbody>
                 {view.pharmacies.map(row => (
                   <tr key={row.organisationId}>
-                    <td>{row.name}{row.test ? <small>Test pharmacy</small> : null}</td>
+                    <td>{row.name}{row.test ? <small>Test Pharmacy</small> : null}</td>
                     <td><span className={`wpa-pill ${row.status === 'signed' ? 'is-green' : row.status === 'not_seen' ? 'is-muted' : 'is-amber'}`}>{STATUS_LABEL[row.status]}</span></td>
                     <td>
                       {row.signedAt ? <small>{row.signerName}, {day(row.signedAt)}{row.termsVersion ? ` · Terms ${row.termsVersion}` : ''}{row.privacyVersion ? ` · Privacy ${row.privacyVersion}` : ''}</small> : null}
@@ -254,7 +254,7 @@ function DocumentKindSection({ kind, title, short, view, busy, act, setError, pr
             <input ref={fileInput} className="input" type="file" accept="application/pdf,.pdf" onChange={event => setFile(event.target.files?.[0] ?? null)} />
           </label>
           <button type="button" className="btn btn-primary btn-sm" disabled={busy !== null} onClick={upload}>
-            <Upload size={13} aria-hidden="true" /> {busy === busyKey('upload') ? 'Uploading…' : 'Upload draft'}
+            <Upload size={13} aria-hidden="true" /> {busy === busyKey('upload') ? 'Uploading…' : 'Upload Draft'}
           </button>
         </div>
       </div>
@@ -271,7 +271,7 @@ function DocumentKindSection({ kind, title, short, view, busy, act, setError, pr
                     <small>{document.filename} · uploaded {day(document.uploadedAt)}{document.publishedAt ? ` · published ${day(document.publishedAt)}` : ''}{document.withdrawnAt ? ` · withdrawn ${day(document.withdrawnAt)}` : ''}</small>
                   </span>
                   <span className="wpa-inline">
-                    <button type="button" className="btn btn-sm" onClick={() => void showPreview(document.id)}>{preview?.id === document.id ? 'Hide preview' : 'Preview'}</button>
+                    <button type="button" className="btn btn-sm" onClick={() => void showPreview(document.id)}>{preview?.id === document.id ? 'Hide Preview' : 'Preview'}</button>
                     <button type="button" className="btn btn-sm" onClick={() => void download(document)}><Download size={13} aria-hidden="true" /> Download</button>
                     {!document.publishedAt && !document.withdrawnAt ? <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => setConfirming({ kind: 'discard', id: document.id })}>Discard</button> : null}
                     {!document.publishedAt && !document.withdrawnAt ? <button type="button" className="btn btn-sm btn-primary" disabled={busy !== null} onClick={() => setConfirming({ kind: 'publish', id: document.id })}>Publish</button> : null}
@@ -287,7 +287,7 @@ function DocumentKindSection({ kind, title, short, view, busy, act, setError, pr
                     </span>
                     <span className="wpa-inline">
                       <button type="button" className="btn btn-sm" onClick={() => setConfirming(null)} disabled={busy !== null}>Cancel</button>
-                      <button type="button" className="btn btn-sm btn-primary" onClick={() => finish('publish', () => publishPartnerTerms(document.id), `${short} ${document.version} published.`)} disabled={busy !== null}>{busy === busyKey('publish') ? 'Publishing…' : 'Yes, publish'}</button>
+                      <button type="button" className="btn btn-sm btn-primary" onClick={() => finish('publish', () => publishPartnerTerms(document.id), `${short} ${document.version} published.`)} disabled={busy !== null}>{busy === busyKey('publish') ? 'Publishing…' : 'Yes, Publish'}</button>
                     </span>
                   </div>
                 ) : null}
@@ -296,7 +296,7 @@ function DocumentKindSection({ kind, title, short, view, busy, act, setError, pr
                     <span>Discard the {short} {document.version} draft? It was never published, so nothing changes for pharmacies. You can then upload a corrected file as {document.version}.</span>
                     <span className="wpa-inline">
                       <button type="button" className="btn btn-sm" onClick={() => setConfirming(null)} disabled={busy !== null}>Cancel</button>
-                      <button type="button" className="btn btn-sm btn-danger" onClick={() => finish('discard', () => discardPartnerTermsDraft(document.id), `${short} ${document.version} draft discarded. Upload the corrected file when it is ready.`)} disabled={busy !== null}>{busy === busyKey('discard') ? 'Discarding…' : 'Yes, discard'}</button>
+                      <button type="button" className="btn btn-sm btn-danger" onClick={() => finish('discard', () => discardPartnerTermsDraft(document.id), `${short} ${document.version} draft discarded. Upload the corrected file when it is ready.`)} disabled={busy !== null}>{busy === busyKey('discard') ? 'Discarding…' : 'Yes, Discard'}</button>
                     </span>
                   </div>
                 ) : null}
@@ -305,7 +305,7 @@ function DocumentKindSection({ kind, title, short, view, busy, act, setError, pr
                     <span>Withdraw {short} {document.version}? Nobody has signed it yet. The previous published version, if any, becomes current again.</span>
                     <span className="wpa-inline">
                       <button type="button" className="btn btn-sm" onClick={() => setConfirming(null)} disabled={busy !== null}>Cancel</button>
-                      <button type="button" className="btn btn-sm btn-danger" onClick={() => finish('withdraw', () => withdrawPartnerTerms(document.id), `${short} ${document.version} withdrawn.`)} disabled={busy !== null}>{busy === busyKey('withdraw') ? 'Withdrawing…' : 'Yes, withdraw'}</button>
+                      <button type="button" className="btn btn-sm btn-danger" onClick={() => finish('withdraw', () => withdrawPartnerTerms(document.id), `${short} ${document.version} withdrawn.`)} disabled={busy !== null}>{busy === busyKey('withdraw') ? 'Withdrawing…' : 'Yes, Withdraw'}</button>
                     </span>
                   </div>
                 ) : null}

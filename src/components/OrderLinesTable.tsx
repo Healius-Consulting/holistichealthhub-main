@@ -43,7 +43,7 @@ export default function OrderLinesTable({ lines, id, labelledBy, className, rend
               <td className={`patient-order-lines__margin ${costKnown ? marginToneClass(marginPercent(patientTotal - item.cost! * quantity, patientTotal)) : ''}`.trimEnd()}>
                 {costKnown
                   ? formatMargin(patientTotal - item.cost! * quantity, patientTotal)
-                  : <span className="patient-order-lines__unknown">Awaiting quote</span>}
+                  : <span className="patient-order-lines__unknown">Awaiting Quote</span>}
               </td>
             </tr>
           );

@@ -62,8 +62,8 @@ test('paid orders expose supplier contact without a direct cancellation escape',
 });
 
 test('cancelling an unpaid order offers a new draft with the same details, never a draft of a draft', () => {
-  assert.match(ordersSource, /Keep order<\/button>/);
-  assert.match(ordersSource, /aria-hidden="true" \/> Create new draft/);
+  assert.match(ordersSource, /Keep Order<\/button>/);
+  assert.match(ordersSource, /aria-hidden="true" \/> Create New Draft/);
   // Both answers that cancel ask "Are you sure?" first.
   assert.match(ordersSource, /onClick=\{\(\) => setConfirming\('redraft'\)\}/);
   assert.match(ordersSource, /onClick=\{\(\) => setConfirming\('cancel'\)\}/);

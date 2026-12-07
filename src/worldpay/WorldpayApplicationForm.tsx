@@ -390,15 +390,15 @@ export function WorldpayApplicationForm({
       <button className="onboarding-dialog__backdrop" type="button" aria-label="Close" onClick={() => void close()} disabled={submitting} />
       <div ref={panelRef} className="onboarding-dialog__panel wpa" role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <FormTop
-          eyebrow="Worldpay application"
-          title={answers?.business.tradingName || 'Your pharmacy'}
+          eyebrow="Worldpay Application"
+          title={answers?.business.tradingName || 'Your Pharmacy'}
           titleId={titleId}
           onClose={() => void close()}
-          closeLabel={sent ? 'Close' : 'Save and close'}
+          closeLabel={sent ? 'Close' : 'Save and Close'}
           disabled={submitting}
         >
           {view && !sent && answers ? (
-            <Stepper steps={names.slice(1)} current={step} introLabel="Before you start" onGo={goTo} locked={!answers.existingAccount || answers.existingAccount === 'online'} />
+            <Stepper steps={names.slice(1)} current={step} introLabel="Before You Start" onGo={goTo} locked={!answers.existingAccount || answers.existingAccount === 'online'} />
           ) : null}
         </FormTop>
         <div className="wpa-body">
@@ -420,8 +420,8 @@ export function WorldpayApplicationForm({
                     <strong>Discard this application and start again?</strong>
                     <p>{discard === 'failed' ? WORLDPAY_HELP_LINE : 'Every answer you have saved will be deleted. This cannot be undone.'}</p>
                     <p className="wpa-alert__actions">
-                      <button type="button" className="btn btn-sm btn-danger" onClick={() => void discardDraft()} disabled={discard === 'working'}>{discard === 'working' ? 'Discarding…' : 'Discard and start again'}</button>
-                      <button type="button" className="wpa-link" onClick={() => setDiscard('idle')} disabled={discard === 'working'}>Keep my answers</button>
+                      <button type="button" className="btn btn-sm btn-danger" onClick={() => void discardDraft()} disabled={discard === 'working'}>{discard === 'working' ? 'Discarding…' : 'Discard and Start Again'}</button>
+                      <button type="button" className="wpa-link" onClick={() => setDiscard('idle')} disabled={discard === 'working'}>Keep My Answers</button>
                     </p>
                   </div>
                 ) : null}
@@ -430,8 +430,8 @@ export function WorldpayApplicationForm({
                     <strong>Your latest answers aren’t saved yet.</strong>
                     <p>{WORLDPAY_HELP_LINE}</p>
                     <p className="wpa-alert__actions">
-                      <button type="button" className="wpa-link" onClick={tryAgain}>Try again</button>
-                      <button type="button" className="wpa-link" onClick={() => void close(true)}>Close without saving</button>
+                      <button type="button" className="wpa-link" onClick={tryAgain}>Try Again</button>
+                      <button type="button" className="wpa-link" onClick={() => void close(true)}>Close Without Saving</button>
                     </p>
                   </div>
                 ) : null}
@@ -451,19 +451,19 @@ export function WorldpayApplicationForm({
             status={(
               <>
                 <span className={saveState === 'conflict' || saveState === 'error' || saveState === 'stopped' || saveState === 'refused' ? 'wpa-save is-bad' : saveState === 'saved' ? 'wpa-save is-good' : 'wpa-save'} aria-live="polite">{saveLabel}</span>
-                {saveState === 'stopped' || saveState === 'refused' ? <button type="button" className="wpa-link" onClick={tryAgain}>Try again</button> : null}
-                {step > 0 && saveState !== 'conflict' ? <button type="button" className="wpa-link" onClick={() => void close()}>Save and finish later</button> : null}
-                {(view?.id || ids.current.id) && saveState !== 'conflict' && discard === 'idle' ? <button type="button" className="wpa-link is-danger" onClick={() => { setDiscard('asking'); scrollTop(); }}>Discard and start again</button> : null}
+                {saveState === 'stopped' || saveState === 'refused' ? <button type="button" className="wpa-link" onClick={tryAgain}>Try Again</button> : null}
+                {step > 0 && saveState !== 'conflict' ? <button type="button" className="wpa-link" onClick={() => void close()}>Save and Finish Later</button> : null}
+                {(view?.id || ids.current.id) && saveState !== 'conflict' && discard === 'idle' ? <button type="button" className="wpa-link is-danger" onClick={() => { setDiscard('asking'); scrollTop(); }}>Discard and Start Again</button> : null}
               </>
             )}
           >
             {step > 0 ? <button type="button" className="wpa-back" onClick={() => goTo(step - 1)}>Back</button> : null}
             {step < 5 ? (
               <button type="button" className="btn btn-primary wpa-next" onClick={() => void next()} disabled={ended}>
-                {step === 0 ? 'Start application' : 'Continue'} <span aria-hidden="true">→</span>
+                {step === 0 ? 'Start Application' : 'Continue'} <span aria-hidden="true">→</span>
               </button>
             ) : (
-              <button type="button" className="btn btn-primary wpa-next" onClick={() => void submit()} disabled={submitting}>{submitting ? 'Sending…' : 'Submit application'}</button>
+              <button type="button" className="btn btn-primary wpa-next" onClick={() => void submit()} disabled={submitting}>{submitting ? 'Sending…' : 'Submit Application'}</button>
             )}
           </FormBottom>
         ) : null}
@@ -479,7 +479,7 @@ function StartStep({ answers, view, onChoose }: { answers: WorldpayAnswers; view
   const panel = view.content.pricingPanel;
   return (
     <>
-      <FormIntro title="Apply for a Worldpay account">This lets your pharmacy take card payments by payment link through Holistic Health Hub.</FormIntro>
+      <FormIntro title="Apply for a Worldpay Account">This lets your pharmacy take card payments by payment link through Holistic Health Hub.</FormIntro>
       <RequiredKey />
       <div className="wpa-start">
         <section className="wpa-price" aria-label="What it costs">
@@ -493,8 +493,8 @@ function StartStep({ answers, view, onChoose }: { answers: WorldpayAnswers; view
           </div>
           <small>{panel.footnote}</small>
         </section>
-        <section className="wpa-handy" aria-label="Have these to hand">
-          <h4>Have these to hand</h4>
+        <section className="wpa-handy" aria-label="Have These to Hand">
+          <h4>Have These to Hand</h4>
           <ul>
             <li>Company number and VAT number</li>
             <li>Company bank details</li>
@@ -547,10 +547,10 @@ function BusinessStep({ answers, update, problemFor, warnFor, lookup, onLookup }
   };
   return (
     <>
-      <FormIntro title="Your business">Company details first, then the pharmacy’s trading details.</FormIntro>
+      <FormIntro title="Your Business">Company details first, then the pharmacy’s trading details.</FormIntro>
       <RequiredKey />
 
-      <Section title="The company">
+      <Section title="The Company">
         <div className="wpa-grid">
           <Field label="Business type" problem={problemFor('business.businessType')}>
             <select className="input" value={b.businessType} onChange={set('businessType')}>
@@ -570,7 +570,7 @@ function BusinessStep({ answers, update, problemFor, warnFor, lookup, onLookup }
                   placeholder="e.g. 01234567"
                   autoComplete="off"
                 />
-                <button type="button" className="btn" onClick={onLookup} disabled={lookup.kind === 'loading'}>Look up</button>
+                <button type="button" className="btn" onClick={onLookup} disabled={lookup.kind === 'loading'}>Look Up</button>
               </span>
               {lookupMessage()}
             </Field>
@@ -590,7 +590,7 @@ function BusinessStep({ answers, update, problemFor, warnFor, lookup, onLookup }
         </div>
       </Section>
 
-      <Section title="Answered for you" description={PRENOTE} tone="quiet">
+      <Section title="Answered for You" description={PRENOTE} tone="quiet">
         <Answered label="Nature of business" value={b.natureOfBusiness} problem={problemFor('business.natureOfBusiness')}>
           <input className="input" aria-label="Nature of business" value={b.natureOfBusiness} onChange={set('natureOfBusiness')} />
         </Answered>
@@ -600,7 +600,7 @@ function BusinessStep({ answers, update, problemFor, warnFor, lookup, onLookup }
         </Answered>
       </Section>
 
-      <Section title="The pharmacy">
+      <Section title="The Pharmacy">
         <div className="wpa-grid">
           <Field label="Trading name" problem={problemFor('business.tradingName')} hint="The name patients know the pharmacy by.">
             <input className="input" value={b.tradingName} onChange={set('tradingName')} />
@@ -713,7 +713,7 @@ function PeopleStep({ answers, update, problemFor }: { answers: WorldpayAnswers;
               <span className="wpa-person__who">
                 <strong>{name || `Person ${index + 1}`}</strong>
                 <small>
-                  {company ? (person.roles.map(role => (role === 'director' ? 'Director' : 'Shareholder')).join(' and ') || 'Role not chosen') : soleTrader ? 'Owner' : 'Partner'}
+                  {company ? (person.roles.map(role => (role === 'director' ? 'Director' : 'Shareholder')).join(' and ') || 'Role Not Chosen') : soleTrader ? 'Owner' : 'Partner'}
                   {person.fromCompaniesHouse ? ' · from Companies House' : ''}
                 </small>
               </span>
@@ -740,7 +740,7 @@ function PeopleStep({ answers, update, problemFor }: { answers: WorldpayAnswers;
               </div>
             ) : null}
 
-            <h5 className="wpa-subhead">About them</h5>
+            <h5 className="wpa-subhead">About Them</h5>
             <div className="wpa-grid">
               <Field label="Title" problem={at('title') ?? at('titleOther')}>
                 <span className="wpa-inline">
@@ -772,7 +772,7 @@ function PeopleStep({ answers, update, problemFor }: { answers: WorldpayAnswers;
               </Field>
             </div>
 
-            <h5 className="wpa-subhead">Home address</h5>
+            <h5 className="wpa-subhead">Home Address</h5>
             <div className="wpa-grid">
               <Field label="Home address" problem={at('homeAddress')} hint="Their home address, not the pharmacy’s." wide>
                 <textarea className="input" rows={2} value={person.homeAddress} onChange={event => setPerson(index, { homeAddress: event.target.value })} />
@@ -787,7 +787,7 @@ function PeopleStep({ answers, update, problemFor }: { answers: WorldpayAnswers;
               ) : null}
             </div>
 
-            <h5 className="wpa-subhead">Contact and shares</h5>
+            <h5 className="wpa-subhead">Contact and Shares</h5>
             <div className="wpa-grid">
               <Field label="Mobile" problem={at('mobile')}>
                 <input className="input" type="tel" value={person.mobile} onChange={event => setPerson(index, { mobile: event.target.value })} />
@@ -810,13 +810,13 @@ function PeopleStep({ answers, update, problemFor }: { answers: WorldpayAnswers;
 
       {!soleTrader || people.length === 0 ? (
         <button type="button" className="wpa-add" onClick={() => update(current => ({ ...current, principals: [...current.principals, newPrincipal({ roles: company ? ['director'] : [] })] }))}>
-          + {soleTrader ? 'Add the owner' : 'Add another person'}
+          + {soleTrader ? 'Add the Owner' : 'Add Another Person'}
         </button>
       ) : null}
 
       <Section tone="quiet">
         <p className={total > 100 ? 'wpa-total is-bad' : 'wpa-total'}>
-          {partnership ? 'Shares listed' : 'Shareholdings listed'}: <strong>{total}%</strong>{total > 100 ? ' — cannot be more than 100%' : ''}
+          {partnership ? 'Shares Listed' : 'Shareholdings Listed'}: <strong>{total}%</strong>{total > 100 ? ' — cannot be more than 100%' : ''}
         </p>
         <label className="wpa-check">
           <input type="checkbox" checked={answers.principalsConfirmed} onChange={event => { const checked = event.target.checked; update(current => ({ ...current, principalsConfirmed: checked })); }} />
@@ -845,7 +845,7 @@ function FinancialsStep({ answers, update, problemFor, warnFor }: { answers: Wor
     <>
       <FormIntro title="Financials">Your turnover, what you expect to take by payment link, and where the money settles.</FormIntro>
       <RequiredKey />
-      <Section title="Annual business turnover" description="Whole company, all branches, most recent financial year, including NHS income. If the company has not completed a financial year, choose your expected first-year figure.">
+      <Section title="Annual Business Turnover" description="Whole company, all branches, most recent financial year, including NHS income. If the company has not completed a financial year, choose your expected first-year figure.">
         <div className="wpa-grid">
           <Field label="Turnover" problem={problemFor('financials.turnoverBand')}>
             <select className="input" value={f.turnoverBand} onChange={setText('turnoverBand')}>
@@ -861,7 +861,7 @@ function FinancialsStep({ answers, update, problemFor, warnFor }: { answers: Wor
         </div>
       </Section>
 
-      <Section title="Answered for you" description={PRENOTE} tone="quiet">
+      <Section title="Answered for You" description={PRENOTE} tone="quiet">
         <Answered
           label="Expected card payments through this account, per year"
           value={pounds(f.expectedCardPayments)}
@@ -877,7 +877,7 @@ function FinancialsStep({ answers, update, problemFor, warnFor }: { answers: Wor
         </Answered>
       </Section>
 
-      <Section title="Company bank account" description="Card payments for this pharmacy settle here. Must be a UK business account.">
+      <Section title="Company Bank Account" description="Card payments for this pharmacy settle here. Must be a UK business account.">
         <div className="wpa-grid">
           <Field label="Name of bank" problem={problemFor('financials.bankName')}>
             <input className="input" value={f.bankName} onChange={setText('bankName')} />
@@ -916,9 +916,9 @@ function CompletedStep({ answers, update, problemFor, s04Note }: { answers: Worl
   const keys = ['s01', 's02', 's03', 's04', 's05'] as const;
   return (
     <>
-      <FormIntro title="Pre-filled">These answers are the same for every Holistic Health Hub pharmacy, so we have filled them in. Please read them, because you confirm them when you submit. Change one only if it is wrong for your pharmacy.</FormIntro>
+      <FormIntro title="Pre-Filled">These answers are the same for every Holistic Health Hub pharmacy, so we have filled them in. Please read them, because you confirm them when you submit. Change one only if it is wrong for your pharmacy.</FormIntro>
 
-      <Section title="Nature of transactions" tone="quiet">
+      <Section title="Nature of Transactions" tone="quiet">
         <Answered label="Card machine connection" value={t.terminalConnection} problem={problemFor('transactions.terminalConnection')}>
           <input className="input" aria-label="Card machine connection" value={t.terminalConnection} onChange={event => { const value = event.target.value; update(current => ({ ...current, transactions: { ...current.transactions, terminalConnection: value } })); }} />
           <span className="wpa-field__hint">This account is for payment links only. If you also want a Worldpay card machine, tell us and we will raise it separately.</span>
@@ -948,7 +948,7 @@ function CompletedStep({ answers, update, problemFor, s04Note }: { answers: Worl
         </Answered>
       </Section>
 
-      <Section title="Card scheme questions" description="Visa and Mastercard ask these of every pharmacy that takes payment online." tone="quiet">
+      <Section title="Card Scheme Questions" description="Visa and Mastercard ask these of every pharmacy that takes payment online." tone="quiet">
         {keys.map((key, index) => (
           <Answered
             key={key}
@@ -987,9 +987,9 @@ function CheckStep({ answers, declaration, setDeclaration, problemFor, onEdit }:
   const role = (person: WorldpayPrincipalAnswers) => person.roles.map(r => (r === 'director' ? 'Director' : 'Shareholder')).join(' and ');
   return (
     <section>
-      <h3 className="wpa-title">Check and send</h3>
-      <h4>Your answers</h4>
-      <SummaryCard title="Your business" step={1} onEdit={onEdit}>
+      <h3 className="wpa-title">Check and Send</h3>
+      <h4>Your Answers</h4>
+      <SummaryCard title="Your Business" step={1} onEdit={onEdit}>
         <Row label="Legal name" value={b.legalName} />
         <Row label="Business type" value={b.businessType} />
         {isCompany(answers) ? <Row label="Company number" value={b.companyNumber} /> : null}
@@ -1012,7 +1012,7 @@ function CheckStep({ answers, declaration, setDeclaration, problemFor, onEdit }:
         <Row label="Average transaction" value={f.averageTransaction ? `£${f.averageTransaction}` : ''} />
         <Row label="Bank account" value={f.bankName ? `${f.bankName} · account ending ${f.accountNumber.replace(/\s+/g, '').slice(-4)}` : ''} />
       </SummaryCard>
-      <SummaryCard title="Pre-filled" step={4} onEdit={onEdit}>
+      <SummaryCard title="Pre-Filled" step={4} onEdit={onEdit}>
         <Row label="Card machine connection" value={t.terminalConnection} />
         <Row label="How payments are taken" value={`Face to face ${t.faceToFace ?? 0}% · phone ${t.phone ?? 0}% · internet ${t.internet ?? 0}%`} />
         <Row label="When goods are received" value={`Immediately ${t.immediate ?? 0}% · 1 to 3 days ${t.oneToThreeDays ?? 0}% · 3 to 5 days ${t.threeToFiveDays ?? 0}% · 5 days or more ${t.fivePlusDays ?? 0}%`} />
@@ -1024,7 +1024,7 @@ function CheckStep({ answers, declaration, setDeclaration, problemFor, onEdit }:
         <Row label="5. Online consultations" value={s.s05} />
       </SummaryCard>
 
-      <h4>What happens next</h4>
+      <h4>What Happens Next</h4>
       <div className="wpa-card is-soft">
         <ol>
           <li>We send your application to Worldpay.</li>

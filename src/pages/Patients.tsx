@@ -151,33 +151,33 @@ function orderNeedsResolution(order: PatientOrder) {
 function deriveStatus(p: UnifiedPatient): { label: string; compactLabel: string; pill: string } {
   if (p.orders.length > 0) {
     const cancellationPending = p.orders.find(order => orderAwaitingCuraleafCancel(order) && !order.redoneByOrderId);
-    if (cancellationPending) return { label: 'Supplier cancellation pending', compactLabel: 'Cancellation pending', pill: 'pill-red' };
+    if (cancellationPending) return { label: 'Supplier Cancellation Pending', compactLabel: 'Cancellation Pending', pill: 'pill-red' };
     const cancellationAction = p.orders.find(order => orderCancellationResolution(order) === 'needs-action' && !order.redoneByOrderId);
     if (cancellationAction?.refund?.status === 'pending_confirmation' || (cancellationAction && cancellationRefundDue(cancellationAction))) {
-      return { label: 'Refund confirmation needed', compactLabel: 'Refund due', pill: 'pill-red' };
+      return { label: 'Refund Confirmation Needed', compactLabel: 'Refund Due', pill: 'pill-red' };
     }
-    if (cancellationAction) return { label: 'Cancellation needs action', compactLabel: 'Action needed', pill: 'pill-red' };
+    if (cancellationAction) return { label: 'Cancellation Needs Action', compactLabel: 'Action Needed', pill: 'pill-red' };
     const unresolved = p.orders.find(order => orderExceptionReason(order) && !order.redoneByOrderId);
-    if (unresolved?.refund?.status === 'pending_confirmation') return { label: 'Refund confirmation needed', compactLabel: 'Refund pending', pill: 'pill-amber' };
+    if (unresolved?.refund?.status === 'pending_confirmation') return { label: 'Refund Confirmation Needed', compactLabel: 'Refund Pending', pill: 'pill-amber' };
     if (unresolved && orderCancellationResolution(unresolved) === 'refunded') return { label: 'Refunded', compactLabel: 'Refunded', pill: 'pill-neutral' };
     if (unresolved?.refund?.status === 'completed' && !orderRequiresCuraleafCancel(unresolved)) return { label: 'Refunded', compactLabel: 'Refunded', pill: 'pill-neutral' };
     if (unresolved) {
       const replacementDraft = p.orders.some(order => order.payment.status === 'none' && order.redoContext?.originalOrderId === unresolved.id);
       return replacementDraft
-        ? { label: 'Replacement in progress', compactLabel: 'Replacing', pill: 'pill-info' }
-        : { label: 'Paid order needs resolution', compactLabel: 'Action needed', pill: 'pill-red' };
+        ? { label: 'Replacement in Progress', compactLabel: 'Replacing', pill: 'pill-info' }
+        : { label: 'Paid Order Needs Resolution', compactLabel: 'Action Needed', pill: 'pill-red' };
     }
     const operational = p.orders.filter(operationalOrder);
     if (operational.some(o => o.payment.status === 'paid' && o.prescriptions.some(rx => rx.status === 'ready')))
-      return { label: 'Ready To Collect', compactLabel: 'Ready To Collect', pill: 'pill-green' };
+      return { label: 'Ready to Collect', compactLabel: 'Ready to Collect', pill: 'pill-green' };
     if (operational.some(o => o.payment.status === 'paid' && o.prescriptions.some(rx => rx.status !== 'ready' && rx.status !== 'collected')))
-      return { label: 'In fulfilment', compactLabel: 'Fulfilment', pill: 'pill-info' };
+      return { label: 'In Fulfilment', compactLabel: 'Fulfilment', pill: 'pill-info' };
     if (operational.some(o => o.payment.status === 'paid' && o.prescriptions.every(rx => rx.status === 'collected')))
       return { label: 'Collected', compactLabel: 'Collected', pill: 'pill-neutral' };
     if (operational.some(o => o.payment.status === 'sent'))
-      return { label: 'Awaiting payment', compactLabel: 'Awaiting payment', pill: 'pill-amber' };
+      return { label: 'Awaiting Payment', compactLabel: 'Awaiting Payment', pill: 'pill-amber' };
     if (operational.some(o => o.payment.status === 'none' && o.prescriptions.some(rx => rx.items.length > 0)))
-      return { label: 'Order in progress', compactLabel: 'In progress', pill: 'pill-info' };
+      return { label: 'Order in Progress', compactLabel: 'In Progress', pill: 'pill-info' };
   }
 
   if (p.submission) {
@@ -259,6 +259,14 @@ function enquiryDisplayName(enquiry: PendingEnquiry) {
   return `${enquiry.firstName} ${enquiry.surname}`.trim() || enquiry.caseReference;
 }
 
+// The server's enquiry statuses are sentence case; the directory shows them in Title Case
+// and keeps the server value as the key.
+const ENQUIRY_STATUS_TEXT: Partial<Record<PatientEnquiryDirectoryStatus, string>> = {
+  'New enquiry': 'New Enquiry',
+  'In progress': 'In Progress',
+};
+const statusText = (status: string) => ENQUIRY_STATUS_TEXT[status as PatientEnquiryDirectoryStatus] ?? status;
+
 const ENQUIRY_STATUS_PILL: Record<PatientEnquiryDirectoryStatus, string> = {
   'New enquiry': 'pill-info',
   'In progress': 'pill-amber',
@@ -269,8 +277,8 @@ const ENQUIRY_STATUS_PILL: Record<PatientEnquiryDirectoryStatus, string> = {
 function enquiryStatus(enquiry: PendingEnquiry): ReturnType<typeof deriveStatus> {
   const status = enquiryDirectoryStatus(enquiry.displayStatus);
   return {
-    label: status,
-    compactLabel: status === 'New enquiry' ? 'New' : status,
+    label: statusText(status),
+    compactLabel: status === 'New enquiry' ? 'New' : statusText(status),
     pill: ENQUIRY_STATUS_PILL[status],
   };
 }
@@ -606,7 +614,7 @@ export default function Patients() {
             aria-controls="patient-hub-more-filters"
             onClick={() => setHubFiltersOpen(open => !open)}
           >
-            <SlidersHorizontal size={14} aria-hidden="true" /> Sort & filter{hubFilterCount ? <b>{hubFilterCount}</b> : null}
+            <SlidersHorizontal size={14} aria-hidden="true" /> Sort & Filter{hubFilterCount ? <b>{hubFilterCount}</b> : null}
           </button>
           <button
             type="button"
@@ -640,8 +648,8 @@ export default function Patients() {
                 value={sortBy}
                 options={[
                   { value: 'name', label: 'Name' },
-                  { value: 'referral', label: 'Referral date' },
-                  { value: 'payment', label: 'Last payment date' },
+                  { value: 'referral', label: 'Referral Date' },
+                  { value: 'payment', label: 'Last Payment Date' },
                 ]}
                 onChange={changeSort}
               />
@@ -658,7 +666,7 @@ export default function Patients() {
             </div>
             {filtersSet ? (
               <button type="button" className="btn btn-sm admin-filter-bar__clear" onClick={clearFilters}>
-                <X size={14} aria-hidden="true" /> Clear all
+                <X size={14} aria-hidden="true" /> Clear All
               </button>
             ) : null}
           </div>
@@ -675,7 +683,7 @@ export default function Patients() {
         <div className="order-crm-empty">
           <Users size={26} />
           <strong>No patients match these filters.</strong>
-          <button type="button" onClick={clearFilters}>Clear filters</button>
+          <button type="button" onClick={clearFilters}>Clear Filters</button>
         </div>
       )}
 
@@ -801,14 +809,14 @@ function PatientDirectoryCard({ record, status, onSelect }: {
       <strong className={unseen ? 'has-fresh-dot' : undefined}>{unseen ? <><i className="nav-fresh-dot row-fresh-dot" aria-hidden="true" /><span>{record.name}</span></> : record.name}</strong>
       <span><em>Date of birth</em>{formatPatientDob(record.dob)}</span>
       {record.enquiry?.closedAt ? (
-        <span><em>{status}</em>{formatUkDate(record.enquiry.closedAt, 'Not recorded')}</span>
+        <span><em>{statusText(status)}</em>{formatUkDate(record.enquiry.closedAt, 'Not recorded')}</span>
       ) : record.enquiry ? (
         <span><em>Received</em>{formatUkDate(record.enquiry.submittedAt, 'Not recorded')}</span>
       ) : (
         <span><em>Referred</em>{referredAt ? formatUkDate(referredAt, 'Not recorded') : 'Not recorded'}</span>
       )}
       <span><em>Last order</em>{lastOrder ? formatUkDate(lastOrder.date) : 'No orders yet'}</span>
-      <span className={`order-stage-pill${DIRECTORY_STATUS_CLASS[status]}`}>{status}</span>
+      <span className={`order-stage-pill${DIRECTORY_STATUS_CLASS[status]}`}>{statusText(status)}</span>
       {collectionOverdue || reorderOverdue ? (
         <span className="patient-hub-row__alerts">
           {collectionOverdue ? (
@@ -1052,7 +1060,7 @@ function PatientCrmDetail({ record, workspaceLive, trainingDraft = false, onCrea
                 onClick={onCreateOrder}
               >
                 {!canOrder ? <Lock size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
-                New order
+                New Order
               </button>
             </div>
           </div>
@@ -1113,7 +1121,7 @@ function PatientCrmDetail({ record, workspaceLive, trainingDraft = false, onCrea
           {/* Every answer renders even when blank: a missing detail is itself information. */}
           <RecordCard
             icon={Stethoscope}
-            title="Eligibility answers"
+            title="Eligibility Answers"
             subtitle={eligibilityLabel ? `Form ${eligibilityLabel.toLowerCase()}` : 'From the patient’s form'}
             tag={canEditConditions && !editingConditions ? (
               // The intake form is a snapshot of what the patient could answer on
@@ -1192,21 +1200,21 @@ function PatientCrmDetail({ record, workspaceLive, trainingDraft = false, onCrea
                 const refunded = !curaleafLock && order.refund?.status === 'completed';
                 const refundPending = !curaleafLock && order.refund?.status === 'pending_confirmation';
                 const paymentLabel = curaleafLock
-                  ? 'Cancellation pending'
+                  ? 'Cancellation Pending'
                   : refunded
                   ? 'Refunded'
                   : refundPending
-                    ? 'Refund pending'
+                    ? 'Refund Pending'
                     : exceptionReason === 'cancelled' && order.payment.status === 'paid' && !order.redoneByOrderId
-                      ? 'Needs refund'
+                      ? 'Needs Refund'
                       : exceptionReason === 'cancelled'
                         ? 'Cancelled'
                         : exceptionReason && order.payment.status === 'paid'
-                          ? 'Needs action'
+                          ? 'Needs Action'
                           : order.payment.status === 'paid'
                             ? 'Paid'
                             : order.payment.status === 'sent'
-                              ? 'Awaiting payment'
+                              ? 'Awaiting Payment'
                               : 'Draft';
                 const cardTone = curaleafLock
                   ? 'cancelled'
@@ -1320,7 +1328,7 @@ function PatientCrmDetail({ record, workspaceLive, trainingDraft = false, onCrea
                       )}
                       <div className="patient-chart-order__panel-actions">
                         <button type="button" className="btn btn-secondary btn-sm" onClick={() => onOpenOrder(order)}>
-                          {order.payment.status === 'none' ? 'Open Draft' : 'Open order'} <ChevronRight size={14} aria-hidden="true" />
+                          {order.payment.status === 'none' ? 'Open Draft' : 'Open Order'} <ChevronRight size={14} aria-hidden="true" />
                         </button>
                       </div>
                     </div>
@@ -1367,7 +1375,7 @@ function EnquiryCrmDetail({ record }: { record: CrmRecord }) {
           </div>
           <div className="order-crm-record__actions" role="group" aria-label="Enquiry actions">
             <button className="btn btn-primary btn-sm" type="button" disabled>
-              <Lock size={14} aria-hidden="true" /> Orders locked
+              <Lock size={14} aria-hidden="true" /> Orders Locked
             </button>
           </div>
         </div>
@@ -1392,7 +1400,7 @@ function EnquiryCrmDetail({ record }: { record: CrmRecord }) {
             </dl>
           </RecordCard>
           {closed ? null : (
-            <RecordCard icon={Stethoscope} title="Eligibility answers" subtitle="From the patient’s form">
+            <RecordCard icon={Stethoscope} title="Eligibility Answers" subtitle="From the patient’s form">
               {conditions.length > 0 ? <ConditionList conditions={conditions} primaryCondition={primaryCondition || conditions[0]} /> : null}
               <dl className="pharmacy-details__list">
                 {conditions.length === 0 ? <Fact label="Conditions">{notAnswered}</Fact> : null}

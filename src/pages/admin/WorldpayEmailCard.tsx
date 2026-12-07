@@ -67,7 +67,7 @@ export function WorldpayEmailCard({ organisationId, onToast }: { organisationId:
     <section className="pharmacy-details__card" aria-labelledby="pharmacy-details-worldpay-form">
       <header>
         <span className="pharmacy-details__icon" aria-hidden="true"><CreditCard size={16} /></span>
-        <h4 id="pharmacy-details-worldpay-form">Worldpay application</h4>
+        <h4 id="pharmacy-details-worldpay-form">Worldpay Application</h4>
       </header>
       <dl className="pharmacy-details__list">
         <div className="pharmacy-details__row"><dt>Status</dt><dd>{statusText}</dd></div>
@@ -78,7 +78,7 @@ export function WorldpayEmailCard({ organisationId, onToast }: { organisationId:
         <>
           <p className="pharmacy-details__note">Sent its Worldpay form by email? Record it here so the platform stops asking for it.</p>
           <div className="pharmacy-details__actions is-start">
-            <button type="button" className="btn btn-sm" disabled={busy || isLocalPortalPreview} onClick={() => setAsking('mark')}><Mail size={13} /> Mark form received by email</button>
+            <button type="button" className="btn btn-sm" disabled={busy || isLocalPortalPreview} onClick={() => setAsking('mark')}><Mail size={13} /> Mark Form Received by Email</button>
           </div>
         </>
       ) : null}
@@ -92,7 +92,7 @@ export function WorldpayEmailCard({ organisationId, onToast }: { organisationId:
           <div className="pharmacy-details__actions">
             <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setAsking(null)}>Cancel</button>
             <button type="button" className="btn btn-primary btn-sm" disabled={busy || !receivedOn} onClick={() => void act(() => markWorldpayFormReceivedByEmail(organisationId, receivedOn || null), 'Worldpay form recorded as received by email.')}>
-              {busy ? 'Saving…' : 'Record it'}
+              {busy ? 'Saving…' : 'Record It'}
             </button>
           </div>
         </div>
@@ -102,12 +102,12 @@ export function WorldpayEmailCard({ organisationId, onToast }: { organisationId:
         asking === 'undo' ? (
           <div className="pharmacy-details__actions is-start">
             <span className="pharmacy-details__note">Undo? The platform will offer the form again.</span>
-            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setAsking(null)}>Keep it</button>
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setAsking(null)}>Keep It</button>
             <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={() => void act(() => undoWorldpayFormReceivedByEmail(organisationId), 'Undone. The platform offers the Worldpay form again.')}>{busy ? 'Undoing…' : 'Undo'}</button>
           </div>
         ) : (
           <div className="pharmacy-details__actions is-start">
-            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setAsking('undo')}>Undo “received by email”</button>
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setAsking('undo')}>Undo “Received by Email”</button>
           </div>
         )
       ) : null}

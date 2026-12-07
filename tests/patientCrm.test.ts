@@ -75,7 +75,7 @@ test('grouped all-view ranks action, enquiries and care without overlap', () => 
 
 test('status copy stays textual for colour-independent reading', () => {
   const meta = patientCrmStatusMeta({ ...enquiry, statusLabel: 'New enquiry' });
-  assert.equal(meta.label, 'New enquiry');
+  assert.equal(meta.label, 'New Enquiry');
   assert.match(meta.description, /HHH/);
   assert.equal(meta.tone, 'info');
   assert.equal(patientCrmRecordKey('patient', 'abc'), 'patient:abc');
@@ -138,16 +138,16 @@ test('the referral period narrows the Referred tag and no other', () => {
 test('list tags follow the queue group and use distinct tones', () => {
   assert.deepEqual(
     { label: patientCrmStatusMeta(needsAction).label, tone: patientCrmStatusMeta(needsAction).tone },
-    { label: 'Needs action', tone: 'danger' },
+    { label: 'Needs Action', tone: 'danger' },
   );
   assert.deepEqual(
     { label: patientCrmStatusMeta(onOrder).label, tone: patientCrmStatusMeta(onOrder).tone },
-    { label: 'On order', tone: 'curaleaf-picking' },
+    { label: 'On Order', tone: 'curaleaf-picking' },
   );
   assert.deepEqual(
     { label: patientCrmStatusMeta(active).label, tone: patientCrmStatusMeta(active).tone },
     { label: 'Active', tone: 'paid' },
   );
-  assert.equal(patientCrmStatusMeta({ ...onOrder, statusLabel: 'Awaiting payment' }).label, 'Awaiting payment');
+  assert.equal(patientCrmStatusMeta({ ...onOrder, statusLabel: 'Awaiting payment' }).label, 'Awaiting Payment');
   assert.equal(patientCrmStatusMeta({ ...onOrder, statusLabel: 'Awaiting payment' }).tone, 'warning');
 });

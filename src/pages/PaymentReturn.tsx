@@ -191,7 +191,7 @@ export default function PaymentReturn({ status }: { status: PaymentReturnStatus 
             <div className="payment-return-icon payment-return-icon--cancelled">
               <XCircle size={40} />
             </div>
-            <h2>{clearanceState === 'timeout' ? 'Payment status pending' : 'Payment not completed'}</h2>
+            <h2>{clearanceState === 'timeout' ? 'Payment Status Pending' : 'Payment Not Completed'}</h2>
             <p className="payment-return-summary">
               {clearanceState === 'timeout'
                 ? 'We could not confirm payment clearance yet. If you were charged, your order will update shortly.'
@@ -223,7 +223,7 @@ export default function PaymentReturn({ status }: { status: PaymentReturnStatus 
                   setRetryNonce(value => value + 1);
                 }}
               >
-                <RefreshCw size={14} /> Check status again
+                <RefreshCw size={14} /> Check Status Again
               </button>
             </div>
 

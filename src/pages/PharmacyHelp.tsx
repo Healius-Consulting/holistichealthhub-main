@@ -16,13 +16,13 @@ export default function PharmacyHelp() {
     <div className="page-body pharmacy-help">
       <section className="card pharmacy-help__faq" aria-labelledby="pharmacy-help-faq-title">
         <header>
-          <h2 id="pharmacy-help-faq-title">Frequently asked questions</h2>
+          <h2 id="pharmacy-help-faq-title">Frequently Asked Questions</h2>
           <p>Quick answers about setting up and using the platform.</p>
         </header>
         <label className="pharmacy-help__search" htmlFor={searchId}>
           <Search size={15} aria-hidden="true" />
-          <span className="sr-only">Search the questions</span>
-          <input id={searchId} type="search" className="input" placeholder="Search the questions" value={query} onChange={event => setQuery(event.target.value)} />
+          <span className="sr-only">Search the Questions</span>
+          <input id={searchId} type="search" className="input" placeholder="Search the Questions" value={query} onChange={event => setQuery(event.target.value)} />
         </label>
         {matches.length ? HELP_TOPICS.map(topic => {
           const items = matches.filter(item => item.topic === topic.id);
@@ -57,13 +57,13 @@ export default function PharmacyHelp() {
             ))}
             <li>
               <button type="button" className="pharmacy-help__link" onClick={() => requestWorkspaceTourReplay()}>
-                <Compass size={13} aria-hidden="true" /> Replay the workspace tour
+                <Compass size={13} aria-hidden="true" /> Replay the Workspace Tour
               </button>
               <small>A walk through each screen.</small>
             </li>
             <li>
               <button type="button" className="pharmacy-help__link" onClick={() => dispatch({ type: 'SET_SCREEN', screen: 'onboarding' })}>
-                <ListChecks size={13} aria-hidden="true" /> Your onboarding
+                <ListChecks size={13} aria-hidden="true" /> Your Onboarding
               </button>
               <small>What's done, what's next, and the go-live checklist.</small>
             </li>

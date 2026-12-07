@@ -24,7 +24,7 @@ export default function UnresolvedOrdersPanel({
     <details className="rx-unresolved-panel rx-unresolved-drawer card" aria-label="Unresolved archived and rejected orders">
       <summary className="rx-unresolved-panel__header">
         <span>
-          <p className="section-label">Unresolved for this patient</p>
+          <p className="section-label">Unresolved for This Patient</p>
           <strong>{entries.length} archived / rejected order{entries.length === 1 ? '' : 's'}</strong>
           <small>Open to repair a previous order. A serial still inside 24 days is carried forward.</small>
         </span>
@@ -48,7 +48,7 @@ export default function UnresolvedOrdersPanel({
                 <span className="rx-unresolved-item__meta">
                   <strong>Order {orderReference(entry.order)}</strong>
                   <small>
-                    {entry.reason === 'rejected' ? 'Curaleaf rejected' : '28-day archived'}
+                    {entry.reason === 'rejected' ? 'Curaleaf Rejected' : '28-Day Archived'}
                     {' · '}
                     {new Date(entry.order.date).toLocaleDateString('en-GB')}
                     {' · '}
@@ -72,7 +72,7 @@ export default function UnresolvedOrdersPanel({
             onClick={() => selectedOrderId && onApply(selectedOrderId)}
           >
             <RefreshCw size={14} />
-            Use this draft as replacement
+            Use This Draft as Replacement
           </button>
         </footer>
       </div>

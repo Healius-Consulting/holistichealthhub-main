@@ -32,7 +32,7 @@ export function AwaitingWorldpayOffer({ onboardingRequestId }: { onboardingReque
         <WorldpayApplicationStatusPanel view={view} />
       ) : (
         <>
-          <p className="onb-status__worldpay-title"><CreditCard size={16} aria-hidden="true" /> <strong>Worldpay card payments</strong> <span>Optional</span></p>
+          <p className="onb-status__worldpay-title"><CreditCard size={16} aria-hidden="true" /> <strong>Worldpay Card Payments</strong> <span>Optional</span></p>
           <p>
             {draft
               ? 'Your answers are saved. Pick up where you left off while you wait.'
@@ -40,7 +40,7 @@ export function AwaitingWorldpayOffer({ onboardingRequestId }: { onboardingReque
           </p>
           <p className="onb-status__worldpay-note">Already sent us a Worldpay form by email? You don’t need to do it again.</p>
           <button type="button" className="onb-status__button" onClick={() => setOpen(true)}>
-            {draft ? 'Continue application' : 'Fill in the Worldpay form'}
+            {draft ? 'Continue Application' : 'Fill In the Worldpay Form'}
           </button>
         </>
       )}

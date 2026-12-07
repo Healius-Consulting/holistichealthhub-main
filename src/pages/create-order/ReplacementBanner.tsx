@@ -4,9 +4,9 @@ import { prescriptionReference } from '../../utils/orderReference';
 import { replacementBannerState } from '../../utils/replacementPrescriptionCopy';
 
 const REPLACEMENT_REASONS: Record<string, string> = {
-  cancelled: 'Curaleaf cancelled',
-  rejected: 'Curaleaf rejected',
-  expired: 'Prescription expired',
+  cancelled: 'Curaleaf Cancelled',
+  rejected: 'Curaleaf Rejected',
+  expired: 'Prescription Expired',
 };
 
 /** The prescription being replaced when one prescription leaves a shared order, else the order. */
@@ -34,7 +34,7 @@ export default function ReplacementBanner({
     <section className="rx-replacement-context card" aria-label={`Replacement order ${activeOrderRef}`}>
       <span className="rx-replacement-context__mark">{activeOrderRef.replace(/^#\d+/, '')}</span>
       <span className="rx-replacement-context__identity">
-        <p className="section-label">Replacement prescription</p>
+        <p className="section-label">Replacement Prescription</p>
         <strong>Order {activeOrderRef}</strong>
         <small>
           Replaces {replacedReference(activeOrder, redoSourceOrder)}

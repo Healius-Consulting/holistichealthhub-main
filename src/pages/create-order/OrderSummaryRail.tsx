@@ -67,9 +67,9 @@ function nudgedPatientPrice(retail: number, deltaPounds: number, wholesale: numb
 }
 
 function continueLabel(focusedStep: number): string {
-  if (focusedStep <= 1) return 'Continue to prescription';
-  if (focusedStep === 2) return 'Continue to medicines';
-  if (focusedStep === 3) return 'Continue to payment';
+  if (focusedStep <= 1) return 'Continue to Prescription';
+  if (focusedStep === 2) return 'Continue to Medicines';
+  if (focusedStep === 3) return 'Continue to Payment';
   return 'Continue';
 }
 
@@ -97,7 +97,7 @@ export default function OrderSummaryRail({
   onSetLinePrice,
 }: OrderSummaryRailProps) {
   const showContinue = focusedStep < 4;
-  const pendingQuote = 'Quote pending';
+  const pendingQuote = 'Quote Pending';
   const patientPrice = quotedPatientTotals?.medicine ?? null;
   const discount = quotedPatientTotals?.discount ?? 0;
   const patientTotal = quotedPatientTotals?.total ?? null;
@@ -260,20 +260,20 @@ export default function OrderSummaryRail({
             <dl className="rx-order-summary-rail__totals">
               <div>
                 <dt>{WHOLESALE_COST_LABEL}</dt>
-                <dd>{draftBasketCosts ? money(draftBasketCosts.wholesale) : 'Quote pending'}</dd>
+                <dd>{draftBasketCosts ? money(draftBasketCosts.wholesale) : 'Quote Pending'}</dd>
               </div>
               <div>
-                <dt>Medicines subtotal</dt>
+                <dt>Medicines Subtotal</dt>
                 <dd>{patientPrice == null ? pendingQuote : money(patientPrice)}</dd>
               </div>
               {discount > 0 ? <div><dt>Discount</dt><dd>−{money(discount)}</dd></div> : null}
-              {pharmacyDelivery > 0 ? <div><dt>Delivery charge</dt><dd>{money(pharmacyDelivery)}</dd></div> : null}
+              {pharmacyDelivery > 0 ? <div><dt>Delivery Charge</dt><dd>{money(pharmacyDelivery)}</dd></div> : null}
               <div className="is-total">
                 <dt>{PATIENT_TOTAL_LABEL}</dt>
                 <dd>{patientTotal == null ? pendingQuote : money(patientTotal)}</dd>
               </div>
               <div className="rx-order-summary-rail__margin">
-                <dt>Gross profit</dt>
+                <dt>Gross Profit</dt>
                 <dd className={basketMarginTone(marginPercent(grossMargin, medicineAfterDiscount ?? 0))}>
                   {grossMargin == null || medicineAfterDiscount == null ? 'Pending' : formatGlanceMargin(grossMargin, medicineAfterDiscount)}
                 </dd>

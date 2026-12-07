@@ -33,7 +33,7 @@ const LEAFLET_LOGO: Box = { x: 26, y: 31.2, width: 91.8, height: 49.9 };
 export const POSTER_TEMPLATES: readonly PosterTemplate[] = [
   {
     id: 'poster',
-    label: 'A3 poster',
+    label: 'A3 Poster',
     file: 'hhh-poster-a3.pdf',
     filename: 'a3-poster.pdf',
     mediaBox: { x: 0, y: 0, width: 1190.55, height: 1683.78 },
@@ -42,7 +42,7 @@ export const POSTER_TEMPLATES: readonly PosterTemplate[] = [
   },
   {
     id: 'leaflet',
-    label: 'A5 leaflet',
+    label: 'A5 Leaflet',
     file: 'hhh-leaflet-a5.pdf',
     filename: 'a5-leaflet.pdf',
     mediaBox: { x: 0, y: 8.58, width: 419.25, height: 595.5 },

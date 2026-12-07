@@ -105,9 +105,9 @@ export function PdfPreview({ href }: { href: string }) {
   return (
     <div className="onboarding-pdf">
       <div className="onboarding-pdf__toolbar">
-        <button type="button" onClick={() => setPage(current => Math.max(1, current - 1))} disabled={page <= 1}>Previous page</button>
+        <button type="button" onClick={() => setPage(current => Math.max(1, current - 1))} disabled={page <= 1}>Previous Page</button>
         <span>{pages ? `Page ${page} of ${pages}` : 'Opening…'}</span>
-        <button type="button" onClick={() => setPage(current => Math.min(pages || current, current + 1))} disabled={!pages || page >= pages}>Next page</button>
+        <button type="button" onClick={() => setPage(current => Math.min(pages || current, current + 1))} disabled={!pages || page >= pages}>Next Page</button>
       </div>
       <div className="onboarding-pdf__stage">
         <canvas ref={canvasRef} aria-label={pages ? `Page ${page} of ${pages}` : 'Opening document'} />

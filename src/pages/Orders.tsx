@@ -150,13 +150,13 @@ interface OrderRecord {
 const DEFAULT_MANUAL_FORM: ManualPaymentForm = { tender: 'epos-card', reference: '', notes: '', confirmed: false };
 
 const STAGE_META: Record<OrderStage, { label: string; description: string; tone: string; icon: LucideIcon }> = {
-  'awaiting-payment': { label: 'Awaiting Payment', description: 'Payment link active with patient', tone: 'warning', icon: Clock3 },
+  'awaiting-payment': { label: 'Awaiting Payment', description: 'Waiting for the patient to pay', tone: 'warning', icon: Clock3 },
   paid: { label: 'Awaiting Placement', description: 'Payment cleared; ready for Curaleaf placement', tone: 'paid', icon: CreditCard },
   'curaleaf-pending': { label: 'Curaleaf Review', description: 'Prescription in pharmacist validation queue', tone: 'curaleaf-review', icon: CircleDot },
   'curaleaf-approved': { label: 'Curaleaf Lab Acceptance', description: 'Purchase order with Curaleaf’s lab', tone: 'curaleaf-picking', icon: Package },
   dispatched: { label: 'Out for Delivery', description: 'Shipped by Curaleaf and with the courier to the pharmacy', tone: 'dispatched', icon: Truck },
   delivered: { label: 'Stock Received', description: 'Arrived at pharmacy; not yet ready to collect', tone: 'delivered', icon: PackageCheck },
-  ready: { label: 'Ready To Collect', description: 'Verified by pharmacy; patient notified', tone: 'ready', icon: Package },
+  ready: { label: 'Ready to Collect', description: 'Verified by pharmacy; patient notified', tone: 'ready', icon: Package },
   collected: { label: 'Collected', description: 'Medicine collected by the patient', tone: 'collected', icon: Check },
   rejected: { label: 'Curaleaf Exception', description: 'Order requires prescription or recipe fix', tone: 'danger', icon: ShieldAlert },
   archived: { label: 'Archived', description: 'Prescription 28-day window expired', tone: 'neutral', icon: Archive },
@@ -170,7 +170,7 @@ const FILTER_GROUPS: Array<{ label: string; filters: Array<{ key: StageFilter; l
       { key: 'current', label: 'Current' },
       { key: 'awaiting-payment', label: 'Awaiting Payment' },
       { key: 'awaiting-fulfilment', label: 'Awaiting Fulfilment' },
-      { key: 'ready', label: 'Ready To Collect' },
+      { key: 'ready', label: 'Ready to Collect' },
     ],
   },
   {
@@ -234,7 +234,7 @@ function recordStageMeta(record: OrderRecord) {
   const refundDue = record.order.refund?.status === 'pending_confirmation' || cancellationRefundDue(record.order);
   // Until a refund is started, staff can still replace the order from the paid balance,
   // so the label names both choices instead of promising a refund.
-  const refundLabel = !record.order.refund && !orderRequiresCuraleafCancel(record.order) ? 'Replace or Refund' : 'Refund Due';
+  const refundLabel = !record.order.refund && !orderRequiresCuraleafCancel(record.order) ? 'Refund or Replace' : 'Refund Due';
   const supplierActionOutstanding = orderAwaitingCuraleafCancel(record.order)
     || ['contact_required', 'awaiting_confirmation'].includes(record.order.curaleafCancellation?.status ?? '')
     || ['curaleaf_contact_required', 'awaiting_curaleaf_confirmation'].includes(record.order.cancellation?.status ?? '');
@@ -243,7 +243,7 @@ function recordStageMeta(record: OrderRecord) {
       label: resolution === 'needs-action' && refundDue && !supplierActionOutstanding ? refundLabel : 'Cancelled Purchase Order',
       description: resolution === 'needs-action'
         ? refundDue && !supplierActionOutstanding
-          ? 'Patient payment is still held. Refund in Worldpay or ePOS, then confirm the reference here. HHH does not move the money automatically.'
+          ? 'Patient payment is still held until it is refunded or replaced.'
           : 'Curaleaf cancelled the supplier purchase order. Review the pharmacy call or case notes and complete the refund follow-up.'
         : 'Curaleaf cancelled the supplier purchase order; its pharmacy call or case context remains in the audit trail.',
       tone: resolution === 'needs-action' ? 'danger' : 'neutral',
@@ -259,7 +259,7 @@ function recordStageMeta(record: OrderRecord) {
     };
   }
   if (resolution === 'needs-action' && refundDue && !supplierActionOutstanding) {
-    return { label: refundLabel, description: 'Patient payment is still held. Refund in Worldpay or ePOS, then confirm the reference here.', tone: 'danger', icon: Banknote };
+    return { label: refundLabel, description: 'Patient payment is still held until it is refunded or replaced.', tone: 'danger', icon: Banknote };
   }
   if (resolution === 'needs-action') return { label: 'Needs Action', description: 'Cancellation requires supplier or refund follow-up', tone: 'danger', icon: AlertTriangle };
   if (quoteReviewIsOpen(record.order)) {
@@ -305,6 +305,15 @@ function recordStageMeta(record: OrderRecord) {
       description: boardLabel === 'Waiting to be Shipped'
         ? 'Accepted by Curaleaf’s lab and being packed; not shipped yet'
         : 'Purchase order sent; Curaleaf’s lab has not accepted it yet',
+    };
+  }
+  // A till order is paid in the pharmacy; only a Worldpay order has a link with the patient.
+  if (record.stage === 'awaiting-payment') {
+    return {
+      ...STAGE_META['awaiting-payment'],
+      description: record.order.payment.route === 'worldpay'
+        ? 'Worldpay payment link is with the patient'
+        : 'Waiting to take payment at the till',
     };
   }
   return STAGE_META[record.stage];
@@ -1007,11 +1016,11 @@ export default function Orders() {
   // Tiles speak the lane language and only appear when they have something to report,
   // so an empty queue costs no screen space instead of showing a decorative zero.
   const tiles = [
-    { key: 'needs-action', label: 'Needs action', value: String(liveLaneCount('needs-action')), icon: LANE_ICONS['needs-action']!, tone: 'warning', show: liveLaneCount('needs-action') > 0 },
-    { key: 'outstanding', label: 'Awaiting payment', value: money(outstandingValue), icon: LANE_ICONS['awaiting-payment']!, tone: 'warning', show: liveLaneCount('awaiting-payment') > 0 },
+    { key: 'needs-action', label: 'Needs Action', value: String(liveLaneCount('needs-action')), icon: LANE_ICONS['needs-action']!, tone: 'warning', show: liveLaneCount('needs-action') > 0 },
+    { key: 'outstanding', label: 'Awaiting Payment', value: money(outstandingValue), icon: LANE_ICONS['awaiting-payment']!, tone: 'warning', show: liveLaneCount('awaiting-payment') > 0 },
     { key: 'in-fulfilment', label: 'With Curaleaf', value: String(liveLaneCount('curaleaf')), icon: LANE_ICONS.curaleaf!, tone: 'primary', show: liveLaneCount('curaleaf') > 0 },
     { key: 'delivery', label: 'Delivery', value: String(liveLaneCount('delivery')), icon: LANE_ICONS.delivery!, tone: 'primary', show: liveLaneCount('delivery') > 0 },
-    { key: 'ready', label: 'Ready To Collect', value: String(liveLaneCount('ready')), icon: LANE_ICONS.ready!, tone: 'success', show: liveLaneCount('ready') > 0 },
+    { key: 'ready', label: 'Ready to Collect', value: String(liveLaneCount('ready')), icon: LANE_ICONS.ready!, tone: 'success', show: liveLaneCount('ready') > 0 },
   ].filter(tile => tile.show);
   const callModalPrescriptions = callCuraleafModal
     ? callCuraleafModal.scope === 'selected' && callCuraleafModal.prescriptionId !== null
@@ -1074,7 +1083,7 @@ export default function Orders() {
           <div className={`crm-lane-board order-board crm-lane-board--count-${boardLanes.length}`}>
             {boardLanes.map(lane => (
               <section className={`crm-lane crm-lane--${lane.key}`} key={lane.key} aria-label={`${lane.label}, ${lane.items.length} work item${lane.items.length === 1 ? '' : 's'}`}>
-                <LaneHeader laneKey={lane.key} label={lane.label} detail={lane.detail} count={lane.items.length} />
+                <LaneHeader laneKey={lane.key} label={lane.label} detail={lane.detail} note={lane.note} count={lane.items.length} />
                 <div className="crm-lane__rows">
                   {lane.sections.length > 1 || lane.alwaysShowSections
                     ? lane.sections.map(section => (
@@ -1096,8 +1105,8 @@ export default function Orders() {
           <div className={`crm-lane-board order-board${activeFilter === 'cancelled' ? '' : ' crm-lane-board--single'}`}>
             {(activeFilter === 'cancelled'
               ? [
-                { key: 'needs-action', label: 'Needs action', detail: 'Supplier or refund follow-up', records: cancellationNeedsAction },
-                { key: 'resolved', label: 'Resolved & refunded', detail: 'Closed order history', records: cancellationClosed },
+                { key: 'needs-action', label: 'Needs Action', detail: 'Supplier or refund follow-up', records: cancellationNeedsAction },
+                { key: 'resolved', label: 'Resolved & Refunded', detail: 'Closed order history', records: cancellationClosed },
               ].filter(lane => lane.records.length > 0)
               : [{ key: 'all', label: FILTER_LABELS[activeFilter], detail: `${filtered.length} result${filtered.length === 1 ? '' : 's'}`, records: filtered }]
             ).map(lane => (
@@ -1198,7 +1207,7 @@ export default function Orders() {
                 <strong className="curaleaf-call-modal__phone-number">0113 873 0000</strong>
               </div>
               <a href="tel:01138730000" className="curaleaf-call-modal__call-btn">
-                <Phone size={13} /> Call now
+                <Phone size={13} /> Call Now
               </a>
             </div>
 
@@ -1289,7 +1298,7 @@ export default function Orders() {
               <div className="curaleaf-call-modal__header-left">
                 <span className="curaleaf-call-modal__icon-pill"><PhoneCall size={20} /></span>
                 <div className="curaleaf-call-modal__header-titles">
-                  <span className="curaleaf-call-modal__eyebrow">Supplier cancellation</span>
+                  <span className="curaleaf-call-modal__eyebrow">Supplier Cancellation</span>
                   <h2 id="call-curaleaf-title" className="curaleaf-call-modal__title">Call Curaleaf to cancel</h2>
                 </div>
               </div>
@@ -1304,8 +1313,8 @@ export default function Orders() {
 
             {callCuraleafModal.order.prescriptions.length > 1 ? (
               <div className="curaleaf-call-modal__scope" role="group" aria-label="Cancellation call scope">
-                <button type="button" aria-pressed={callCuraleafModal.scope === 'selected'} className={callCuraleafModal.scope === 'selected' ? 'is-selected' : ''} onClick={() => setCallCuraleafModal({ ...callCuraleafModal, scope: 'selected', prescriptionId: callCuraleafModal.prescriptionId ?? callCuraleafModal.order.prescriptions[0]?.id ?? null })}>Selected prescription</button>
-                <button type="button" aria-pressed={callCuraleafModal.scope === 'order'} className={callCuraleafModal.scope === 'order' ? 'is-selected' : ''} onClick={() => setCallCuraleafModal({ ...callCuraleafModal, scope: 'order' })}>Whole order</button>
+                <button type="button" aria-pressed={callCuraleafModal.scope === 'selected'} className={callCuraleafModal.scope === 'selected' ? 'is-selected' : ''} onClick={() => setCallCuraleafModal({ ...callCuraleafModal, scope: 'selected', prescriptionId: callCuraleafModal.prescriptionId ?? callCuraleafModal.order.prescriptions[0]?.id ?? null })}>Selected Prescription</button>
+                <button type="button" aria-pressed={callCuraleafModal.scope === 'order'} className={callCuraleafModal.scope === 'order' ? 'is-selected' : ''} onClick={() => setCallCuraleafModal({ ...callCuraleafModal, scope: 'order' })}>Whole Order</button>
               </div>
             ) : null}
 
@@ -1315,7 +1324,7 @@ export default function Orders() {
                 <strong className="curaleaf-call-modal__phone-number">0113 873 0000</strong>
               </div>
               <a href="tel:01138730000" className="curaleaf-call-modal__call-btn">
-                <Phone size={13} /> Call now
+                <Phone size={13} /> Call Now
               </a>
             </div>
 
@@ -1383,7 +1392,7 @@ export default function Orders() {
             <footer>
               <button type="button" className="btn btn-secondary btn-sm" disabled={handoutBusy} onClick={() => { setHandoutOrderId(null); setHandoutPrescriptionId(null); setHandoutPartial(false); setHandoutShipmentId(undefined); }}><X size={13} /> Cancel</button>
               <button type="button" className="btn btn-primary btn-sm" disabled={handoutBusy} onClick={() => void handleOrderHandout(handoutOrder, handoutPrescriptionId, handoutPartial, handoutShipmentId)}>
-                <Check size={13} /> {handoutBusy ? 'Recording handover…' : handoutOrder.prescriptions.length > 1 ? 'Confirm prescription handover' : handoutPartial ? 'Confirm partial handover' : 'Confirm handover'}
+                <Check size={13} /> {handoutBusy ? 'Recording Handover…' : handoutOrder.prescriptions.length > 1 ? 'Confirm Prescription Handover' : handoutPartial ? 'Confirm Partial Handover' : 'Confirm Handover'}
               </button>
             </footer>
           </section>
@@ -1411,12 +1420,57 @@ const LANE_ICONS: Record<string, LucideIcon> = {
   resolved: CheckCircle2,
 };
 
-function LaneHeader({ laneKey, label, detail, count }: { laneKey: string; label: string; detail: string; count: number }) {
+/**
+ * A lane's icon, name and count. Its description (and any standing note) shows in a card
+ * just above the header on hover or keyboard focus. The lane clips anything outside it, so
+ * the card is drawn on the page at the header's position.
+ */
+function LaneHeader({ laneKey, label, detail, note, count }: { laneKey: string; label: string; detail: string; note?: string; count: number }) {
   const Icon = LANE_ICONS[laneKey] ?? ListFilter;
+  const tipId = useId();
+  const headerRef = useRef<HTMLElement>(null);
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  const show = () => setAnchor(headerRef.current?.getBoundingClientRect() ?? null);
+  const hide = () => setAnchor(null);
+  // The card is placed once; if the page or a lane scrolls under it, it goes.
+  useEffect(() => {
+    if (!anchor) return undefined;
+    window.addEventListener('scroll', hide, true);
+    return () => window.removeEventListener('scroll', hide, true);
+  }, [anchor]);
+  const width = anchor ? Math.max(anchor.width, 240) : 0;
   return (
-    <header className="crm-lane__header" title={detail}>
+    <header
+      ref={headerRef}
+      className="crm-lane__header"
+      tabIndex={0}
+      aria-describedby={tipId}
+      onMouseEnter={show}
+      onMouseLeave={hide}
+      onFocus={show}
+      onBlur={hide}
+      onKeyDown={event => {
+        if (event.key === 'Escape' && anchor) {
+          event.stopPropagation();
+          hide();
+        }
+      }}
+    >
       <span className="crm-lane__title"><Icon size={16} aria-hidden="true" /><strong>{label}</strong></span>
       <b>{count}</b>
+      {createPortal(
+        <div
+          role="tooltip"
+          id={tipId}
+          className="crm-lane__tip"
+          hidden={!anchor}
+          style={anchor ? { top: anchor.top, left: Math.max(8, Math.min(anchor.left, window.innerWidth - width - 8)), width } : undefined}
+        >
+          <p>{detail}</p>
+          {note ? <p className="crm-lane__tip-note">{note}</p> : null}
+        </div>,
+        document.body,
+      )}
     </header>
   );
 }
@@ -1445,7 +1499,7 @@ function OrderListRow({ item, selected, laneLabel, sectionKey, onSelect }: { ite
   // A tag that repeats the heading directly above it is pure noise — five cards under a
   // "Quote review" section do not each need to say "Quote review". The status stays in
   // the accessible name, so nothing is lost for a screen reader.
-  // The full label counts too: a "Ready" card under "Ready To Collect" says nothing new.
+  // The full label counts too: a "Ready" card under "Ready to Collect" says nothing new.
   const headingKey = sectionKey ?? orderBoardSlug(laneLabel ?? '');
   const showTag = orderBoardSlug(cardLabel) !== headingKey && orderBoardSlug(recordStatusLabel(record)) !== headingKey;
   const rxCount = sourceOrder.prescriptions.length;
@@ -1648,7 +1702,7 @@ function OrderDetail({ record, selectedPrescriptionId, onSelectPrescription, now
   const headerStatusLabel = useFulfilmentHeadline && fulfilmentHeadline
     ? fulfilmentHeadline.label
     : selectedMeta.label;
-  const headerStatusTone = headerStatusLabel === 'Split fulfilment' || headerStatusLabel === 'Split delivery'
+  const headerStatusTone = headerStatusLabel === 'Split Fulfilment' || headerStatusLabel === 'Split Delivery'
     ? 'partial'
     : selectedMeta.tone;
 
@@ -1790,21 +1844,21 @@ function OrderDetail({ record, selectedPrescriptionId, onSelectPrescription, now
                 className="btn btn-secondary btn-sm"
                 disabled={viewingPrescriptionCopy}
                 aria-busy={viewingPrescriptionCopy}
-                aria-label={viewingPrescriptionCopy ? 'Opening prescription' : 'View prescription'}
+                aria-label={viewingPrescriptionCopy ? 'Opening prescription' : 'View Prescription'}
                 onClick={() => void openPrescriptionCopy()}
               >
                 <FileText size={13} aria-hidden="true" />
-                {viewingPrescriptionCopy ? 'Opening…' : <ActionLabel long="View prescription" short="Prescription" />}
+                {viewingPrescriptionCopy ? 'Opening…' : <ActionLabel long="View Prescription" short="Prescription" />}
               </button>
             ) : null}
             {order.patientId ? (
-              <button type="button" className="btn btn-secondary btn-sm" aria-label="Open patient" onClick={openPatientRecord}><User size={13} aria-hidden="true" /> <ActionLabel long="Open patient" short="Patient" /></button>
+              <button type="button" className="btn btn-secondary btn-sm" aria-label="Open Patient" onClick={openPatientRecord}><User size={13} aria-hidden="true" /> <ActionLabel long="Open Patient" short="Patient" /></button>
             ) : null}
           </div>
         </div>
       </header>
 
-      {placementConfirmation ? <div className="order-placement-confirmation"><CheckCircle2 size={17} /><span><strong>Order placed with Curaleaf</strong><small>{placementConfirmation}</small></span></div> : null}
+      {placementConfirmation ? <div className="order-placement-confirmation"><CheckCircle2 size={17} /><span><strong>Order Placed with Curaleaf</strong><small>{placementConfirmation}</small></span></div> : null}
 
       {order.prescriptions.length > 1 ? (
         <PrescriptionSwitcher
@@ -1905,7 +1959,7 @@ function deliveryRange(guidance: NonNullable<ReturnType<typeof curaleafDeliveryG
 }
 
 function formatQuoteReviewValue(value: string | boolean) {
-  if (typeof value === 'boolean') return value ? 'In stock' : 'Out of stock';
+  if (typeof value === 'boolean') return value ? 'In Stock' : 'Out of Stock';
   if (value === 'missing') return 'Not stored';
   if (value === 'present') return 'Available';
   const pence = Number(value);
@@ -1977,14 +2031,14 @@ function OrderCancellationPanel({ order, editorOpen, note, busy, onClose, onNote
       <footer className="order-task__footer">
         <span aria-hidden="true" />
         <div className="order-task__actions">
-          <button type="button" className="btn btn-secondary" disabled={busy} onClick={onClose}>Keep order</button>
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={onClose}>Keep Order</button>
           {onRedraft ? (
             <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setConfirming('redraft')}>
-              <Copy size={14} aria-hidden="true" /> Create new draft
+              <Copy size={14} aria-hidden="true" /> Create New Draft
             </button>
           ) : null}
           <button type="button" className="btn btn-danger" disabled={busy} onClick={() => setConfirming('cancel')}>
-            <XCircle size={14} aria-hidden="true" /> Cancel order
+            <XCircle size={14} aria-hidden="true" /> Cancel Order
           </button>
         </div>
       </footer>
@@ -2035,7 +2089,7 @@ function PrescriptionSwitcher({ items, selectedPrescriptionId, onSelect }: {
     <section className="order-rx-switcher" aria-label="Choose Curaleaf order">
       <header className="order-rx-switcher__header">
         <div className="order-rx-switcher__intro">
-          <strong>Switch Curaleaf order</strong>
+          <strong>Switch Curaleaf Order</strong>
           <small>{subtitle}</small>
         </div>
         <label className="order-rx-switcher__mobile">
@@ -2305,7 +2359,7 @@ function ParcelTask({ prescription, parcel, now, overdue, busy, nameFor, onAccep
         <>
           {onReportProblem ? (
             <button type="button" className="btn btn-secondary" onClick={onReportProblem}>
-              <PhoneCall size={14} aria-hidden="true" /> {overdue ? 'Not arrived' : 'Report a problem'}
+              <PhoneCall size={14} aria-hidden="true" /> {overdue ? 'Not Arrived' : 'Report a Problem'}
             </button>
           ) : null}
           <button
@@ -2319,7 +2373,7 @@ function ParcelTask({ prescription, parcel, now, overdue, busy, nameFor, onAccep
             })}
           >
             <PackageCheck size={15} aria-hidden="true" />
-            {busy ? 'Recording delivery…' : `Accept delivery (${packLabel(parcel.arrivingPacks)})`}
+            {busy ? 'Recording Delivery…' : `Accept Delivery (${packLabel(parcel.arrivingPacks)})`}
           </button>
           {confirmStep.dialog}
         </>
@@ -2328,7 +2382,7 @@ function ParcelTask({ prescription, parcel, now, overdue, busy, nameFor, onAccep
       <div className="order-task__list">
         <PackList
           id={`parcel-in-${prescription.id}`}
-          heading="In this parcel"
+          heading="In This Parcel"
           items={prescription.items}
           lines={parcel.arriving.map(line => ({ key: line.productId, name: nameFor(line.productId), packs: line.packs }))}
         />
@@ -2336,7 +2390,7 @@ function ParcelTask({ prescription, parcel, now, overdue, busy, nameFor, onAccep
           <>
             <PackList
               id={`parcel-later-${prescription.id}`}
-              heading="Not in this parcel"
+              heading="Not in This Parcel"
               later
               items={prescription.items}
               lines={parcel.stillToCome.map(line => ({ key: line.productId, name: nameFor(line.productId), packs: line.packs }))}
@@ -2391,7 +2445,7 @@ function PaymentBreakdown({ order, refund, heading, totalLabel, nameFor, card = 
               <td>{money(row.paidPence / 100)}</td>
               {refund ? (
                 <td className={row.refundPence === 0 ? 'is-kept' : undefined}>
-                  {row.refundPence === null ? '–' : row.refundPence === 0 ? 'Not refunded' : money(row.refundPence / 100)}
+                  {row.refundPence === null ? '–' : row.refundPence === 0 ? 'Not Refunded' : money(row.refundPence / 100)}
                 </td>
               ) : null}
             </tr>
@@ -2444,7 +2498,7 @@ function TakePaymentTask({ order, form, busy, onChange, onRecord, breakdown, can
             onRecord();
           }}
         >
-          <CheckCircle2 size={15} aria-hidden="true" /> {busy ? 'Saving…' : 'Payment taken'}
+          <CheckCircle2 size={15} aria-hidden="true" /> {busy ? 'Saving…' : 'Payment Taken'}
         </button>
         </>
       )}
@@ -2455,9 +2509,9 @@ function TakePaymentTask({ order, form, busy, onChange, onRecord, breakdown, can
           <label>
             <span>Payment method</span>
             <select className="input select" value={form.tender} onChange={event => onChange({ tender: event.target.value as ManualTender })}>
-              <option value="epos-card">EPOS card</option>
+              <option value="epos-card">EPOS Card</option>
               <option value="cash">Cash</option>
-              <option value="bank-transfer">Bank transfer</option>
+              <option value="bank-transfer">Bank Transfer</option>
               <option value="other">Other</option>
             </select>
           </label>
@@ -2520,7 +2574,7 @@ function QuoteReviewTask({ order, busy, canCancelOrder, onResolve, onCancelOrder
   const change = money(Math.abs(delta) / 100);
   const title = recheck
     ? 'Check the quote again'
-    : delta !== 0 ? `Accept the ${change} ${delta > 0 ? 'increase' : 'decrease'}?` : 'Accept the price change?';
+    : delta !== 0 ? `Accept the ${change} ${delta > 0 ? 'Increase' : 'Decrease'}?` : 'Accept the price change?';
   const detail = recheck
     ? outOfStock ? 'Do this once Curaleaf has the medicine back in stock.' : 'The order goes to Curaleaf once the quote checks out.'
     : 'Curaleaf then gets the order. The patient is not asked to pay more.';
@@ -2543,13 +2597,13 @@ function QuoteReviewTask({ order, busy, canCancelOrder, onResolve, onCancelOrder
           {/* Cancelling a paid order is a refund, handled elsewhere; the dialog's own close button just closes. */}
           {canCancelOrder ? (
             <button type="button" className="btn btn-secondary" disabled={busy} onClick={onCancelOrder}>
-              <XCircle size={14} aria-hidden="true" /> Cancel order
+              <XCircle size={14} aria-hidden="true" /> Cancel Order
             </button>
           ) : null}
           {confirmStep.dialog}
           <button type="button" className="btn btn-primary" disabled={busy} onClick={() => (recheck ? onResolve('refresh') : accept())}>
             {recheck ? <RefreshCw size={14} aria-hidden="true" /> : <CheckCircle2 size={15} aria-hidden="true" />}
-            {busy ? (recheck ? 'Checking…' : 'Saving…') : recheck ? 'Check quote' : delta !== 0 ? `Accept ${change} ${delta > 0 ? 'increase' : 'decrease'}` : 'Accept price change'}
+            {busy ? (recheck ? 'Checking…' : 'Saving…') : recheck ? 'Check Quote' : delta !== 0 ? `Accept ${change} ${delta > 0 ? 'Increase' : 'Decrease'}` : 'Accept Price Change'}
           </button>
         </>
       )}
@@ -2568,8 +2622,9 @@ function QuoteReviewTask({ order, busy, canCancelOrder, onResolve, onCancelOrder
   );
 }
 
+/** Where the refund is done, named with the payment reference wherever a refund shows. */
 function refundMethod(order: PatientOrder) {
-  return order.refund?.method === 'worldpay_api' ? 'Worldpay' : order.payment.route === 'worldpay' ? 'Worldpay portal' : 'ePOS';
+  return order.refund?.method === 'worldpay_api' ? 'through Worldpay' : order.payment.route === 'worldpay' ? 'in the Worldpay portal' : 'on ePOS';
 }
 
 function refundPaymentReference(order: PatientOrder) {
@@ -2577,7 +2632,7 @@ function refundPaymentReference(order: PatientOrder) {
 }
 
 /**
- * The one Replace or refund task, for a whole order or one prescription on it. Replace is
+ * The one Refund or Replace task, for a whole order or one prescription on it. Replace is
  * the same either way. Refund takes one of two routes on the server: a prescription Curaleaf
  * has cancelled is refunded on its own from the order's shared payment; anything else
  * (expired, rejected, cancelled before it reached Curaleaf) refunds the whole payment.
@@ -2635,20 +2690,20 @@ function ReplaceOrRefundTask({ order, displayOrder, prescription, index, perPres
       ? `A replacement leaves ${shared.length === 1 ? 'it' : 'them'} on this order while ${others} ${order.prescriptions.length > 2 ? 'are' : 'is'} still active.`
       : `As the last prescription to leave, a replacement takes ${shared.length === 1 ? 'it' : 'them'} along, unless part of the order has shipped.`}`
     : '';
-  const title = replaceOpen && canRefund ? (multi ? `Replace or refund ${label}` : 'Replace the order or refund the patient')
+  const title = replaceOpen && canRefund ? (multi ? `Refund or Replace ${label}` : 'Refund the patient or replace the order')
     : replaceOpen ? `Replace ${subject}`
       : multi ? `Refund ${label}` : 'Refund the patient';
   const detail = replaceOpen && canRefund
-    ? 'Replacing starts a new order paid from what the patient has already paid. Refunding gives the money back.'
+    ? 'Refunding gives the money back. Replacing starts a new order paid from what the patient has already paid.'
     : replaceOpen
       ? 'Replacing starts a new order paid from what the patient has already paid.'
-      : 'Refund the patient on the system they paid through.';
+      : undefined;
   return (
     <PhaseTask
       id={`resolve-${order.id}-${prescription.id}`}
       title={title}
       detail={detail}
-      note={reference ? <>Paid on {refundMethod(displayOrder)}, payment <code>{reference}</code></> : null}
+      note={reference ? <>Paid {displayOrder.payment.route === 'worldpay' ? 'through Worldpay' : 'on ePOS'}, payment <code>{reference}</code></> : null}
       actions={(
         <>
           {canRefund ? (
@@ -2663,7 +2718,7 @@ function ReplaceOrRefundTask({ order, displayOrder, prescription, index, perPres
           ) : null}
           {replaceOpen ? (
             <button type="button" className="btn btn-primary" onClick={onReplace}>
-              <RefreshCw size={14} aria-hidden="true" /> Replace using paid balance
+              <RefreshCw size={14} aria-hidden="true" /> Replace Using Paid Balance
             </button>
           ) : null}
         </>
@@ -2672,7 +2727,7 @@ function ReplaceOrRefundTask({ order, displayOrder, prescription, index, perPres
       {breakdown}
       {multi && perPrescription ? (
         <p className="order-task__aside">
-          Only {label}’s unshipped medicines are replaced or refunded.{sharedNote ? ` ${sharedNote}` : ''}
+          Only {label}’s unshipped medicines are refunded or replaced.{sharedNote ? ` ${sharedNote}` : ''}
         </p>
       ) : null}
       {!canRefund ? (
@@ -2710,13 +2765,12 @@ function RefundDueTask({ order, busy, refundReference, onRefundReferenceChange, 
   const confirmStep = useConfirmStep();
   const refund = order.refund;
   if (!refund) return null;
-  const method = refundMethod(order);
+  const worldpay = refundMethod(order) !== 'on ePOS';
   const id = `refund-due-${order.id}`;
   return (
     <PhaseTask
       id={id}
       title="Refund the patient"
-      detail="HHH records the refund. It does not move the money."
       actions={(
         <>
           {confirmStep.dialog}
@@ -2730,7 +2784,7 @@ function RefundDueTask({ order, busy, refundReference, onRefundReferenceChange, 
               onConfirm: () => onConfirmRefund(refund),
             })}
           >
-            <CheckCircle2 size={15} aria-hidden="true" /> {busy ? 'Recording…' : 'Submit refund reference'}
+            <CheckCircle2 size={15} aria-hidden="true" /> {busy ? 'Recording…' : 'Submit Refund Reference'}
           </button>
         </>
       )}
@@ -2742,7 +2796,7 @@ function RefundDueTask({ order, busy, refundReference, onRefundReferenceChange, 
           className="input"
           value={refundReference}
           onChange={event => onRefundReferenceChange(event.target.value)}
-          placeholder={method === 'ePOS' ? 'Reference on the till refund' : 'Worldpay refund ID'}
+          placeholder={worldpay ? 'Worldpay refund ID' : 'ePOS refund reference'}
         />
       </label>
     </PhaseTask>
@@ -2841,7 +2895,7 @@ function OrderPhaseView(props: OrderPhaseViewProps) {
   const multi = order.prescriptions.length > 1;
   const rxLabel = `Rx ${props.index + 1}`;
   // On an order with several prescriptions, a task about one of them lists only its lines:
-  // a refund taken for that prescription, or (passed in) its replace-or-refund.
+  // a refund taken for that prescription, or (passed in) its refund-or-replace.
   const breakdown = (heading: string, options: { refund?: boolean; due?: boolean; card?: boolean; scoped?: boolean } = {}) => {
     const scoped = multi && (options.scoped ?? Boolean(options.refund && displayOrder.refund?.prescriptionId));
     return (
@@ -2849,7 +2903,7 @@ function OrderPhaseView(props: OrderPhaseViewProps) {
         order={order}
         refund={options.refund ? displayOrder.refund : undefined}
         heading={scoped && options.scoped === undefined ? `${heading} for ${rxLabel}` : heading}
-        totalLabel={options.due ? 'To pay' : options.refund ? 'Total' : 'Paid'}
+        totalLabel={options.due ? 'To Pay' : options.refund ? 'Total' : 'Paid'}
         nameFor={props.resolveProductName}
         card={options.card}
         prescriptionId={scoped ? prescription.id : undefined}
@@ -2861,7 +2915,7 @@ function OrderPhaseView(props: OrderPhaseViewProps) {
   // with the payment tasks. Once paid there is no pharmacy cancel.
   const cancelOrder = props.canCancelOrder ? (
     <button ref={cancelButtonRef} type="button" className="btn btn-secondary" onClick={props.onCancelOrder}>
-      <XCircle size={14} aria-hidden="true" /> Cancel order
+      <XCircle size={14} aria-hidden="true" /> Cancel Order
     </button>
   ) : null;
 
@@ -2887,7 +2941,7 @@ function OrderPhaseView(props: OrderPhaseViewProps) {
                 onConfirm: props.onPaymentLinkResend,
               })}
             >
-              <RefreshCw size={14} aria-hidden="true" /> {props.paymentLinkBusy ? 'Sending…' : 'Send a new link'}
+              <RefreshCw size={14} aria-hidden="true" /> {props.paymentLinkBusy ? 'Sending…' : 'Send a New Link'}
             </button>
           </>
         )}>
@@ -2919,7 +2973,7 @@ function OrderPhaseView(props: OrderPhaseViewProps) {
                 onConfirm: props.onManualPlace,
               })}
             >
-              <Send size={14} aria-hidden="true" /> {props.fulfilmentBusy ? 'Placing…' : 'Place prescription'}
+              <Send size={14} aria-hidden="true" /> {props.fulfilmentBusy ? 'Placing…' : 'Place Prescription'}
             </button>
           )}
         />
@@ -3064,13 +3118,13 @@ function OrderPhaseView(props: OrderPhaseViewProps) {
               : 'When the patient comes in, hand over everything on this list.'}
             actions={(
               <button type="button" className="btn btn-primary" disabled={props.handoutBusy} onClick={() => props.onHandOver(partial, partial ? readyShipmentId : undefined)}>
-                <Check size={15} aria-hidden="true" /> {partial ? `Hand over ${packLabel(onShelf)}` : 'Hand over'}
+                <Check size={15} aria-hidden="true" /> {partial ? `Hand Over ${packLabel(onShelf)}` : 'Hand Over'}
               </button>
             )}
           >
             {lines.length ? (
               <div className="order-task__list">
-                <PackList id={`shelf-${prescription.id}`} heading="On the shelf" lines={lines} items={prescription.items} />
+                <PackList id={`shelf-${prescription.id}`} heading="On the Shelf" lines={lines} items={prescription.items} />
               </div>
             ) : null}
           </PhaseTask>
@@ -3157,7 +3211,7 @@ function OrderPhaseView(props: OrderPhaseViewProps) {
     case 'refund-due': {
       icon = Banknote;
       const reference = refundPaymentReference(displayOrder);
-      happening = `Refund ${money((displayOrder.refund?.amountPence ?? 0) / 100)} to the patient on ${refundMethod(displayOrder)}${reference ? ` (payment ${reference})` : ''}.`;
+      happening = `Refund ${money((displayOrder.refund?.amountPence ?? 0) / 100)} to the patient ${refundMethod(displayOrder)}${reference ? ` (payment ${reference})` : ''}.`;
       task = (
         <RefundDueTask
           order={displayOrder}
@@ -3307,7 +3361,7 @@ function OrderDetailsDrawer({ order, selectedPrescription, selectedPrescriptionI
         aria-expanded={showOrderDetails}
         aria-controls="order-details-drawer-content"
       >
-        <strong>{showOrderDetails ? 'Hide details' : 'Order details'}</strong>
+        <strong>{showOrderDetails ? 'Hide Details' : 'Order Details'}</strong>
         {showOrderDetails ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
       </button>
 
@@ -3395,7 +3449,7 @@ function OrderDetailsDrawer({ order, selectedPrescription, selectedPrescriptionI
           ) : null}
 
           <section className="order-details-block">
-            <h3>{order.payment.status === 'paid' ? 'Order payment' : 'Order amount due'}</h3>
+            <h3>{order.payment.status === 'paid' ? 'Order Payment' : 'Order Amount Due'}</h3>
             <dl className="order-details-kv">
               <div><dt>Prescription total</dt><dd><LedgerValue>{money(order.prescriptions.reduce((sum, rx) => sum + rxRevenue(rx), 0))}</LedgerValue></dd></div>
               {order.dispensingFee ? (
@@ -3428,7 +3482,7 @@ function OrderDetailsDrawer({ order, selectedPrescription, selectedPrescriptionI
             <details className="order-activity-log">
               <summary>
                 <ChevronDown size={14} aria-hidden="true" />
-                Activity log
+                Activity Log
               </summary>
               <p className="order-activity-log__help">Sources show whether a step was recorded by pharmacy staff or completed automatically. Times are exact audit timestamps.</p>
               <OrderTimeline order={order} />

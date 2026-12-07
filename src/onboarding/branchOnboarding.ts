@@ -213,7 +213,7 @@ export const ONBOARDING_QUEUE: readonly QueueEntry[] = [
       // Keys already connected (e.g. a form sent outside the platform): no form to send.
       if (worldpayConnected) {
         return {
-          title: 'Worldpay card payments',
+          title: 'Worldpay Card Payments',
           detail: 'Your Worldpay account is connected. Payment links can use it.',
           state: 'done',
           status: 'Connected',
@@ -222,7 +222,7 @@ export const ONBOARDING_QUEUE: readonly QueueEntry[] = [
       }
       if (worldpaySubmittedAt) {
         return {
-          title: 'Worldpay card payments',
+          title: 'Worldpay Card Payments',
           detail: 'Your Worldpay form is with our team, who pass it on to Worldpay.',
           state: 'done',
           status: date ? `Submitted ${date}` : 'Submitted',
@@ -230,34 +230,34 @@ export const ONBOARDING_QUEUE: readonly QueueEntry[] = [
         };
       }
       return {
-        title: 'Worldpay card payments',
+        title: 'Worldpay Card Payments',
         detail: termsAccepted
           ? 'Lets patients pay by card through a secure link. You will need the bank account for payouts and each owner\'s date of birth and home address. Already sent us a Worldpay form by email? You don\'t need to do it again.'
           : 'Accept the Partner Terms first. The Worldpay form opens straight after.',
         state: 'open',
         status: null,
-        action: termsAccepted ? { kind: 'worldpay', label: 'Submit form' } : { kind: 'terms', label: 'Accept Partner Terms' },
+        action: termsAccepted ? { kind: 'worldpay', label: 'Submit Form' } : { kind: 'terms', label: 'Accept Partner Terms' },
       };
     },
   },
   {
     id: 'demo_account',
     build: ({ demoActive }) => ({
-      title: 'Check out demo account',
+      title: 'Check Out Demo Account',
       detail: 'Try the platform on example patients and orders. Nothing you do in demo mode is real or sent anywhere.',
       state: 'open',
       status: demoActive ? 'Demo mode is on' : null,
-      action: demoActive ? null : { kind: 'demo', label: 'Open demo account' },
+      action: demoActive ? null : { kind: 'demo', label: 'Open Demo Account' },
     }),
   },
   {
     id: 'demo_call',
     build: () => ({
-      title: 'Book a demo call',
+      title: 'Book a Demo Call',
       detail: 'A 30-minute call with our team to walk through the platform.',
       state: 'open',
       status: null,
-      action: { kind: 'book', label: 'Book a call' },
+      action: { kind: 'book', label: 'Book a Call' },
     }),
   },
 ];

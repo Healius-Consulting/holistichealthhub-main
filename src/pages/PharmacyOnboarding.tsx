@@ -104,7 +104,7 @@ export default function PharmacyOnboarding() {
       {accountState ? (
         <PharmacyAccountStatus state={accountState}>
           {accountState === 'being_set_up'
-            ? <button type="button" className="btn btn-sm" onClick={() => dispatch({ type: 'SET_SCREEN', screen: 'patients' })}>Open patients</button>
+            ? <button type="button" className="btn btn-sm" onClick={() => dispatch({ type: 'SET_SCREEN', screen: 'patients' })}>Open Patients</button>
             : null}
         </PharmacyAccountStatus>
       ) : null}
@@ -134,7 +134,7 @@ export default function PharmacyOnboarding() {
 
       <section className="card pharmacy-onboarding__checklist" aria-labelledby="pharmacy-onboarding-checklist-title">
         <header>
-          <h2 id="pharmacy-onboarding-checklist-title">Go-live checklist</h2>
+          <h2 id="pharmacy-onboarding-checklist-title">Go-Live Checklist</h2>
           <p>Tick what your pharmacy has done. Nothing on the platform waits on this list.</p>
         </header>
         <GoLiveChecklist
@@ -152,14 +152,14 @@ export default function PharmacyOnboarding() {
               : 'The versions your pharmacy has signed. Each signed copy includes a signature page recording both.'}</p>
           </header>
           {view?.termsRequired && !view.termsAccepted ? (
-            <button type="button" className="btn btn-primary btn-sm" disabled={formsBlocked} onClick={() => setTermsOpen(true)}>Read and sign</button>
+            <button type="button" className="btn btn-primary btn-sm" disabled={formsBlocked} onClick={() => setTermsOpen(true)}>Read and Sign</button>
           ) : null}
           {signedTerms.length ? (
             <ul className="pharmacy-onboarding__signed">
               {signedTerms.map(row => (
                 <li key={row.id}>
                   <span><strong>Partner Terms {row.version}{row.privacyVersion ? ` · Privacy Notice ${row.privacyVersion}` : ''}</strong><small>Signed by {row.signerName}, {formatOnboardingDate(row.signedAt)}</small></span>
-                  {row.hasCopy ? <button type="button" className="btn btn-sm" onClick={() => void openSigned(row.id)}>Download signed copy</button> : <small>Signed copy being prepared</small>}
+                  {row.hasCopy ? <button type="button" className="btn btn-sm" onClick={() => void openSigned(row.id)}>Download Signed Copy</button> : <small>Signed copy being prepared</small>}
                 </li>
               ))}
             </ul>

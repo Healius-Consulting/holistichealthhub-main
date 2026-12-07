@@ -11,10 +11,10 @@ export const ONBOARDING_INBOX = 'onboarding@holistichealthhub.live';
 export type HelpTopic = 'getting-started' | 'patients' | 'payments' | 'support';
 
 export const HELP_TOPICS: readonly { id: HelpTopic; title: string }[] = [
-  { id: 'getting-started', title: 'Getting started' },
-  { id: 'patients', title: 'Patients and orders' },
+  { id: 'getting-started', title: 'Getting Started' },
+  { id: 'patients', title: 'Patients and Orders' },
   { id: 'payments', title: 'Payments' },
-  { id: 'support', title: 'Materials and support' },
+  { id: 'support', title: 'Materials and Support' },
 ];
 
 export type HelpQuestion = { id: string; topic: HelpTopic; question: string; answer: string };
@@ -98,7 +98,7 @@ export const PHARMACY_FAQ: readonly HelpQuestion[] = [
 export const PHARMACY_GUIDES = [
   {
     id: 'brochure',
-    title: 'Holistic Health Hub brochure',
+    title: 'Holistic Health Hub Brochure',
     detail: 'How the service works, from intake to collection.',
     href: '/onboarding/holistic-health-hub-brochure.pdf',
   },

@@ -437,7 +437,7 @@ test('lab acceptance: every pack allocated ticks the step and the order waits to
 
 test('before the purchase order the tracker keeps all six steps', () => {
   const steps = buildPreOrderSteps('Sending to Curaleaf');
-  assert.deepEqual(steps.map(entry => entry.label), ['Stock Ordered', 'Curaleaf Lab Acceptance', 'Stock Shipped', 'Stock Received', 'Ready To Collect', 'Collected']);
+  assert.deepEqual(steps.map(entry => entry.label), ['Stock Ordered', 'Curaleaf Lab Acceptance', 'Stock Shipped', 'Stock Received', 'Ready to Collect', 'Collected']);
   assert.deepEqual(steps.map(entry => entry.state), ['active', 'pending', 'pending', 'pending', 'pending', 'pending']);
   assert.equal(steps[0]!.detail, 'Sending to Curaleaf');
 });

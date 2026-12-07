@@ -88,7 +88,7 @@ export function OnboardingEmailLog({ requestId, refreshKey = 0, sendable = [] }:
   return (
     <section className="pharmacy-summary__card onb-email-log" aria-labelledby={titleId}>
       <header>
-        <h3 id={titleId}>Onboarding emails</h3>
+        <h3 id={titleId}>Onboarding Emails</h3>
         {failed ? <span className="onb-email-log__failed-count">{failed} failed</span> : null}
       </header>
       {failed ? (
@@ -100,7 +100,7 @@ export function OnboardingEmailLog({ requestId, refreshKey = 0, sendable = [] }:
       {error ? (
         <p className="onb-email-log__alert" role="alert">
           <AlertCircle size={14} aria-hidden="true" /> {error}
-          {!entries ? <button type="button" className="btn btn-sm" onClick={() => void load()}>Try again</button> : null}
+          {!entries ? <button type="button" className="btn btn-sm" onClick={() => void load()}>Try Again</button> : null}
         </p>
       ) : null}
       {!entries ? (error ? null : <p className="onb-email-log__muted">Loading…</p>) : (
@@ -128,7 +128,7 @@ export function OnboardingEmailLog({ requestId, refreshKey = 0, sendable = [] }:
                     <span className="onb-email-log__confirm">
                       <span>Send the {row.label} email{row.latest ? ' again' : ''}{row.latest?.recipients.length ? ` to ${row.latest.recipients.join(', ')}` : ''}? It uses the current wording.</span>
                       <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => setConfirming(null)}>Cancel</button>
-                      <button type="button" className="btn btn-sm btn-primary" disabled={busy !== null} onClick={() => void resend(row)}>{busy === row.kind ? 'Sending…' : 'Yes, resend'}</button>
+                      <button type="button" className="btn btn-sm btn-primary" disabled={busy !== null} onClick={() => void resend(row)}>{busy === row.kind ? 'Sending…' : 'Yes, Resend'}</button>
                     </span>
                   ) : null}
                 </span>

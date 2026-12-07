@@ -25,7 +25,7 @@ export function GoLiveChecklistCard({ organisationId }: { organisationId: string
   return (
     <section className="pharmacy-summary__card go-live-admin" aria-labelledby="go-live-admin-title">
       <header>
-        <h3 id="go-live-admin-title">Go-live checklist</h3>
+        <h3 id="go-live-admin-title">Go-Live Checklist</h3>
         {checklist ? (
           <span className="go-live-admin__percents">
             {(['required', 'optional'] as const).map(section => {
@@ -40,7 +40,7 @@ export function GoLiveChecklistCard({ organisationId }: { organisationId: string
       {checklist ? (
         <table className="go-live-admin__table">
           <thead>
-            <tr><th scope="col">Item</th><th scope="col">Owner</th><th scope="col">Status</th><th scope="col">Ticked by</th></tr>
+            <tr><th scope="col">Item</th><th scope="col">Owner</th><th scope="col">Status</th><th scope="col">Ticked By</th></tr>
           </thead>
           <tbody>
             {checklist.items.map(item => (
@@ -50,7 +50,7 @@ export function GoLiveChecklistCard({ organisationId }: { organisationId: string
                   {item.label}
                 </td>
                 <td>{ownerLabel(item.owners)}</td>
-                <td>{item.done ? `Done${item.doneAt ? ` ${formatRequestDate(item.doneAt)}` : ''}` : item.kind === 'link' ? 'Form not sent' : 'Open'}</td>
+                <td>{item.done ? `Done${item.doneAt ? ` ${formatRequestDate(item.doneAt)}` : ''}` : item.kind === 'link' ? 'Form Not Sent' : 'Open'}</td>
                 <td>
                   {item.kind === 'auto'
                     ? 'Automatic'

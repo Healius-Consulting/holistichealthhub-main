@@ -496,7 +496,7 @@ function buildDispensingSteps(input: {
     ),
     step(
       'ready',
-      'Ready To Collect',
+      'Ready to Collect',
       readyDetail,
       readyComplete ? 'complete' : readySome || onShelf > 0 ? 'partial' : receivedComplete ? 'active' : 'pending',
     ),
@@ -567,7 +567,7 @@ export function buildPreOrderSteps(detail: string): OrderStageStep[] {
     step('dispensed', 'Curaleaf Lab Acceptance', '', 'pending'),
     step('in-transit', 'Stock Shipped', '', 'pending'),
     step('checked-in', 'Stock Received', '', 'pending'),
-    step('ready', 'Ready To Collect', '', 'pending'),
+    step('ready', 'Ready to Collect', '', 'pending'),
     step('collected', 'Collected', '', 'pending'),
   ];
 }

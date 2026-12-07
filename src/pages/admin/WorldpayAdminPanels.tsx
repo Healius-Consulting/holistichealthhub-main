@@ -29,7 +29,7 @@ const STATUS_LABEL: Record<WorldpayApplicationStatus, string> = {
   SUBMITTED: 'Submitted',
   WITH_WORLDPAY: 'With Worldpay',
   QUERY: 'Query',
-  ACCOUNT_OPEN: 'Account open',
+  ACCOUNT_OPEN: 'Account Open',
   CONNECTED: 'Connected',
   WITHDRAWN: 'Withdrawn',
   DECLINED: 'Declined',
@@ -66,7 +66,7 @@ function ApplicationsTab() {
   useEffect(load, [load]);
   const replace = (row: AdminWorldpayApplicationRow) => setRows(current => current?.map(item => (item.id === row.id ? row : item)) ?? current);
 
-  if (error) return <p className="wpa-banner is-red" role="alert">{error} <button type="button" className="btn btn-sm" onClick={load}>Try again</button></p>;
+  if (error) return <p className="wpa-banner is-red" role="alert">{error} <button type="button" className="btn btn-sm" onClick={load}>Try Again</button></p>;
   if (!rows) return <p className="wpa-muted">Loading…</p>;
   if (rows.length === 0) return <p className="wpa-muted">No applications have been submitted yet. Drafts appear here once a pharmacy sends one.</p>;
   const current = rows.find(row => row.id === selected) ?? null;
@@ -74,18 +74,18 @@ function ApplicationsTab() {
     <div className="wpa-admin">
       <table className="wpa-admin__table">
         <thead>
-          <tr><th>Reference</th><th>Legal name</th><th>Trading name</th><th>Website route</th><th>Status</th><th>Submitted</th><th>Sent</th></tr>
+          <tr><th>Reference</th><th>Legal Name</th><th>Trading Name</th><th>Website Route</th><th>Status</th><th>Submitted</th><th>Sent</th></tr>
         </thead>
         <tbody>
           {rows.map(row => (
             <tr key={row.id} className={row.id === selected ? 'is-selected' : undefined} onClick={() => setSelected(row.id)} tabIndex={0} onKeyDown={event => { if (event.key === 'Enter') setSelected(row.id); }}>
               <td>{row.receivedByEmail ? 'By email' : row.reference ?? '—'}</td>
-              <td>{row.legalName ?? '—'}{row.companyNameDiffers ? <span className="wpa-tag is-amber" title="The submitted legal name differs from the Companies House name">Name differs</span> : null}</td>
+              <td>{row.legalName ?? '—'}{row.companyNameDiffers ? <span className="wpa-tag is-amber" title="The submitted legal name differs from the Companies House name">Name Differs</span> : null}</td>
               <td>{row.tradingName ?? '—'}</td>
               <td>{row.websiteRoute}</td>
               <td>{STATUS_LABEL[row.status]}</td>
               <td>{day(row.submittedAt)}</td>
-              <td>{row.deliveryError ? <span className="wpa-field__problem">Not sent</span> : day(row.sentAt)}</td>
+              <td>{row.deliveryError ? <span className="wpa-field__problem">Not Sent</span> : day(row.sentAt)}</td>
             </tr>
           ))}
         </tbody>
@@ -150,8 +150,8 @@ function ApplicationDetail({ row, onChanged }: { row: AdminWorldpayApplicationRo
       {row.receivedByEmail ? <p className="wpa-muted">The pharmacy sent this form by email, so there are no files or WP-01 on the platform. Undo it from the pharmacy’s page if it was recorded by mistake.</p> : row.cleared ? <p className="wpa-muted">Directors’ and bank details and the files were deleted under the retention rules.</p> : (
         <div className="wpa-inline">
           <button type="button" className="btn btn-sm" onClick={() => void file('pdf')}>Open PDF</button>
-          <button type="button" className="btn btn-sm" onClick={() => void file('xlsx')}>Download spreadsheet</button>
-          {row.usesHhhWebsite ? <button type="button" className="btn btn-sm" onClick={() => void file('service')}>Open service information PDF</button> : null}
+          <button type="button" className="btn btn-sm" onClick={() => void file('xlsx')}>Download Spreadsheet</button>
+          {row.usesHhhWebsite ? <button type="button" className="btn btn-sm" onClick={() => void file('service')}>Open Service Information PDF</button> : null}
           <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => setConfirmingResend(true)}>{busy === 'resend' ? 'Sending…' : 'Resend WP-01'}</button>
         </div>
       )}
@@ -181,7 +181,7 @@ function ApplicationDetail({ row, onChanged }: { row: AdminWorldpayApplicationRo
         </label>
       </div>
       <button type="button" className="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => void act('status', () => setWorldpayApplicationStatus(row.id, status, note.trim() || null), 'Status saved.')}>
-        {busy === 'status' ? 'Saving…' : 'Save status'}
+        {busy === 'status' ? 'Saving…' : 'Save Status'}
       </button>
     </section>
   );
@@ -216,7 +216,7 @@ function SettingsTab() {
   const set = <K extends keyof WorldpayContentSettings>(key: K, value: WorldpayContentSettings[K]) => setContent(current => (current ? { ...current, [key]: value } : current));
   const list = (text: string) => text.split(/[\s,;]+/).map(item => item.trim()).filter(Boolean);
   const saveButton = (key: Exclude<keyof WorldpayContentSettings, 'servicePdf'>, label: string) => (
-    <button type="button" className="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => void save(key, label)}>{busy === key ? 'Saving…' : `Save ${label.toLowerCase()}`}</button>
+    <button type="button" className="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => void save(key, label)}>{busy === key ? 'Saving…' : `Save ${label.replace(/(^|[ -])([a-z])/g, (_match, lead: string, letter: string) => lead + letter.toUpperCase())}`}</button>
   );
   const upload = async (file: File | undefined) => {
     if (!file) return;
@@ -238,7 +238,7 @@ function SettingsTab() {
       {saved ? <p className="wpa-banner is-green" role="status">{saved}</p> : null}
       {error ? <p className="wpa-banner is-red" role="alert">{error}</p> : null}
 
-      <h4>WP-01 recipients</h4>
+      <h4>WP-01 Recipients</h4>
       <p className="wpa-muted">Where submitted applications are emailed, with the PDF, the spreadsheet and (for a pharmacy with no website) the service information PDF. Forward it to Worldpay, then set the status to “With Worldpay”.</p>
       <div className="wpa-grid">
         <label className="wpa-field"><span className="wpa-field__label">To</span><input className="input" value={content.recipients.to.join(', ')} onChange={event => set('recipients', { ...content.recipients, to: list(event.target.value) })} /></label>
@@ -246,7 +246,7 @@ function SettingsTab() {
       </div>
       {saveButton('recipients', 'Recipients')}
 
-      <h4>Service information PDF</h4>
+      <h4>Service Information PDF</h4>
       <p className="wpa-muted">Attached to WP-01 when the pharmacy has no website of its own, whose application gives holistichealthhub.live as the website. Until one is uploaded, those applications wait in this list with Resend.</p>
       <div className="wpa-inline">
         <span>{content.servicePdf ? `${content.servicePdf.filename} · uploaded ${day(content.servicePdf.uploadedAt)}` : 'None uploaded'}</span>
@@ -257,13 +257,13 @@ function SettingsTab() {
         </label>
       </div>
 
-      <h4>WP-01 — application to Worldpay</h4>
+      <h4>WP-01 — Application to Worldpay</h4>
       <p className="wpa-muted">The platform sends the pharmacy no email about its Worldpay application: Worldpay contact the pharmacy themselves.</p>
       <label className="wpa-field"><span className="wpa-field__label">Subject</span><input className="input" value={content.wp01.subject} onChange={event => set('wp01', { ...content.wp01, subject: event.target.value })} /></label>
       <label className="wpa-field"><span className="wpa-field__label">Body</span><textarea className="input" rows={12} value={content.wp01.body} onChange={event => set('wp01', { ...content.wp01, body: event.target.value })} /><span className="wpa-field__hint">{MERGE_HELP}</span></label>
       {saveButton('wp01', 'WP-01')}
 
-      <h4>What it costs (Before you start)</h4>
+      <h4>What It Costs (Before You Start)</h4>
       <div className="wpa-grid">
         {(['label', 'price', 'priceNote', 'pciLine', 'pciNote', 'footnote'] as const).map(field => (
           <label key={field} className="wpa-field">
@@ -278,7 +278,7 @@ function SettingsTab() {
       </div>
       {saveButton('pricingPanel', 'Pricing panel')}
 
-      <h4>Card scheme answers</h4>
+      <h4>Card Scheme Answers</h4>
       <p className="wpa-muted">The answers new applications start with. [B-09] is replaced by the pharmacy’s GPhC premises number. Applications already started keep their own answers.</p>
       {(['s01', 's02', 's03', 's04', 's05'] as const).map((key, index) => (
         <label key={key} className="wpa-field">
@@ -288,8 +288,8 @@ function SettingsTab() {
       ))}
       {saveButton('schemeAnswers', 'Scheme answers')}
 
-      <h4>Note under S-04</h4>
-      <label className="wpa-field"><textarea className="input" rows={3} aria-label="Note under S-04" value={content.s04Note} onChange={event => set('s04Note', event.target.value)} /></label>
+      <h4>Note Under S-04</h4>
+      <label className="wpa-field"><textarea className="input" rows={3} aria-label="Note Under S-04" value={content.s04Note} onChange={event => set('s04Note', event.target.value)} /></label>
       {saveButton('s04Note', 'S-04 note')}
     </div>
   );

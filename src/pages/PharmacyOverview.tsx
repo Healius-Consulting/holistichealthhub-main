@@ -11,10 +11,10 @@ type PriorityItem = PharmacyOverviewContract['priorityItems'][number];
 type PriorityKind = PriorityItem['kind'];
 
 const kindLabels: Record<PriorityKind, string> = {
-  payment: 'Awaiting payment',
-  collection: 'Collection follow-up',
+  payment: 'Awaiting Payment',
+  collection: 'Collection Follow-Up',
   cancellation: 'Cancellation',
-  repeat: 'Repeat prescription',
+  repeat: 'Repeat Prescription',
   supplier: 'Supplier',
 };
 
@@ -59,9 +59,9 @@ function formatAsOf(value: string) {
 
 const INTEGRATION_STATE_LABELS: Record<PharmacyOverviewContract['integrations'][number]['state'], string> = {
   connected: 'Connected',
-  degraded: 'Needs a check',
+  degraded: 'Needs a Check',
   unavailable: 'Unavailable',
-  'not-configured': 'Not set up',
+  'not-configured': 'Not Set Up',
 };
 
 const INTEGRATION_NAMES: Record<PharmacyOverviewContract['integrations'][number]['integration'], string> = {
@@ -111,12 +111,12 @@ function MonthGlance({
   };
   const activeAll = census?.activeAllTime ?? 0;
   const milestone = [10, 25, 50, 100].includes(activeAll) ? `${activeAll} active patients` : null;
-  const record = finance.recordRevenueMonth ? 'Record revenue month' : null;
+  const record = finance.recordRevenueMonth ? 'Record Revenue Month' : null;
   const notes = [milestone, record].filter((note): note is string => Boolean(note) && !dismissed.includes(`${monthKey}:${note}`));
   return (
     <section className="card overview-finance" aria-labelledby="overview-finance-title">
       <div className="section-heading">
-        <div><h2 id="overview-finance-title"><Coins size={18} aria-hidden="true" /> This month at a glance</h2></div>
+        <div><h2 id="overview-finance-title"><Coins size={18} aria-hidden="true" /> This Month at a Glance</h2></div>
         <span>{finance.payingPatientCount === 1 ? '1 paying patient' : `${finance.payingPatientCount} paying patients`}</span>
       </div>
       {notes.map(note => (
@@ -132,18 +132,18 @@ function MonthGlance({
           {comparisonText(finance.comparison?.revenuePercent)}
         </div>
         <div>
-          <dt>Gross profit</dt>
+          <dt>Gross Profit</dt>
           <dd>{pounds(finance.grossProfitPence)}{finance.marginPercent != null ? <small> · {finance.marginPercent}% margin</small> : null}</dd>
           {comparisonText(finance.comparison?.grossProfitPercent)}
           {!finance.grossProfitComplete ? <small>Incomplete cost data</small> : null}
         </div>
         <div>
-          <dt>Average revenue per patient</dt>
+          <dt>Average Revenue per Patient</dt>
           <dd>{finance.payingPatientCount === 0 ? pounds(0) : pounds(finance.averageRevenuePerPatientPence ?? finance.averageSpendPence)}</dd>
           {comparisonText(finance.comparison?.averageRevenuePercent)}
         </div>
         <div>
-          <dt>Awaiting payment</dt>
+          <dt>Awaiting Payment</dt>
           <dd>{pounds(finance.awaitingPaymentValuePence)}</dd>
           <small>{finance.awaitingPaymentCount} order{finance.awaitingPaymentCount === 1 ? '' : 's'}</small>
         </div>
@@ -160,7 +160,7 @@ function MonthGlance({
           <small>{census?.activeAllTime ?? 0} all time</small>
         </button>
       </div>
-      <button type="button" className="overview-finance__link" onClick={onOpenFinance}>View finance <ArrowRight size={13} aria-hidden="true" /></button>
+      <button type="button" className="overview-finance__link" onClick={onOpenFinance}>View Finance <ArrowRight size={13} aria-hidden="true" /></button>
     </section>
   );
 }
@@ -254,10 +254,10 @@ export default function PharmacyOverview() {
       <div className="page-body">
         <section className="overview-state" role="alert">
           <AlertTriangle aria-hidden="true" />
-          <h2>Overview unavailable</h2>
+          <h2>Overview Unavailable</h2>
           <p>{error}</p>
           <button className="btn btn-primary" onClick={() => void load()}>
-            <RefreshCw size={16} /> Try again
+            <RefreshCw size={16} /> Try Again
           </button>
         </section>
       </div>
@@ -304,7 +304,7 @@ export default function PharmacyOverview() {
         <section className="card overview-enquiry-notice" role="status" aria-label="HHH-managed eligibility enquiries" data-tour="overview-enquiry">
           <span className="overview-enquiry-notice__icon"><ShieldCheck size={20} aria-hidden="true" /></span>
           <div>
-            <p className="section-label">Eligibility enquiry</p>
+            <p className="section-label">Eligibility Enquiry</p>
             <h2>
               {overview.enquiries.pendingCount === 1
                 ? 'A new enquiry has been received'
@@ -316,7 +316,7 @@ export default function PharmacyOverview() {
             </p>
           </div>
           <div className="overview-enquiry-notice__actions">
-            <span className="status-badge status-badge--intake_live">With HHH admin</span>
+            <span className="status-badge status-badge--intake_live">With HHH Admin</span>
             <button type="button" className="btn btn-secondary btn-sm" onClick={openPatientsHub}>
               Open Patients <ArrowRight size={14} aria-hidden="true" />
             </button>
@@ -328,9 +328,9 @@ export default function PharmacyOverview() {
         <MonthGlance finance={overview.finance} census={overview.patientCensus} onOpenPatients={openPatientList} onOpenFinance={() => openScreen('finance')} />
       ) : (
         <section className="card overview-finance" aria-labelledby="overview-finance-title">
-          <div className="section-heading"><div><h2 id="overview-finance-title"><Coins size={18} aria-hidden="true" /> This month at a glance</h2></div></div>
+          <div className="section-heading"><div><h2 id="overview-finance-title"><Coins size={18} aria-hidden="true" /> This Month at a Glance</h2></div></div>
           <p className="overview-muted">Figures could not be worked out just now. Refresh, or open Finance for the full ledger.</p>
-          <button type="button" className="overview-finance__link" onClick={() => openScreen('finance')}>View finance <ArrowRight size={13} aria-hidden="true" /></button>
+          <button type="button" className="overview-finance__link" onClick={() => openScreen('finance')}>View Finance <ArrowRight size={13} aria-hidden="true" /></button>
         </section>
       )}
 
@@ -341,7 +341,7 @@ export default function PharmacyOverview() {
         <section className="card overview-queue" aria-labelledby="overview-needs-you" data-tour="overview-daily">
           <div className="section-heading">
             <div>
-              <p className="section-label">Needs you</p>
+              <p className="section-label">Needs You</p>
               <h2 id="overview-needs-you">
                 <ListChecks size={18} aria-hidden="true" />
                 {overview.priorityItems.length === 0
@@ -418,7 +418,7 @@ export default function PharmacyOverview() {
           <div className="section-heading">
             <div>
               <p className="section-label">Pipeline</p>
-              <h2 id="overview-pipeline-title">Where the rest is sitting</h2>
+              <h2 id="overview-pipeline-title">Where the Rest is Sitting</h2>
             </div>
             <span>{ordersQueueTotal} in the queue</span>
           </div>
@@ -426,7 +426,7 @@ export default function PharmacyOverview() {
             <li>
               <button type="button" onClick={() => openOrders('awaiting-payment')}>
                 <strong>{overview.summary.awaitingPayment}</strong>
-                <span>Awaiting payment</span>
+                <span>Awaiting Payment</span>
               </button>
             </li>
             <li>
@@ -438,7 +438,7 @@ export default function PharmacyOverview() {
             <li>
               <button type="button" onClick={() => openOrders('ready')}>
                 <strong>{overview.summary.readyForCollection}</strong>
-                <span>Ready To Collect</span>
+                <span>Ready to Collect</span>
               </button>
             </li>
           </ul>

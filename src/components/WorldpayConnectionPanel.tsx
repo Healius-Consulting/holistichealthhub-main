@@ -134,7 +134,7 @@ export default function WorldpayConnectionPanel({
       <header>
         <span className="worldpay-connect-panel__icon"><KeyRound size={17} /></span>
         <span>
-          <strong>{status?.connected ? 'Worldpay merchant connected' : status?.configured ? 'Worldpay verification required' : status === null ? 'Checking Worldpay connection…' : 'Connect Worldpay Live Keys'}</strong>
+          <strong>{status?.connected ? 'Worldpay Merchant Connected' : status?.configured ? 'Worldpay Verification Required' : status === null ? 'Checking Worldpay Connection…' : 'Connect Worldpay Live Keys'}</strong>
           <small>{status === null ? 'Reading this pharmacy’s saved connection status.' : 'Live credentials only. Try (sandbox) keys are refused, and saved details are never shown again.'}</small>
         </span>
         {status?.connected ? <span className="pill pill-green"><CheckCircle2 size={11} /> Connected</span> : null}
@@ -147,23 +147,23 @@ export default function WorldpayConnectionPanel({
           <label><span>API Username</span><input className="input" autoComplete="off" value={form.username} onChange={event => setForm(current => ({ ...current, username: event.target.value }))} /></label>
           <label><span>API Password</span><input className="input" type={showSecrets ? 'text' : 'password'} autoComplete="new-password" value={form.password} onChange={event => setForm(current => ({ ...current, password: event.target.value }))} /></label>
           <label><span>Merchant entity ID</span><input className="input" autoComplete="off" placeholder="PO…" value={form.entityId} onChange={event => setForm(current => ({ ...current, entityId: event.target.value }))} /></label>
-          <button type="button" className="btn btn-sm worldpay-connect-panel__reveal" onClick={() => setShowSecrets(value => !value)}>{showSecrets ? <EyeOff size={13} /> : <Eye size={13} />}{showSecrets ? 'Hide secrets' : 'Show while entering'}</button>
+          <button type="button" className="btn btn-sm worldpay-connect-panel__reveal" onClick={() => setShowSecrets(value => !value)}>{showSecrets ? <EyeOff size={13} /> : <Eye size={13} />}{showSecrets ? 'Hide Secrets' : 'Show While Entering'}</button>
           {passwordTooShort ? <small className="worldpay-connect-panel__error">The password needs at least 8 characters. Check the whole password was pasted.</small> : null}
-          <button type="button" className="btn btn-primary" disabled={busy || !canSave} onClick={() => void connect()}>{busy ? <RefreshCw size={14} className="spin" /> : <ShieldCheck size={14} />}{busy ? 'Verifying with Worldpay…' : rotating ? 'Rotate and verify connection' : 'Save and verify connection'}</button>
+          <button type="button" className="btn btn-primary" disabled={busy || !canSave} onClick={() => void connect()}>{busy ? <RefreshCw size={14} className="spin" /> : <ShieldCheck size={14} />}{busy ? 'Verifying with Worldpay…' : rotating ? 'Rotate and Verify Connection' : 'Save and Verify Connection'}</button>
         </div>
       )}
 
       {status?.connected ? (
         <div className="worldpay-connect-panel__actions">
           <button type="button" className="btn btn-sm" disabled={busy} onClick={() => { setRotating(value => !value); setError(null); }}>
-            <RefreshCw size={13} /> {rotating ? 'Cancel rotate' : 'Rotate credentials'}
+            <RefreshCw size={13} /> {rotating ? 'Cancel Rotate' : 'Rotate Credentials'}
           </button>
           <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={() => void removeConnection()}>
-            <Unplug size={13} /> Remove connection
+            <Unplug size={13} /> Remove Connection
           </button>
         </div>
       ) : status?.configured || (status === null && error) ? (
-        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void refresh(true)}><RefreshCw size={13} className={busy ? 'spin' : ''} /> Refresh connection status</button>
+        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void refresh(true)}><RefreshCw size={13} className={busy ? 'spin' : ''} /> Refresh Connection Status</button>
       ) : null}
 
       {error ? <p className="worldpay-connect-panel__error" role="alert">{error}</p> : null}

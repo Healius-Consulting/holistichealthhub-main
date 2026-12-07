@@ -88,22 +88,22 @@ export function ActivationChecklist({
           <small>One step to activate</small>
           <strong id="admin-activation-title">Waiting on Curaleaf for {pharmacyName}</strong>
         </span>
-        <button type="button" className="btn btn-primary btn-sm" onClick={onEnterCredentials}>{onTest ? 'Add live credentials' : 'Enter PHAR code and API key'}</button>
+        <button type="button" className="btn btn-primary btn-sm" onClick={onEnterCredentials}>{onTest ? 'Add Live Credentials' : 'Enter PHAR Code and API Key'}</button>
       </header>
       <ol>
         <Step
           done={Boolean(request)}
-          title="Curaleaf account form"
+          title="Curaleaf Account Form"
           detail={request ? `Received ${formatRequestDate(request.createdAt)} · signed by ${request.signatureName}` : 'Added by HHH, no form on file'}
         >
           {request ? (
             <>
               <button type="button" className="btn btn-sm" aria-pressed={preview?.kind === 'filled-form'} disabled={busy !== null} onClick={() => void showFile('filled-form')}>
-                <FileText size={13} /> {preview?.kind === 'filled-form' ? 'Hide form' : 'View form'}
+                <FileText size={13} /> {preview?.kind === 'filled-form' ? 'Hide Form' : 'View Form'}
               </button>
               {request.licenceFilename ? (
                 <button type="button" className="btn btn-sm" aria-pressed={preview?.kind === 'licence'} disabled={busy !== null} onClick={() => void showFile('licence')}>
-                  <FileText size={13} /> {preview?.kind === 'licence' ? 'Hide licence' : 'Licence'}
+                  <FileText size={13} /> {preview?.kind === 'licence' ? 'Hide Licence' : 'Licence'}
                 </button>
               ) : null}
             </>
@@ -111,22 +111,22 @@ export function ActivationChecklist({
         </Step>
         {request ? (
           // Nothing waits on it: made with the form since December 2026, not needed before.
-          <Step done title="CBPM declaration" detail={declaration ?? CBPM_NOT_REQUIRED}>
+          <Step done title="CBPM Declaration" detail={declaration ?? CBPM_NOT_REQUIRED}>
             {declaration ? (
               <button type="button" className="btn btn-sm" aria-pressed={preview?.kind === 'cbpm-declaration'} disabled={busy !== null} onClick={() => void showFile('cbpm-declaration')}>
-                <FileText size={13} /> {preview?.kind === 'cbpm-declaration' ? 'Hide declaration' : 'View'}
+                <FileText size={13} /> {preview?.kind === 'cbpm-declaration' ? 'Hide Declaration' : 'View'}
               </button>
             ) : null}
           </Step>
         ) : null}
         <Step
           done={Boolean(worldpaySubmittedAt)}
-          title="Worldpay form"
+          title="Worldpay Form"
           detail={worldpaySubmittedAt ? `Sent ${formatRequestDate(worldpaySubmittedAt)} · emailed as a PDF, not stored` : 'Not sent yet. Card payments wait for it, activation does not.'}
         />
         <Step
           done={false}
-          title="Live PHAR code and API key"
+          title="Live PHAR Code and API Key"
           detail={onTest
             ? `Connected to Curaleaf's test estate (${curaleafCode}). Test credentials do not activate a pharmacy: enter the live ones Curaleaf send.`
             : 'Curaleaf send these to Shaylen once they approve the account. Saving live credentials takes the pharmacy live and opens ordering and payments; its eligibility link is already on.'}
@@ -203,7 +203,7 @@ export function SuspendPharmacyPanel({
       <div className="admin-request-decline__actions">
         <button type="button" className="btn btn-sm" disabled={busy} onClick={onCancel}>Cancel</button>
         <button type="button" className={`btn btn-sm ${suspended ? 'btn-primary' : 'btn-danger'}`} disabled={busy} onClick={() => void submit()}>
-          {busy ? (suspended ? 'Lifting…' : 'Suspending…') : (suspended ? 'Lift suspension' : 'Suspend pharmacy')}
+          {busy ? (suspended ? 'Lifting…' : 'Suspending…') : (suspended ? 'Lift Suspension' : 'Suspend Pharmacy')}
         </button>
       </div>
     </section>

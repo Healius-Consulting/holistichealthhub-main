@@ -38,7 +38,7 @@ export default function DraftSessionBar({
     <>
       <section className="rx-draft-bar card" aria-label="Prescription draft sessions">
         <div className="rx-draft-bar__title">
-          <p className="section-label">Draft sessions</p>
+          <p className="section-label">Draft Sessions</p>
           <strong>{draftOrders.length} open</strong>
         </div>
         <div className="rx-draft-tabs" role="tablist" aria-label="Open prescription drafts">
@@ -60,7 +60,7 @@ export default function DraftSessionBar({
           })}
         </div>
         <button type="button" className="btn btn-primary rx-new-draft" onClick={onNewDraft}>
-          + New patient order
+          + New Patient Order
         </button>
       </section>
 
@@ -68,8 +68,8 @@ export default function DraftSessionBar({
         <section className="rx-draft-delete-confirm card" role="alertdialog" aria-modal="true" aria-label={`Delete ${confirmingDraftLabel}`}>
           <span><Trash2 size={16} /><span><strong>Delete {confirmingDraftLabel}?</strong><small>This removes every unfinished prescription record in this draft. This cannot be undone.</small></span></span>
           <div>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={onCancelDelete}>Keep draft</button>
-            <button type="button" className="btn btn-sm btn-danger" onClick={() => onConfirmDelete(confirmingDraft.id)}>Delete draft</button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={onCancelDelete}>Keep Draft</button>
+            <button type="button" className="btn btn-sm btn-danger" onClick={() => onConfirmDelete(confirmingDraft.id)}>Delete Draft</button>
           </div>
         </section>
       ) : null}

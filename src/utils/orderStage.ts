@@ -214,7 +214,7 @@ export function prescriptionStatusLabel(prescription: OrderPrescription) {
     return 'Waiting for Curaleaf';
   }
   if (hasCheckedInPacks && totals.received > totals.collected) {
-    return totals.received < totals.ordered ? 'Part Ready To Collect' : 'Ready To Collect';
+    return totals.received < totals.ordered ? 'Part Ready to Collect' : 'Ready to Collect';
   }
 
   // The board's words: accepted packs wait to be shipped; a shipped parcel is out for delivery.
@@ -227,7 +227,7 @@ export function prescriptionStatusLabel(prescription: OrderPrescription) {
     dispatched: prescription.dispatchStatus === 'partial' ? 'Part Stock Shipped' : 'Out for Delivery',
     'partially-received': 'Part Stock Received',
     received: 'Stock Received',
-    ready: 'Ready To Collect',
+    ready: 'Ready to Collect',
     collected: 'Collected',
     cancelled: 'Cancelled Purchase Order',
   } as const)[prescription.status];
@@ -256,8 +256,8 @@ export function orderFulfilmentHeadline(order: PatientOrder): OrderFulfilmentHea
       'Part Stock Shipped': 'Out for Delivery',
       'Part Stock Received': 'Stock Received',
       'Stock Received': 'Stock Received',
-      'Part Ready To Collect': 'Ready To Collect',
-      'Ready To Collect': 'Ready To Collect',
+      'Part Ready to Collect': 'Ready to Collect',
+      'Ready to Collect': 'Ready to Collect',
     } as Record<string, string>)[label] ?? label;
   };
 
@@ -275,10 +275,10 @@ export function orderFulfilmentHeadline(order: PatientOrder): OrderFulfilmentHea
     return { label: 'Collected', prescriptionSummaries, mixedPrescriptions: false };
   }
   if (mixedPrescriptions) {
-    return { label: 'Split fulfilment', prescriptionSummaries, mixedPrescriptions: true };
+    return { label: 'Split Fulfilment', prescriptionSummaries, mixedPrescriptions: true };
   }
   if (orderIsSplitFulfilment(order)) {
-    return { label: 'Split delivery', prescriptionSummaries, mixedPrescriptions: false };
+    return { label: 'Split Delivery', prescriptionSummaries, mixedPrescriptions: false };
   }
   return { label: labels[0]!, prescriptionSummaries, mixedPrescriptions: false };
 }

@@ -39,7 +39,7 @@ export default function Navigation() {
       label: 'Operations',
       items: [
         { key: 'home', label: 'Overview', icon: <Home size={17} /> },
-        { key: 'create', label: 'Create order', shortLabel: 'Create', icon: <FilePlus size={17} />, count: counts.create },
+        { key: 'create', label: 'Create Order', shortLabel: 'Create', icon: <FilePlus size={17} />, count: counts.create },
         { key: 'orders', label: 'Orders', shortLabel: 'Orders', icon: <Package size={17} />, count: counts.orders },
         { key: 'patients', label: 'Patients', shortLabel: 'Patients', icon: <Users size={17} />, count: counts.patients, fresh: freshEnquiries },
       ],
@@ -52,7 +52,7 @@ export default function Navigation() {
       ],
     },
     {
-      label: 'Settings and support',
+      label: 'Settings and Support',
       placement: 'bottom',
       items: [
         { key: 'help', label: 'Help', shortLabel: 'Help', icon: <CircleHelp size={17} /> },
@@ -68,7 +68,7 @@ export default function Navigation() {
       : portalLinks?.privacyNoticePdf
         ? [{ label: 'Privacy Notice', onClick: () => void openInNewTab(() => openPharmacyPartnerTerms('privacy')).catch(() => undefined) }]
         : []),
-    ...(portalLinks?.subprocessorsPublished ? [{ label: 'Sub-processors', onClick: () => dispatch({ type: 'SET_SCREEN', screen: 'subprocessors' }) }] : []),
+    ...(portalLinks?.subprocessorsPublished ? [{ label: 'Sub-Processors', onClick: () => dispatch({ type: 'SET_SCREEN', screen: 'subprocessors' }) }] : []),
   ];
 
   return (
@@ -79,15 +79,15 @@ export default function Navigation() {
       mobilePrimaryKeys={['home', 'create', 'orders', 'patients']}
       onNavigate={screen => dispatch({ type: 'SET_SCREEN', screen })}
       links={footerLinks}
-      brand={{ title: 'Holistic Health Hub', subtitle: 'Pharmacy operations', partner: organisation.name, logo: <HhhBrandMark /> }}
+      brand={{ title: 'Holistic Health Hub', subtitle: 'Pharmacy Operations', partner: organisation.name, logo: <HhhBrandMark /> }}
       user={{ initials: staffInitials, name: staffName, role: isAdminViewingClient ? 'HHH administrator' : `Pharmacy staff · ${state.demoMode ? 'Demo' : pharmacyWorkspaceStatusLabel(state.workspaceMode)}` }}
       footerAction={demo.available ? {
-        label: demo.active ? 'Return to live' : 'Demo mode',
+        label: demo.active ? 'Return to Live' : 'Demo Mode',
         icon: demo.active ? <LogIn size={14} /> : <FlaskConical size={14} />,
         onClick: demo.active ? demo.returnToLive : demo.turnOn,
       } : undefined}
       exitAction={{
-        label: isAdminViewingClient ? 'Return to administration' : 'Sign out',
+        label: isAdminViewingClient ? 'Return to Administration' : 'Sign Out',
         icon: isAdminViewingClient ? <ArrowUpRight size={14} /> : <LogOut size={14} />,
         onClick: () => { if (isAdminViewingClient) dispatch({ type: 'SET_PORTAL_MODE', mode: 'admin' }); else void signOutStaff(); },
       }}

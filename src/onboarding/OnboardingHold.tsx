@@ -53,7 +53,7 @@ export function OnboardingHoldPage({
   return (
     <OnboardingStatusPage
       tone="hold"
-      badge="On hold"
+      badge="On Hold"
       heading={message.heading}
       person={person}
       steps={applicationSteps('on_hold')}

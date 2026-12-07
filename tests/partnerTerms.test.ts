@@ -13,8 +13,8 @@ test('there is no public Partner Terms page: the PDF is only shown in sign-up an
 test('the onboarding page copy follows the 19 Nov 2026 brief', () => {
   assert.equal(PHARMACY_ONBOARDING_PITCH.lede, 'Holistic Health Hub is a private medical cannabis service that runs through your pharmacy.');
   assert.deepEqual(PHARMACY_ONBOARDING_PITCH.steps.slice(3), [
-    { title: 'Payment and ordering', body: 'You send the patient a payment link. Stock is ordered once they pay.' },
-    { title: 'Dispense and collect', body: 'You dispense, and the patient collects from your pharmacy each month.' },
+    { title: 'Payment and Ordering', body: 'You send the patient a payment link. Stock is ordered once they pay.' },
+    { title: 'Dispense and Collect', body: 'You dispense, and the patient collects from your pharmacy each month.' },
   ]);
   assert.equal(PHARMSMART_LOGIN_URL, 'https://pharmsmart.co.uk/login.php');
   assert.deepEqual(PARTNERSHIP_LOGOS.map(logo => logo.alt), ['Curaleaf', 'Pharmsmart']);
@@ -36,7 +36,7 @@ test('the login gate has no way round it: no skip, close, Escape or backdrop, on
   assert.doesNotMatch(gate, /key === 'Escape'|keydown/);
   assert.doesNotMatch(gate, /onClose=/, 'the gate form has no close');
   assert.match(gate, /<PartnerTermsForm[\s\S]*?\blocked\b[\s\S]*?onLogOut=\{logOut\}/);
-  assert.match(gate, /Log out/);
+  assert.match(gate, /Log Out/);
   assert.match(gate, /has these open at the moment/);
   assert.match(gate, /holdPartnerTermsGate/);
   assert.match(gate, /'hhh:terms-required'/);

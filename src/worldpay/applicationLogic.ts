@@ -28,11 +28,11 @@ export function isCompany(answers: WorldpayAnswers) {
 export function peopleStepName(answers: WorldpayAnswers) {
   if (answers.business.businessType === 'Sole trader') return 'Owner';
   if (answers.business.businessType === 'Partnership') return 'Partners';
-  return 'Directors and owners';
+  return 'Directors and Owners';
 }
 
 export function stepNames(answers: WorldpayAnswers) {
-  return ['Before you start', 'Your business', peopleStepName(answers), 'Financials', 'Pre-filled', 'Check and send'];
+  return ['Before You Start', 'Your Business', peopleStepName(answers), 'Financials', 'Pre-Filled', 'Check and Send'];
 }
 
 export function peopleConfirmText(answers: WorldpayAnswers) {

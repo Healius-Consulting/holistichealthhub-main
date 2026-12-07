@@ -128,7 +128,7 @@ test('Financials is built from the shared CRM pieces and the admin chart, with n
   assert.match(page, /className="page-body order-crm patient-crm pharmacy-finance"/);
   assert.match(page, /className="order-crm-workspace"/);
   assert.match(page, /sandboxFinanceReport\(/);
-  assert.doesNotMatch(page, /Prescription financials/);
+  assert.doesNotMatch(page, /Prescription financials/i);
   assert.doesNotMatch(page, /localPreviewFinanceReport/);
   // Status is said in words on every row, not by colour alone.
   assert.match(page, /<span className=\{`order-stage-pill order-tone--\$\{status\.tone\}`\}>\{status\.label\}<\/span>/);
@@ -140,5 +140,5 @@ test('Financials is built from the shared CRM pieces and the admin chart, with n
   assert.match(page, /<td>\{pounds\(fee\.pence\)\}<\/td>\n\s*<td className="pharmacy-finance__cost-col" \/>\n\s*<td>\{pounds\(fee\.pence\)\}<\/td>/);
   assert.doesNotMatch(page, /not in gross profit|fees are not in it|margin on medicines/);
   assert.match(chart, /from '\.\.\/admin\/FeeChart'/);
-  assert.match(chart, /Show table/);
+  assert.match(chart, /Show Table/);
 });

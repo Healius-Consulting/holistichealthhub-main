@@ -29,11 +29,11 @@ export function PreLiveScreen({ screen }: { screen: string }) {
         <div className="pre-live-screen__actions">
           {demo.available ? (
             <button type="button" className="btn btn-primary btn-sm" onClick={demo.turnOn}>
-              <FlaskConical size={14} aria-hidden="true" /> Try it in Demo mode
+              <FlaskConical size={14} aria-hidden="true" /> Try It in Demo Mode
             </button>
           ) : null}
           <button type="button" className="btn btn-sm" onClick={() => dispatch({ type: 'SET_SCREEN', screen: 'onboarding' })}>
-            <ListChecks size={14} aria-hidden="true" /> See your onboarding
+            <ListChecks size={14} aria-hidden="true" /> See Your Onboarding
           </button>
         </div>
       </section>

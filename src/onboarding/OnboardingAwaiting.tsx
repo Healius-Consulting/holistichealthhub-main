@@ -40,7 +40,7 @@ export function OnboardingAwaitingPage({
   return (
     <OnboardingStatusPage
       tone="progress"
-      badge="Awaiting activation"
+      badge="Awaiting Activation"
       heading={shown.heading}
       person={person}
       steps={applicationSteps('awaiting')}

@@ -7,12 +7,12 @@ export const PATIENT_CRM_PRIMARY_FILTERS: Array<{ key: PatientDirectoryFilter; l
   { key: 'all', label: 'All' },
   { key: 'enquiries', label: 'Enquiries' },
   { key: 'active', label: 'Active' },
-  { key: 'on-order', label: 'On order' },
+  { key: 'on-order', label: 'On Order' },
 ];
 
 export const PATIENT_CRM_SECONDARY_FILTERS: Array<{ key: PatientDirectoryFilter; label: string }> = [
-  { key: 'needs-action', label: 'Needs action' },
-  { key: 'ready', label: 'Ready To Collect' },
+  { key: 'needs-action', label: 'Needs Action' },
+  { key: 'ready', label: 'Ready to Collect' },
   { key: 'declined', label: 'Declined' },
 ];
 
@@ -65,16 +65,16 @@ export function patientCrmGroup(record: PatientCrmFilterInput): PatientCrmGroup 
 export type PatientCrmLane = 'needs-action' | 'enquiries' | 'ready' | 'on-order' | 'care' | 'declined';
 
 export const PATIENT_CRM_LANES: Array<{ key: PatientCrmLane; label: string; detail: string }> = [
-  { key: 'needs-action', label: 'Needs action', detail: 'Exceptions, refunds and cancellations' },
-  { key: 'enquiries', label: 'New enquiries', detail: 'Assigned to you; HHH may still move them' },
-  { key: 'ready', label: 'Ready To Collect', detail: 'Arrived at pharmacy and waiting for the patient' },
-  { key: 'on-order', label: 'On order', detail: 'Draft, payment or fulfilment' },
-  { key: 'care', label: 'Referred & active', detail: 'In care after HHH referral' },
+  { key: 'needs-action', label: 'Needs Action', detail: 'Exceptions, refunds and cancellations' },
+  { key: 'enquiries', label: 'New Enquiries', detail: 'Assigned to you; HHH may still move them' },
+  { key: 'ready', label: 'Ready to Collect', detail: 'Arrived at pharmacy and waiting for the patient' },
+  { key: 'on-order', label: 'On Order', detail: 'Draft, payment or fulfilment' },
+  { key: 'care', label: 'Referred & Active', detail: 'In care after HHH referral' },
 ];
 
 export const PATIENT_CRM_CLOSED_LANE: { key: PatientCrmLane; label: string; detail: string } = {
   key: 'declined',
-  label: 'Declined & suspended',
+  label: 'Declined & Suspended',
   detail: 'Closed to ordering',
 };
 
@@ -175,15 +175,15 @@ export function patientCrmStatusMeta(input: PatientCrmFilterInput & { statusLabe
   const label = (input.statusLabel ?? '').toLowerCase();
   if (group === 'needs-action') {
     if (label.includes('refund')) {
-      return { label: 'Refund pending', description: 'Confirm the patient refund before closing this case.', tone: 'warning' as const, icon: 'alert' as const };
+      return { label: 'Refund Pending', description: 'Confirm the patient refund before closing this case.', tone: 'warning' as const, icon: 'alert' as const };
     }
-    return { label: 'Needs action', description: 'A paid order or cancellation needs pharmacy follow-up.', tone: 'danger' as const, icon: 'alert' as const };
+    return { label: 'Needs Action', description: 'A paid order or cancellation needs pharmacy follow-up.', tone: 'danger' as const, icon: 'alert' as const };
   }
   if (group === 'enquiries') {
     if (label === 'in progress') {
-      return { label: 'In progress', description: 'HHH is reviewing this enquiry. HHH may still move them; orders stay locked until referral.', tone: 'warning' as const, icon: 'clock' as const };
+      return { label: 'In Progress', description: 'HHH is reviewing this enquiry. HHH may still move them; orders stay locked until referral.', tone: 'warning' as const, icon: 'clock' as const };
     }
-    return { label: 'New enquiry', description: 'Assigned to this pharmacy. HHH may still move them; orders stay locked until referral.', tone: 'info' as const, icon: 'inbox' as const };
+    return { label: 'New Enquiry', description: 'Assigned to this pharmacy. HHH may still move them; orders stay locked until referral.', tone: 'info' as const, icon: 'inbox' as const };
   }
   if (group === 'declined' && input.kind === 'enquiry') {
     return label === 'withdrawn'
@@ -191,13 +191,13 @@ export function patientCrmStatusMeta(input: PatientCrmFilterInput & { statusLabe
       : { label: 'Declined', description: 'HHH declined this enquiry. It will not be referred.', tone: 'neutral' as const, icon: 'lock' as const };
   }
   if (group === 'ready') {
-    return { label: 'Ready To Collect', description: 'Medicine is checked in and waiting for patient collection.', tone: 'ready' as const, icon: 'package' as const };
+    return { label: 'Ready to Collect', description: 'Medicine is checked in and waiting for patient collection.', tone: 'ready' as const, icon: 'package' as const };
   }
   if (group === 'on-order') {
     if (label.includes('awaiting payment')) {
-      return { label: 'Awaiting payment', description: 'Payment link is with the patient.', tone: 'warning' as const, icon: 'clock' as const };
+      return { label: 'Awaiting Payment', description: 'Waiting for the patient to pay, at the till or by payment link.', tone: 'warning' as const, icon: 'clock' as const };
     }
-    return { label: 'On order', description: 'A prescription order is in payment or fulfilment.', tone: 'curaleaf-picking' as const, icon: 'package' as const };
+    return { label: 'On Order', description: 'A prescription order is in payment or fulfilment.', tone: 'curaleaf-picking' as const, icon: 'package' as const };
   }
   if (group === 'declined') {
     return { label: input.journey === 'suspended' ? 'Suspended' : 'Declined', description: 'This record is closed to ordering.', tone: 'neutral' as const, icon: 'lock' as const };

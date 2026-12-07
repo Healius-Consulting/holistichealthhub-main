@@ -108,7 +108,7 @@ export default function PharmacyLogoCard({
           <div className="pharmacy-details__actions is-start">
             <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={event => void choose(event)} />
             <button className="btn btn-primary btn-sm" type="button" disabled={busy || loading} onClick={() => input.current?.click()}>
-              <ImagePlus size={13} /> {busy ? 'Saving…' : url ? 'Replace logo' : 'Upload logo'}
+              <ImagePlus size={13} /> {busy ? 'Saving…' : url ? 'Replace Logo' : 'Upload Logo'}
             </button>
             {url ? (
               <button className="btn btn-sm" type="button" disabled={busy || loading} onClick={() => void remove()}>

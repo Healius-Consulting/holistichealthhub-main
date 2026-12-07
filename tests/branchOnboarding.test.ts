@@ -147,7 +147,7 @@ test('Awaiting Curaleaf is never clickable and ticks itself at Live', () => {
 
 test('Worldpay offers the form, then shows Submitted with the date and no button', () => {
   const open = queue()[1];
-  assert.deepEqual(open.action, { kind: 'worldpay', label: 'Submit form' });
+  assert.deepEqual(open.action, { kind: 'worldpay', label: 'Submit Form' });
   const sent = queue({ worldpaySubmittedAt: '2026-11-20T09:00:00.000Z' })[1];
   assert.equal(sent.state, 'done');
   assert.equal(sent.action, null);
@@ -162,11 +162,11 @@ test('a branch without accepted Partner Terms is offered the Terms first, not a 
 });
 
 test('the demo account item turns Demo mode on, and says so once it is on', () => {
-  assert.deepEqual(queue()[2].action, { kind: 'demo', label: 'Open demo account' });
+  assert.deepEqual(queue()[2].action, { kind: 'demo', label: 'Open Demo Account' });
   const on = queue({ demoActive: true })[2];
   assert.equal(on.action, null);
   assert.equal(on.status, 'Demo mode is on');
-  assert.deepEqual(queue()[3].action, { kind: 'book', label: 'Book a call' });
+  assert.deepEqual(queue()[3].action, { kind: 'book', label: 'Book a Call' });
 });
 
 test('a booking from the queue carries the portal UTM tag; other bookings do not', () => {

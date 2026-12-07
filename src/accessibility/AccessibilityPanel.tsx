@@ -122,8 +122,8 @@ export default function AccessibilityPanel() {
           >
           <div className="accessibility-panel__header">
             <div>
-              <p className="section-label">Personalise your workspace</p>
-              <h2 id="accessibility-panel-title">Display settings</h2>
+              <p className="section-label">Personalise Your Workspace</p>
+              <h2 id="accessibility-panel-title">Display Settings</h2>
             </div>
             <button
               ref={closeRef}
@@ -137,7 +137,7 @@ export default function AccessibilityPanel() {
           </div>
 
           <fieldset className="accessibility-fieldset">
-            <legend>Colour theme</legend>
+            <legend>Colour Theme</legend>
             <div className="theme-option-grid">
               {THEME_OPTIONS.map((option) => {
                 const Icon = option.icon;
@@ -164,7 +164,7 @@ export default function AccessibilityPanel() {
           </fieldset>
 
           <fieldset className="accessibility-fieldset accessibility-fieldset--compact">
-            <legend>Text size</legend>
+            <legend>Text Size</legend>
             <div className="text-scale-options">
               {TEXT_SCALE_OPTIONS.map((option) => (
                 <label key={option.value} className={preferences.textScale === option.value ? 'selected' : ''}>
@@ -183,19 +183,19 @@ export default function AccessibilityPanel() {
 
           <div className="accessibility-toggle-list">
             <PreferenceToggle
-              label="Reduce motion"
+              label="Reduce Motion"
               description="Minimise transitions and movement"
               checked={preferences.reduceMotion}
               onChange={(reduceMotion) => updatePreferences({ reduceMotion })}
             />
             <PreferenceToggle
-              label="Enhanced focus"
+              label="Enhanced Focus"
               description="Use a thicker keyboard focus indicator"
               checked={preferences.enhancedFocus}
               onChange={(enhancedFocus) => updatePreferences({ enhancedFocus })}
             />
             <PreferenceToggle
-              label="Underline links"
+              label="Underline Links"
               description="Make text links easier to identify"
               checked={preferences.underlineLinks}
               onChange={(underlineLinks) => updatePreferences({ underlineLinks })}
@@ -203,7 +203,7 @@ export default function AccessibilityPanel() {
           </div>
 
           <button type="button" className="btn btn-sm accessibility-reset" onClick={() => updatePreferences(DEFAULT_ACCESSIBILITY_PREFERENCES)}>
-            <RotateCcw size={14} aria-hidden="true" /> Reset preferences
+            <RotateCcw size={14} aria-hidden="true" /> Reset Preferences
           </button>
           <p id="accessibility-panel-note" className="accessibility-panel__note" aria-live="polite"><LinkIcon size={12} aria-hidden="true" /> {THEME_OPTIONS.find(option => option.value === preferences.theme)?.label}, {TEXT_SCALE_OPTIONS.find(option => option.value === preferences.textScale)?.label} text. Saved automatically.</p>
           </div>

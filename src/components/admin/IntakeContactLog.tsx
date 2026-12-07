@@ -28,12 +28,12 @@ import '../../styles/intake-contact-log.css';
 export const CONTACT_NOTE_MAX = 500;
 
 export const CONTACT_OUTCOME_LABEL: Record<PatientContactOutcome, string> = {
-  REACHED: 'Spoke to the patient',
-  NO_ANSWER: 'No answer',
-  VOICEMAIL: 'Left a voicemail',
-  EMAIL_SENT: 'Email sent',
-  REPLY_RECEIVED: 'Reply received',
-  WRONG_DETAILS: 'Wrong number or address',
+  REACHED: 'Spoke to the Patient',
+  NO_ANSWER: 'No Answer',
+  VOICEMAIL: 'Left a Voicemail',
+  EMAIL_SENT: 'Email Sent',
+  REPLY_RECEIVED: 'Reply Received',
+  WRONG_DETAILS: 'Wrong Number or Address',
 };
 
 const OUTCOMES_FOR: Record<PatientContactChannel, PatientContactOutcome[]> = {
@@ -42,8 +42,8 @@ const OUTCOMES_FOR: Record<PatientContactChannel, PatientContactOutcome[]> = {
 };
 
 export const SCR_OUTCOME_LABEL: Record<ScrCheckOutcome, string> = {
-  VIEWED: 'Record viewed',
-  NO_RECORD_FOUND: 'No record found',
+  VIEWED: 'Record Viewed',
+  NO_RECORD_FOUND: 'No Record Found',
   PERMISSION_DECLINED: 'Patient declined permission; not viewed',
 };
 
@@ -95,14 +95,14 @@ export function ContactFields({ draft, onChange, idPrefix }: { draft: ContactDra
     <div className="intake-contact__fields">
       <label htmlFor={`${idPrefix}-channel`}>How
         <select id={`${idPrefix}-channel`} className="input" value={draft.channel} onChange={event => setChannel(event.target.value as PatientContactChannel)}>
-          <option value="PHONE">Phone call</option>
+          <option value="PHONE">Phone Call</option>
           <option value="EMAIL">Email</option>
         </select>
       </label>
       <label htmlFor={`${idPrefix}-direction`}>Who started it
         <select id={`${idPrefix}-direction`} className="input" value={draft.direction} onChange={event => set({ direction: event.target.value as PatientContactDirection })}>
-          <option value="OUTBOUND">HHH contacted the patient</option>
-          <option value="INBOUND">The patient contacted HHH</option>
+          <option value="OUTBOUND">HHH Contacted the Patient</option>
+          <option value="INBOUND">The Patient Contacted HHH</option>
         </select>
       </label>
       <label htmlFor={`${idPrefix}-outcome`}>What happened
@@ -260,7 +260,7 @@ export function IntakeContactLog({ caseId, pharmacyName, refreshKey, onToast }: 
   const list = log ? entries(log) : [];
 
   return (
-    <RecordCard icon={PhoneCall} title="Calls, emails and records checks" subtitle="HHH staff only. The pharmacy gets these logs on request.">
+    <RecordCard icon={PhoneCall} title="Calls, Emails and Records Checks" subtitle="HHH staff only. The pharmacy gets these logs on request.">
       {loadError ? <p className="admin-intake-note" role="alert">{loadError}</p> : null}
       {log === null && !loadError ? <p className="admin-intake-note">Loading…</p> : null}
       {log && !list.length ? <p className="admin-intake-note">No calls, emails or records checks logged yet.</p> : null}
@@ -272,7 +272,7 @@ export function IntakeContactLog({ caseId, pharmacyName, refreshKey, onToast }: 
           {error ? <p className="admin-field-error" role="alert">{error}</p> : null}
           <div className="admin-intake-actions">
             <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setMode(null)}>Cancel</button>
-            <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void save()}>Log contact</button>
+            <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void save()}>Log Contact</button>
           </div>
         </div>
       ) : mode === 'scr' ? (
@@ -301,15 +301,15 @@ export function IntakeContactLog({ caseId, pharmacyName, refreshKey, onToast }: 
           {error ? <p className="admin-field-error" role="alert">{error}</p> : null}
           <div className="admin-intake-actions">
             <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setMode(null)}>Cancel</button>
-            <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void save()}>Log records check</button>
+            <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void save()}>Log Records Check</button>
           </div>
         </div>
       ) : log ? (
         <div className="admin-intake-review__footer">
           <p className="admin-intake-note">{scrBlocked ?? 'Log each call or email with the patient, and each Summary Care Record check.'}</p>
           <div className="admin-intake-actions">
-            <button type="button" className="btn btn-sm" onClick={() => open('contact')}>Add contact</button>
-            <button type="button" className="btn btn-sm" disabled={Boolean(scrBlocked)} onClick={() => open('scr')}>Log records check</button>
+            <button type="button" className="btn btn-sm" onClick={() => open('contact')}>Add Contact</button>
+            <button type="button" className="btn btn-sm" disabled={Boolean(scrBlocked)} onClick={() => open('scr')}>Log Records Check</button>
           </div>
         </div>
       ) : null}

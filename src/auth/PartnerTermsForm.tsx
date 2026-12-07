@@ -8,10 +8,10 @@ import { Field, FormBottom, FormIntro, FormTop, NeedMark, PillChoice, RequiredKe
 import { openInNewTab } from './openInNewTab';
 
 const ROLES = [
-  { id: 'SUPERINTENDENT_PHARMACIST', label: 'Superintendent pharmacist', pharmacist: true },
+  { id: 'SUPERINTENDENT_PHARMACIST', label: 'Superintendent Pharmacist', pharmacist: true },
   { id: 'PHARMACIST', label: 'Pharmacist', pharmacist: true },
   { id: 'DIRECTOR', label: 'Director', pharmacist: false },
-  { id: 'PHARMACY_MANAGER', label: 'Pharmacy manager', pharmacist: false },
+  { id: 'PHARMACY_MANAGER', label: 'Pharmacy Manager', pharmacist: false },
   { id: 'OTHER', label: 'Other', pharmacist: false },
 ] as const;
 
@@ -226,7 +226,7 @@ export function PartnerTermsForm({
           onClick={() => void openDocument(kind)}
           disabled={busy || waiting || opening !== null}
         >
-          {opening === kind ? 'Opening…' : opened[kind] ? 'Open again' : 'Open in a new tab'} <ExternalLink size={13} aria-hidden="true" />
+          {opening === kind ? 'Opening…' : opened[kind] ? 'Open Again' : 'Open in a New Tab'} <ExternalLink size={13} aria-hidden="true" />
         </button>
         {blocked?.kind === kind ? (
           <p className="partner-terms-form__doc-blocked">
@@ -264,19 +264,19 @@ export function PartnerTermsForm({
     <div className="onboarding-dialog" role="presentation">
       {locked
         ? <div className="onboarding-dialog__backdrop" aria-hidden="true" />
-        : <button className="onboarding-dialog__backdrop" type="button" aria-label="Close terms" onClick={onClose} disabled={busy} />}
+        : <button className="onboarding-dialog__backdrop" type="button" aria-label="Close Terms" onClick={onClose} disabled={busy} />}
       <form className="onboarding-dialog__panel wpa" role="dialog" aria-modal="true" aria-labelledby={titleId} onSubmit={event => void submit(event)} noValidate>
-        <FormTop eyebrow="Partner Terms and Privacy Notice" title={company} titleId={titleId} onClose={locked ? undefined : onClose} closeLabel="Close terms" disabled={busy} closeRef={closeRef}>
-          <Stepper steps={['Who is signing', 'Read and sign']} current={step} onGo={index => (index === 1 ? setStep(1) : toSign())} locked={busy} />
+        <FormTop eyebrow="Partner Terms and Privacy Notice" title={company} titleId={titleId} onClose={locked ? undefined : onClose} closeLabel="Close Terms" disabled={busy} closeRef={closeRef}>
+          <Stepper steps={['Who is Signing', 'Read and Sign']} current={step} onGo={index => (index === 1 ? setStep(1) : toSign())} locked={busy} />
         </FormTop>
         <div className="wpa-body" ref={bodyRef}>
           <div className="wpa-content">
             {error ? <p className="wpa-alert" role="alert">{error}</p> : null}
             {step === 1 ? (
               <>
-                <FormIntro title="Who is signing">{intro}</FormIntro>
+                <FormIntro title="Who is Signing">{intro}</FormIntro>
                 <RequiredKey />
-                <Section title="About you" description={`The person accepting the terms on behalf of ${company}.`}>
+                <Section title="About You" description={`The person accepting the terms on behalf of ${company}.`}>
                   <span className="wpa-field__label">Your role<NeedMark /></span>
                   <PillChoice name="Your role" value={role} options={ROLES.map(option => ({ value: option.id, label: option.label }))} onChange={chooseRole} />
                   {problems.role ? <span className="wpa-field__problem">{problems.role}</span> : null}
@@ -307,16 +307,16 @@ export function PartnerTermsForm({
               </>
             ) : (
               <>
-                <FormIntro title="Read and sign">
+                <FormIntro title="Read and Sign">
                   Open the Partner Terms, then the Privacy Notice. Each opens in a new tab. Tick each one once you have read it, then sign once for both on behalf of {company}.
                 </FormIntro>
-                <Section title="The documents" tone="quiet">
+                <Section title="The Documents" tone="quiet">
                   <div className="partner-terms-form__docs">
                     {documentCard('terms')}
                     {documentCard('privacy')}
                   </div>
                 </Section>
-                <SummaryCard title="Signing as" step={1} onEdit={() => setStep(1)}>
+                <SummaryCard title="Signing As" step={1} onEdit={() => setStep(1)}>
                   <Row label="Name" value={name.trim()} />
                   <Row label="Role" value={roleLabel} />
                   <Row label="Email" value={email} />
@@ -343,10 +343,10 @@ export function PartnerTermsForm({
           </div>
         </div>
         <FormBottom status={<span className="wpa-save">{step === 1 ? 'Nothing is sent until you accept.' : acceptNote}</span>}>
-          {locked && onLogOut ? <button type="button" className="wpa-back" onClick={onLogOut} disabled={busy}>Log out</button> : null}
+          {locked && onLogOut ? <button type="button" className="wpa-back" onClick={onLogOut} disabled={busy}>Log Out</button> : null}
           {step === 2 ? <button type="button" className="wpa-back" onClick={() => { setStep(1); scrollTop(); }} disabled={busy}>Back</button> : null}
           <button className="btn btn-primary wpa-next" type="submit" disabled={busy}>
-            {step === 1 ? 'Continue' : busy ? 'Accepting…' : 'Accept and continue'} <span aria-hidden="true">→</span>
+            {step === 1 ? 'Continue' : busy ? 'Accepting…' : 'Accept and Continue'} <span aria-hidden="true">→</span>
           </button>
         </FormBottom>
       </form>

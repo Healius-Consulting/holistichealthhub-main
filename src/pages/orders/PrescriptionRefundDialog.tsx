@@ -185,7 +185,7 @@ export function PrescriptionRefundDialog({ order, prescription, index, onClose }
           <div className="curaleaf-call-modal__header-left">
             <span className="curaleaf-call-modal__icon-pill"><Banknote size={20} /></span>
             <div className="curaleaf-call-modal__header-titles">
-              <span className="curaleaf-call-modal__eyebrow">Prescription refund</span>
+              <span className="curaleaf-call-modal__eyebrow">Prescription Refund</span>
               <h2 id="prescription-refund-title" className="curaleaf-call-modal__title">
                 Refund {prescriptionReference(order, index)}
               </h2>
@@ -296,7 +296,7 @@ export function PrescriptionRefundDialog({ order, prescription, index, onClose }
                     });
                   }}
                 >
-                  {busy ? 'Saving…' : pendingRequest ? 'Retry the same refund request' : `Refund ${label}`}
+                  {busy ? 'Saving…' : pendingRequest ? 'Retry the Same Refund Request' : `Refund ${label}`}
                 </button>
               </div>
               {order.payment.route === 'worldpay' ? (
@@ -316,7 +316,7 @@ export function PrescriptionRefundDialog({ order, prescription, index, onClose }
                     return (
                       <li key={row.id}>
                         <div className="order-refund-history__head">
-                          <strong>{isThisPrescription ? label : 'Another prescription'}</strong>
+                          <strong>{isThisPrescription ? label : 'Another Prescription'}</strong>
                           <span>{money(row.amountPence / 100)}</span>
                           <small>{refundStatusLabel(row.status)}</small>
                         </div>
@@ -348,7 +348,7 @@ export function PrescriptionRefundDialog({ order, prescription, index, onClose }
                                 onConfirm: () => { void confirm(row.id); },
                               })}
                             >
-                              Verify completed refund
+                              Verify Completed Refund
                             </button>
                           </div>
                         ) : null}
@@ -359,7 +359,7 @@ export function PrescriptionRefundDialog({ order, prescription, index, onClose }
               )}
 
               <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => setRefresh(value => value + 1)}>
-                Refresh refund status
+                Refresh Refund Status
               </button>
             </>
           )}

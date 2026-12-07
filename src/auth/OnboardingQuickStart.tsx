@@ -25,9 +25,9 @@ const valid = (number: string) => /^(\d{8}|[A-Z]{2}\d{6})$/.test(number);
 const statusLabel = (status: string) => status.replace(/-/g, ' ');
 
 const STEPS = [
-  { title: 'Curaleaf account', detail: 'Opens your account with Curaleaf Laboratories, so you can order stock.', tag: 'Required' },
+  { title: 'Curaleaf Account', detail: 'Opens your account with Curaleaf Laboratories, so you can order stock.', tag: 'Required' },
   { title: 'Partner Terms', detail: 'You accept the terms for the pharmacy. Accepting sends your Curaleaf form.', tag: 'Required' },
-  { title: 'Worldpay card payments', detail: 'Lets patients pay by card through a secure link. You can do this later.', tag: 'Optional' },
+  { title: 'Worldpay Card Payments', detail: 'Lets patients pay by card through a secure link. You can do this later.', tag: 'Optional' },
 ] as const;
 
 export function OnboardingQuickStart({ open, pharmacyName, company, onClose, onStart, termsRequired = false }: {
@@ -97,10 +97,10 @@ export function OnboardingQuickStart({ open, pharmacyName, company, onClose, onS
     <div className="onboarding-dialog" role="presentation">
       <button className="onboarding-dialog__backdrop" type="button" aria-label="Close" onClick={onClose} />
       <div className="onboarding-dialog__panel wpa" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-        <FormTop eyebrow="Set up with Holistic Health Hub" title={pharmacyName || 'Your pharmacy'} titleId={titleId} onClose={onClose} closeLabel="Close" closeRef={closeRef} />
+        <FormTop eyebrow="Set Up with Holistic Health Hub" title={pharmacyName || 'Your Pharmacy'} titleId={titleId} onClose={onClose} closeLabel="Close" closeRef={closeRef} />
         <div className="wpa-body">
           <div className="wpa-content">
-            <FormIntro title="Before you start">Setting up takes {count} short forms. What you tell us in one carries into the next, so you only type it once.</FormIntro>
+            <FormIntro title="Before You Start">Setting up takes {count} short forms. What you tell us in one carries into the next, so you only type it once.</FormIntro>
 
             <ol className="wpa-journey" aria-label={`The ${count} forms`}>
               {steps.map((step, index) => (
@@ -116,7 +116,7 @@ export function OnboardingQuickStart({ open, pharmacyName, company, onClose, onS
             </ol>
 
             <Section
-              title="Your company number"
+              title="Your Company Number"
               description={`If your pharmacy is a limited company, we look it up at Companies House and use it in ${count === 'three' ? 'all three forms' : 'both forms'}. You can skip this and type your details instead.`}
             >
               <Field optional label="Companies House number">
@@ -131,7 +131,7 @@ export function OnboardingQuickStart({ open, pharmacyName, company, onClose, onS
                     autoComplete="off"
                     spellCheck={false}
                   />
-                  <button type="button" className="btn" onClick={() => void run()} disabled={lookup.kind === 'loading'}>Look up</button>
+                  <button type="button" className="btn" onClick={() => void run()} disabled={lookup.kind === 'loading'}>Look Up</button>
                 </span>
                 {message}
               </Field>
@@ -147,7 +147,7 @@ export function OnboardingQuickStart({ open, pharmacyName, company, onClose, onS
                     <p className="wpa-note is-amber">Companies House shows this company as {statusLabel(found.status)}. Check the number before you carry on.</p>
                   ) : null}
                   <ul className="wpa-company__uses">
-                    <li><b>Curaleaf account</b> the registered company name and invoice address</li>
+                    <li><b>Curaleaf Account</b> the registered company name and invoice address</li>
                     <li><b>Partner Terms</b> the company you sign for</li>
                     <li><b>Worldpay</b> the company details{people ? ` and ${people === 1 ? 'one director or owner' : `${people} directors and owners`}` : ''}</li>
                   </ul>
@@ -157,7 +157,7 @@ export function OnboardingQuickStart({ open, pharmacyName, company, onClose, onS
             </Section>
 
             <div className="wpa-handy">
-              <h4>Have these to hand</h4>
+              <h4>Have These to Hand</h4>
               <ul>
                 <li>The pharmacy’s GPhC premises number</li>
                 <li>Invoice and delivery addresses, and an accounts contact (email and phone)</li>

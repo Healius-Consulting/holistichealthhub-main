@@ -29,7 +29,7 @@ export function OrderRefundDialog({
           <div className="curaleaf-call-modal__header-left">
             <span className="curaleaf-call-modal__icon-pill"><Banknote size={20} /></span>
             <div className="curaleaf-call-modal__header-titles">
-              <span className="curaleaf-call-modal__eyebrow">Patient refund</span>
+              <span className="curaleaf-call-modal__eyebrow">Patient Refund</span>
               <h2 id="order-refund-title" className="curaleaf-call-modal__title">Refund</h2>
             </div>
           </div>

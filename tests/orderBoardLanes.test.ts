@@ -228,12 +228,12 @@ test('the With Curaleaf lane breaks down into its three real waits', () => {
     const section = orderBoardSection(record({}, stage), 'curaleaf', 'unused');
     seen.set(section.key, section.label);
   }
-  assert.deepEqual([...seen.keys()], ['to-send', 'rx-check', 'awaiting-lab']);
+  assert.deepEqual([...seen.keys()], ['processing', 'rx-check', 'awaiting-lab']);
 });
 
 test('a section heading and the card tag under it never say the same thing twice', () => {
   // The board hides a tag whose slug matches its section key, so these must agree.
-  assert.equal(orderBoardSection(record({}, 'curaleaf-pending'), 'curaleaf', 'unused').key, orderBoardSlug(orderCardTagLabel('Prescription check')));
+  assert.equal(orderBoardSection(record({}, 'curaleaf-pending'), 'curaleaf', 'unused').key, orderBoardSlug(orderCardTagLabel('Prescription Check')));
   assert.equal(orderBoardSection(record({}, 'curaleaf-approved'), 'curaleaf', 'unused').key, orderBoardSlug(orderCardTagLabel('Awaiting Lab Acceptance')));
   assert.equal(orderBoardSection(record({}, 'curaleaf-approved'), 'delivery', 'unused').key, orderBoardSlug(orderCardTagLabel('Waiting to be Shipped')));
   assert.equal(orderBoardSection(record({}, 'dispatched'), 'delivery', 'unused').key, orderBoardSlug(orderCardTagLabel('Out for Delivery')));
@@ -256,7 +256,7 @@ test('a shipped split order sits in Delivery and keeps its pack count on the car
   assert.equal(orderBoardSection({ order: noneHere, stage: 'dispatched' }, 'delivery', 'x').key, 'shipped');
   // The tag is not the hidden "Shipped": it says how much of the order is on the way.
   assert.equal(orderSplitCardLabel({ order: noneHere, stage: 'dispatched' }), '1 of 2 packs shipped');
-  // Packs on the shelf leave Delivery for Ready To Collect.
+  // Packs on the shelf leave Delivery for Ready to Collect.
   assert.equal(orderBoardLane({ order: someHere, stage: 'ready' }), 'ready');
   assert.notEqual(orderBoardSection({ order: someHere, stage: 'ready' }, orderBoardLane({ order: someHere, stage: 'ready' }), 'x').key, 'split-here');
 });

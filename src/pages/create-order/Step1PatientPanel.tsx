@@ -33,7 +33,7 @@ export default function Step1PatientPanel({
               <span className="avatar">{initials(patient.name)}</span>
               <span className="rx-patient-identity-copy">
                 <p className="section-label">STEP 1</p>
-                <p className="section-label rx-patient-approved-label"><CheckCircle size={12} /> Approved patient</p>
+                <p className="section-label rx-patient-approved-label"><CheckCircle size={12} /> Approved Patient</p>
                 <strong>{patient.name}</strong>
                 <span className="rx-patient-meta" aria-label="Patient identity details">
                   <span>DOB {formatPatientDob(patient.dob)}</span>
@@ -43,7 +43,7 @@ export default function Step1PatientPanel({
               </span>
               <div className="rx-patient-actions">
                 {patientLocked
-                  ? <span className="rx-redo-patient-lock"><ShieldCheck size={12} /> Locked to redo</span>
+                  ? <span className="rx-redo-patient-lock"><ShieldCheck size={12} /> Locked to Redo</span>
                   : <button type="button" className="btn btn-secondary btn-sm" onClick={onBeginPatientChange}><Pencil size={12} /> Change</button>}
                 <button type="button" className="icon-button danger" aria-label="Delete this prescription draft" title="Delete draft" onClick={onRequestDeleteDraft}><Trash2 size={14} /></button>
               </div>

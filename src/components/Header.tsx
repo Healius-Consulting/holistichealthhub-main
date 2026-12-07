@@ -4,17 +4,17 @@ import { pharmacyWorkspaceStatusLabel } from '../training/workspace';
 import WorkspacePageHeader from './WorkspacePageHeader';
 
 const SCREEN_TITLES: Record<string, string> = {
-  home: 'Pharmacy overview',
-  formulary: 'Curaleaf catalogue',
-  create: 'Create prescription order',
+  home: 'Pharmacy Overview',
+  formulary: 'Curaleaf Catalogue',
+  create: 'Create Prescription Order',
   orders: 'Orders',
-  patients: 'Patients hub',
-  finance: 'Prescription financials',
-  settings: 'Settings & support',
-  contacts: 'Settings & support',
+  patients: 'Patients Hub',
+  finance: 'Prescription Financials',
+  settings: 'Settings & Support',
+  contacts: 'Settings & Support',
   onboarding: 'Onboarding',
   help: 'Help',
-  subprocessors: 'Sub-processors',
+  subprocessors: 'Sub-Processors',
 };
 
 export default function Header() {
@@ -29,7 +29,7 @@ export default function Header() {
       section={organisation.name}
       context={title}
       title={title}
-      commandLabel="Find anything"
+      commandLabel="Find Anything"
       onSectionClick={() => dispatch({ type: 'SET_SCREEN', screen: 'home' })}
       backAction={state.screenHistory.length ? { label: 'Return to previous workspace', onClick: () => dispatch({ type: 'GO_BACK' }) } : undefined}
       actions={
@@ -51,7 +51,7 @@ export default function Header() {
       }
       identity={
         <div className="header-curaleaf-id">
-          <span>Curaleaf customer ID</span>
+          <span>Curaleaf Customer ID</span>
           {' '}
           <strong title={organisation.curaleafPharmacyCode || undefined}>{organisation.curaleafPharmacyCode ?? 'Not connected'}</strong>
         </div>

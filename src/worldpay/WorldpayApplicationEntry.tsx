@@ -39,10 +39,10 @@ export function WorldpayApplicationEntry({ onOpenPayments }: { onOpenPayments?: 
       <div className="wpa-entry">
         <div className="wpa-entry__row">
           <span>
-            <strong>Worldpay application</strong>
+            <strong>Worldpay Application</strong>
             <small>We couldn’t load your application just now.</small>
           </span>
-          <button type="button" className="btn btn-sm" onClick={refresh}>Try again</button>
+          <button type="button" className="btn btn-sm" onClick={refresh}>Try Again</button>
         </div>
       </div>
     );
@@ -60,7 +60,7 @@ export function WorldpayApplicationEntry({ onOpenPayments }: { onOpenPayments?: 
       {!sent || closed ? (
         <div className="wpa-entry__row">
           <span>
-            <strong>{draft ? 'Continue your Worldpay application' : closed ? 'Apply again' : 'No Worldpay account yet?'}</strong>
+            <strong>{draft ? 'Continue Your Worldpay Application' : closed ? 'Apply Again' : 'No Worldpay account yet?'}</strong>
             <small>
               {draft
                 ? 'Your answers are saved. Pick up where you left off, or discard them and start again.'
@@ -70,7 +70,7 @@ export function WorldpayApplicationEntry({ onOpenPayments }: { onOpenPayments?: 
             </small>
           </span>
           <button type="button" className="btn btn-sm btn-primary" onClick={() => setOpen(closed ? 'fresh' : 'continue')}>
-            {draft ? 'Continue application' : closed ? 'Start a new application' : 'Apply for a Worldpay account'}
+            {draft ? 'Continue Application' : closed ? 'Start a New Application' : 'Apply for a Worldpay Account'}
           </button>
         </div>
       ) : null}

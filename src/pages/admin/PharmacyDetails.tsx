@@ -171,7 +171,7 @@ function PharmacyCard({ organisation, editing, setEditing, save }: CardProps) {
           <Field label="ODS code" name="odsCode" value={form.odsCode} onChange={set('odsCode')} errors={errors} hint="NHS ODS code, for example FA123. Needed before HHH logs a Summary Care Record check for this pharmacy." />
           <Field label="GPhC premises number" name="gphcNumber" value={form.gphcNumber} onChange={set('gphcNumber')} errors={errors} required />
           <Field label="Superintendent pharmacist" name="superintendent" value={form.superintendent} onChange={set('superintendent')} errors={errors} required />
-          <p className="pharmacy-details__group is-wide">Registered premises</p>
+          <p className="pharmacy-details__group is-wide">Registered Premises</p>
           <Field label="Address line 1" name="addressLine1" value={form.addressLine1} onChange={set('addressLine1')} errors={errors} required autoComplete="address-line1" wide />
           <Field label="Address line 2" name="addressLine2" value={form.addressLine2} onChange={set('addressLine2')} errors={errors} autoComplete="address-line2" wide />
           <Field label="Town or city" name="locality" value={form.locality} onChange={set('locality')} errors={errors} required autoComplete="address-level2" />
@@ -223,7 +223,7 @@ function ContactsCard({ organisation, editing, setEditing, save }: CardProps) {
           <p className="pharmacy-details__group is-wide">Pharmacy</p>
           <Field label="Pharmacy landline" name="pharmacyPhone" type="tel" value={form.pharmacyPhone} onChange={set('pharmacyPhone')} errors={errors} autoComplete="tel" />
           <Field label="Pharmacy email" name="pharmacyEmail" type="email" value={form.pharmacyEmail} onChange={set('pharmacyEmail')} errors={errors} autoComplete="email" />
-          <p className="pharmacy-details__group is-wide">For HHH only</p>
+          <p className="pharmacy-details__group is-wide">For HHH Only</p>
           <Field label="Superintendent contact" name="mainContactName" value={form.mainContactName} onChange={set('mainContactName')} errors={errors} required wide />
           <Field label="Contact number" name="mainContactPhone" type="tel" value={form.mainContactPhone} onChange={set('mainContactPhone')} errors={errors} required />
           <Field label="Contact email" name="mainContactEmail" type="email" value={form.mainContactEmail} onChange={set('mainContactEmail')} errors={errors} required />
@@ -303,7 +303,7 @@ function BrandCard({ organisation, editing, setEditing, save }: CardProps) {
   };
 
   return (
-    <Card id="brand" icon={<Palette size={16} />} title="Brand and website" editing={editing} onEdit={setEditing}>
+    <Card id="brand" icon={<Palette size={16} />} title="Brand and Website" editing={editing} onEdit={setEditing}>
       {open ? (
         <EditForm onCancel={() => setEditing(null)} onSubmit={submit} busy={busy} error={error || logoError}>
           <label className="pharmacy-details__colour">
@@ -375,18 +375,18 @@ function EligibilityCard({ organisation, link, loading, error, onRetry, onCopied
     <section className="pharmacy-details__card" aria-labelledby="pharmacy-details-eligibility">
       <header>
         <span className="pharmacy-details__icon" aria-hidden="true"><Link2 size={16} /></span>
-        <h4 id="pharmacy-details-eligibility">Eligibility link</h4>
+        <h4 id="pharmacy-details-eligibility">Eligibility Link</h4>
       </header>
       <p className="pharmacy-details__note">Every patient who uses this link or its QR code is attributed to {organisation.name}.</p>
       {error ? (
-        <p className="pharmacy-details__error" role="alert">{error} <button type="button" className="pharmacy-details__link" onClick={onRetry}><RefreshCw size={12} /> Try again</button></p>
+        <p className="pharmacy-details__error" role="alert">{error} <button type="button" className="pharmacy-details__link" onClick={onRetry}><RefreshCw size={12} /> Try Again</button></p>
       ) : (
         <code className="pharmacy-details__url">{loading ? 'Loading the pharmacy link…' : link || 'Link unavailable'}</code>
       )}
       <div className="pharmacy-details__actions is-start">
-        <button type="button" className="btn btn-primary btn-sm" disabled={!link} onClick={() => void copy()}><Copy size={13} /> Copy link</button>
-        {link ? <a className="btn btn-sm" href={link} target="_blank" rel="noreferrer"><ExternalLink size={13} /> Preview form</a> : null}
-        <button type="button" className="btn btn-sm" disabled={!link} onClick={() => void downloadContentPack(organisation, link)}><FileArchive size={13} /> Content pack</button>
+        <button type="button" className="btn btn-primary btn-sm" disabled={!link} onClick={() => void copy()}><Copy size={13} /> Copy Link</button>
+        {link ? <a className="btn btn-sm" href={link} target="_blank" rel="noreferrer"><ExternalLink size={13} /> Preview Form</a> : null}
+        <button type="button" className="btn btn-sm" disabled={!link} onClick={() => void downloadContentPack(organisation, link)}><FileArchive size={13} /> Content Pack</button>
       </div>
     </section>
   );
@@ -413,15 +413,15 @@ function LogsCard({ organisation }: { organisation: PharmacyTenant }) {
     <section className="pharmacy-details__card" aria-labelledby="pharmacy-details-logs">
       <header>
         <span className="pharmacy-details__icon" aria-hidden="true"><ScrollText size={16} /></span>
-        <h4 id="pharmacy-details-logs">Records logs</h4>
+        <h4 id="pharmacy-details-logs">Records Logs</h4>
       </header>
       <p className="pharmacy-details__note">
         HHH&rsquo;s Summary Care Record checks{organisation.odsCode ? ` under ODS code ${organisation.odsCode}` : ''}, and the calls and emails HHH staff have had with this pharmacy&rsquo;s patients. Send them to the pharmacy when it asks. Each download is recorded.
       </p>
       {error ? <p className="pharmacy-details__error" role="alert">{error}</p> : null}
       <div className="pharmacy-details__actions is-start">
-        <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => void download('scr-access')}><Download size={13} /> {busy === 'scr-access' ? 'Preparing…' : 'SCR access log'}</button>
-        <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => void download('patient-contacts')}><Download size={13} /> {busy === 'patient-contacts' ? 'Preparing…' : 'Patient contact log'}</button>
+        <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => void download('scr-access')}><Download size={13} /> {busy === 'scr-access' ? 'Preparing…' : 'SCR Access Log'}</button>
+        <button type="button" className="btn btn-sm" disabled={busy !== null} onClick={() => void download('patient-contacts')}><Download size={13} /> {busy === 'patient-contacts' ? 'Preparing…' : 'Patient Contact Log'}</button>
       </div>
     </section>
   );

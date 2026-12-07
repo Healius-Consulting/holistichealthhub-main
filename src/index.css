@@ -7837,8 +7837,8 @@ html.modal-open .page-container{ overflow: hidden; }
   overflow: hidden;
 }
 
-/* One line, one height. The lane's longer explanation lives in the header `title`
-   rather than as a permanent third line of grey copy above every column. */
+/* One line, one height. The lane's longer explanation shows in a card above the header
+   on hover or focus (`.crm-lane__tip`) rather than as a permanent line of grey copy. */
 .crm-lane__header{
   display: flex;
   align-items: center;
@@ -7848,6 +7848,8 @@ html.modal-open .page-container{ overflow: hidden; }
   padding: 0 12px;
   border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--bg-elevated) 65%, var(--bg-surface));
+  /* The question-mark pointer says there is more on hover, as on medicine names. */
+  cursor: help;
 }
 
 .crm-lane__header span{
@@ -7863,7 +7865,7 @@ html.modal-open .page-container{ overflow: hidden; }
 }
 
 /* Icon then name. The icon takes the lane's accent only where the header is already
-   tinted (Needs action, Ready To Collect); the name still says what the lane is. */
+   tinted (Needs action, Ready to Collect); the name still says what the lane is. */
 .crm-lane__header .crm-lane__title{
   display: flex;
   align-items: center;
@@ -7926,6 +7928,39 @@ html.modal-open .page-container{ overflow: hidden; }
 
 .crm-lane__header{
   flex: 0 0 auto;
+}
+
+.crm-lane__header:focus-visible{
+  outline: 2px solid var(--tenant-primary, #0f766e);
+  outline-offset: -2px;
+}
+
+/* The lane's description, in a card just above its header. Drawn on the page (fixed), so
+   the lane's own clipping can't cut it off; the script sets top, left and width. */
+.crm-lane__tip{
+  position: fixed;
+  z-index: 60;
+  box-sizing: border-box;
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  box-shadow: 0 10px 28px rgba(20, 32, 29, .16);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  transform: translateY(calc(-100% - 6px));
+  pointer-events: none;
+}
+.crm-lane__tip[hidden]{ display: none; }
+.crm-lane__tip p{ margin: 0; }
+.crm-lane__tip-note{
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  font-weight: 650;
 }
 
 /* Flex column, not grid: inside a height-capped scroller a grid squashes its

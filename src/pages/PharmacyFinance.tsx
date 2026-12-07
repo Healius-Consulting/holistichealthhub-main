@@ -17,10 +17,10 @@ type Period = 'this-month' | 'last-month' | 'last-3' | 'this-year' | 'custom';
 type FinanceRow = PharmacyPrescriptionFinanceReport['rows'][number];
 
 const PERIOD_OPTIONS: Array<{ value: Period; label: string }> = [
-  { value: 'this-month', label: 'This month' },
-  { value: 'last-month', label: 'Last month' },
-  { value: 'last-3', label: 'Last 3 months' },
-  { value: 'this-year', label: 'This year' },
+  { value: 'this-month', label: 'This Month' },
+  { value: 'last-month', label: 'Last Month' },
+  { value: 'last-3', label: 'Last 3 Months' },
+  { value: 'this-year', label: 'This Year' },
   { value: 'custom', label: 'Custom' },
 ];
 
@@ -128,10 +128,10 @@ type LedgerRow = FinanceRow & { realised: boolean; pendingCollection: boolean };
 /** The ledger's status chip: words first, colour second. */
 function ledgerStatus(row: LedgerRow): { label: string; tone: 'refunded' | 'warning' | 'collected' | 'ready' | 'paid' } {
   if (row.refunded) return { label: 'Refunded', tone: 'refunded' };
-  if (row.partialRefund && !row.refundPending) return { label: 'Part refunded', tone: 'refunded' };
-  if (row.refundPending) return { label: 'Refund pending', tone: 'warning' };
+  if (row.partialRefund && !row.refundPending) return { label: 'Part Refunded', tone: 'refunded' };
+  if (row.refundPending) return { label: 'Refund Pending', tone: 'warning' };
   if (row.realised) return { label: 'Collected', tone: 'collected' };
-  if (String(row.fulfilmentStatus).toLowerCase() === 'ready_for_collection') return { label: 'Ready To Collect', tone: 'ready' };
+  if (String(row.fulfilmentStatus).toLowerCase() === 'ready_for_collection') return { label: 'Ready to Collect', tone: 'ready' };
   return { label: 'Paid', tone: 'paid' };
 }
 
@@ -271,7 +271,7 @@ export default function PharmacyFinance() {
           <article className="order-crm-metric">
             <span className="order-crm-metric__icon" aria-hidden="true"><TrendingUp size={16} /></span>
             <span>
-              <small>Gross profit</small>
+              <small>Gross Profit</small>
               <strong>{totals ? pounds(totals.grossProfitPence ?? totals.productMarginPence) : 'Loading'}</strong>
               <em>
                 {totals?.marginPercent == null ? 'Margin shows once costs are in' : `${totals.marginPercent}% margin`}
@@ -282,7 +282,7 @@ export default function PharmacyFinance() {
           <article className="order-crm-metric">
             <span className="order-crm-metric__icon" aria-hidden="true"><Users size={16} /></span>
             <span>
-              <small>Average per patient</small>
+              <small>Average per Patient</small>
               <strong>{totals ? pounds(totals.averageRevenuePerPatientPence ?? 0) : 'Loading'}</strong>
               <em>{pounds(totals?.averageGrossProfitPerPatientPence ?? 0)} gross profit · {pounds(totals?.averageItemPricePence ?? 0)} a pack</em>
             </span>
@@ -290,7 +290,7 @@ export default function PharmacyFinance() {
           <button type="button" className={`order-crm-metric pharmacy-finance__tile-action${awaitingCount ? ' order-crm-metric--warning' : ''}`} onClick={openAwaitingPayment}>
             <span className="order-crm-metric__icon" aria-hidden="true"><Clock3 size={16} /></span>
             <span>
-              <small>Awaiting payment</small>
+              <small>Awaiting Payment</small>
               <strong>{totals ? pounds(totals.awaitingPaymentValuePence ?? 0) : 'Loading'}</strong>
               <em>{awaitingCount} order{awaitingCount === 1 ? '' : 's'} · Open in Orders</em>
             </span>
@@ -347,7 +347,7 @@ export default function PharmacyFinance() {
         <div className="banner banner-amber" role="alert">
           <AlertCircle size={16} aria-hidden="true" />
           <span><strong>Financials are unavailable</strong><small>{error}</small></span>
-          <button className="btn btn-sm" type="button" onClick={() => void load()}>Try again</button>
+          <button className="btn btn-sm" type="button" onClick={() => void load()}>Try Again</button>
         </div>
       ) : null}
 
@@ -359,7 +359,7 @@ export default function PharmacyFinance() {
         <aside className="order-crm-list" aria-label="Paid orders">
           <header>
             <span><small>Ledger</small><strong>{loading && !report ? 'Loading' : `${visibleRows.length} order${visibleRows.length === 1 ? '' : 's'} paid`}</strong></span>
-            <span>Newest first</span>
+            <span>Newest First</span>
           </header>
           <div className="order-crm-list__scroller">
             <div className="order-crm-list__rows">
@@ -461,10 +461,10 @@ function FinanceOrderRecord({ row, onOpenOrder }: { row: LedgerRow; onOpenOrder?
   const feesIntact = row.dispensingFeePence + row.pharmacyDeliveryPence === grossFees;
   const fees: Array<{ label: string; pence: number }> = feesIntact
     ? [
-        { label: 'Dispensing fee', pence: row.dispensingFeePence },
-        { label: 'Delivery charge', pence: row.pharmacyDeliveryPence },
+        { label: 'Dispensing Fee', pence: row.dispensingFeePence },
+        { label: 'Delivery Charge', pence: row.pharmacyDeliveryPence },
       ].filter(fee => fee.pence > 0)
-    : grossFees > 0 ? [{ label: 'Dispensing fee and delivery', pence: grossFees }] : [];
+    : grossFees > 0 ? [{ label: 'Dispensing Fee and Delivery', pence: grossFees }] : [];
   const feesText = fees.map(fee => `${pounds(fee.pence)} ${fee.label.toLowerCase()}`).join(' and ');
   // Line prices are list prices; what the patient paid for medicines can differ by a
   // discount or a later price change. Shown as its own row so the columns add up.
@@ -489,7 +489,7 @@ function FinanceOrderRecord({ row, onOpenOrder }: { row: LedgerRow; onOpenOrder?
         </div>
         <div className="order-crm-record__toolbar">
           <div className="order-crm-record__value">
-            <small>Patient paid</small>
+            <small>Patient Paid</small>
             <strong>{pounds(revenue)}</strong>
             <span className="order-crm-record__opened">{packs} pack{packs === 1 ? '' : 's'} · {row.lines.length} medicine{row.lines.length === 1 ? '' : 's'}{fees.length ? ` · includes ${feesText}` : ''}</span>
           </div>
@@ -501,7 +501,7 @@ function FinanceOrderRecord({ row, onOpenOrder }: { row: LedgerRow; onOpenOrder?
               disabled={!onOpenOrder}
               title={onOpenOrder ? undefined : 'This order is not on the Orders board right now.'}
             >
-              <ExternalLink size={14} aria-hidden="true" /> Open order
+              <ExternalLink size={14} aria-hidden="true" /> Open Order
             </button>
           </div>
         </div>
@@ -515,12 +515,12 @@ function FinanceOrderRecord({ row, onOpenOrder }: { row: LedgerRow; onOpenOrder?
             <span>{priceAdjustment < 0 ? `After ${pounds(-priceAdjustment)} discount` : fees.length ? `Patient paid less ${feesText}` : 'What the patient paid'}</span>
           </div>
           <div className="pharmacy-summary__metric">
-            <small>Wholesale cost</small>
+            <small>Wholesale Cost</small>
             <strong>{row.wholesaleProductPence == null ? 'Awaiting' : pounds(row.wholesaleProductPence)}</strong>
             <span>{row.wholesaleProductPence == null ? 'Curaleaf quote not in yet' : estimated ? 'Estimated from the quote bank' : 'Excluding VAT'}</span>
           </div>
           <div className="pharmacy-summary__metric">
-            <small>Gross profit</small>
+            <small>Gross Profit</small>
             <strong>{grossProfit == null ? 'Awaiting' : pounds(grossProfit)}</strong>
             <span>{fees.length ? 'Patient paid less wholesale cost' : 'Medicines less wholesale cost'}</span>
           </div>
@@ -537,7 +537,7 @@ function FinanceOrderRecord({ row, onOpenOrder }: { row: LedgerRow; onOpenOrder?
             : `${pounds(refund)} was refunded. The payment counts in the period it was paid; the refund comes off the period it was issued in.`}</p>
         ) : null}
 
-        <RecordCard icon={Pill} title="What the patient paid for" subtitle={`${row.lines.length} medicine${row.lines.length === 1 ? '' : 's'}${fees.length ? `, plus ${fees.map(fee => fee.label.toLowerCase()).join(' and ')}` : ''}`} wide>
+        <RecordCard icon={Pill} title="What the Patient Paid For" subtitle={`${row.lines.length} medicine${row.lines.length === 1 ? '' : 's'}${fees.length ? `, plus ${fees.map(fee => fee.label.toLowerCase()).join(' and ')}` : ''}`} wide>
           <div className="pharmacy-finance__lines-wrap">
             <table className="pharmacy-finance__lines">
               <thead>
@@ -546,7 +546,7 @@ function FinanceOrderRecord({ row, onOpenOrder }: { row: LedgerRow; onOpenOrder?
                   <th scope="col">Packs</th>
                   <th scope="col">Price</th>
                   <th scope="col" className="pharmacy-finance__cost-col">Cost</th>
-                  <th scope="col">Gross profit</th>
+                  <th scope="col">Gross Profit</th>
                 </tr>
               </thead>
               <tbody>
@@ -561,7 +561,7 @@ function FinanceOrderRecord({ row, onOpenOrder }: { row: LedgerRow; onOpenOrder?
                 ))}
                 {priceAdjustment !== 0 ? (
                   <tr className="is-adjustment">
-                    <th scope="row">{priceAdjustment < 0 ? 'Discount' : 'Price change'}</th>
+                    <th scope="row">{priceAdjustment < 0 ? 'Discount' : 'Price Change'}</th>
                     <td />
                     <td>{signed(priceAdjustment)}</td>
                     <td className="pharmacy-finance__cost-col" />
@@ -589,7 +589,7 @@ function FinanceOrderRecord({ row, onOpenOrder }: { row: LedgerRow; onOpenOrder?
                 ))}
                 {fees.length ? (
                   <tr className="is-paid">
-                    <th scope="row">Patient paid</th>
+                    <th scope="row">Patient Paid</th>
                     <td />
                     <td>{pounds(revenue)}</td>
                     <td className="pharmacy-finance__cost-col">{costText(row.wholesaleProductPence)}</td>
@@ -606,7 +606,7 @@ function FinanceOrderRecord({ row, onOpenOrder }: { row: LedgerRow; onOpenOrder?
                       <td>{grossProfit == null ? '—' : `−${pounds(refund)}`}</td>
                     </tr>
                     <tr className="is-paid">
-                      <th scope="row">After refund</th>
+                      <th scope="row">After Refund</th>
                       <td />
                       <td>{pounds(revenue - refund)}</td>
                       <td className="pharmacy-finance__cost-col" />

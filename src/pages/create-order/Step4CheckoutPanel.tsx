@@ -148,10 +148,10 @@ export default function Step4CheckoutPanel({
   const submitLabel = checkoutBusy
     ? 'Saving order…'
     : paidRedo
-      ? 'Save replacement order'
+      ? 'Save Replacement Order'
       : selectedPaymentRoute === 'worldpay'
-        ? 'Send payment link'
-        : 'Continue: payment taken in the pharmacy';
+        ? 'Send Payment Link'
+        : 'Continue: Payment Taken in the Pharmacy';
   const confirmStep = useConfirmStep();
   const totalText = patientTotal == null ? 'this order' : money(patientTotal);
   // The last step of the order: say what leaves the pharmacy before it does.
@@ -171,7 +171,7 @@ export default function Step4CheckoutPanel({
         <div className="section-heading" style={{ margin: 0 }}>
           <div>
             <p className="section-label">Step 4 · Payment · {activeOrderRef}</p>
-            {paidRedo ? <h3><Banknote size={17} /> Carry over payment</h3> : null}
+            {paidRedo ? <h3><Banknote size={17} /> Carry Over Payment</h3> : null}
           </div>
         </div>
       </header>
@@ -201,7 +201,7 @@ export default function Step4CheckoutPanel({
                 onClick={onRefreshQuote}
               >
                 <RefreshCw size={13} className={quoteBusy ? 'spin' : ''} />
-                {quoteBusy ? 'Retrying quote…' : 'Retry quote now'}
+                {quoteBusy ? 'Retrying quote…' : 'Retry Quote Now'}
               </button>
             </div>
           ) : null}
@@ -222,7 +222,7 @@ export default function Step4CheckoutPanel({
                         : rxTabStatusLabel(status)}
                     </small>
                   </span>
-                  <strong>{quotedPatientTotals ? money(rxRevenue(rx)) : 'Quote pending'}</strong>
+                  <strong>{quotedPatientTotals ? money(rxRevenue(rx)) : 'Quote Pending'}</strong>
                 </li>
               );
             })}
@@ -290,13 +290,13 @@ export default function Step4CheckoutPanel({
           ) : null}
 
           <div className="rx-step4-decide__route">
-            <p className="section-label">Payment route</p>
+            <p className="section-label">Payment Route</p>
             {paidRedo ? (
               <div className="rx-payment-route-toggle">
                 <div className="is-selected">
                   <ShieldCheck size={17} />
                   <span>
-                    <strong>Verified payment carry-over</strong>
+                    <strong>Verified Payment Carry-Over</strong>
                     <small>
                       {activeOrder.redoContext?.priceResolution === 'absorb'
                         ? 'Original payment retained · pharmacy absorbs difference'
@@ -338,7 +338,7 @@ export default function Step4CheckoutPanel({
                 >
                   <Banknote size={17} />
                   <span>
-                    <strong>Manual payment</strong>
+                    <strong>Manual Payment</strong>
                     <small>EPOS, cash or transfer</small>
                   </span>
                   {selectedPaymentRoute === 'manual' ? <CheckCircle size={14} /> : null}
@@ -359,7 +359,7 @@ export default function Step4CheckoutPanel({
               <strong>{money(replacementPreview ? replacementPreview.transferPence / 100 : redoSourceOrder.payment.amount)}</strong>
             </span>
             <span>
-              <small>Replacement difference</small>
+              <small>Replacement Difference</small>
               <strong>
                 {paidRedoAmountDifference === 0
                   ? money(0)
@@ -403,7 +403,7 @@ export default function Step4CheckoutPanel({
                   <Banknote size={12} /> Accept
                 </button>
                 <button type="button" className="btn btn-secondary btn-sm" onClick={onCancelReplacement}>
-                  <X size={12} /> Cancel replacement
+                  <X size={12} /> Cancel Replacement
                 </button>
               </div>
             ) : null}
@@ -411,7 +411,7 @@ export default function Step4CheckoutPanel({
         ) : null}
 
         <details className="rx-mobile-summary">
-          <summary>Order summary</summary>
+          <summary>Order Summary</summary>
           <ul>
             {activeOrder.prescriptions.flatMap(rx => rx.items).map(item => (
               <li key={item.productId}><span>{item.name}</span><strong>{money(item.retail * item.qty)}</strong></li>
@@ -440,8 +440,8 @@ export default function Step4CheckoutPanel({
           ) : null}
           <div className="rx-step4-commit__row">
             <div className="rx-step4-commit__total">
-              <small>Patient total</small>
-              <strong>{patientTotal == null ? 'Quote pending' : money(patientTotal)}</strong>
+              <small>Patient Total</small>
+              <strong>{patientTotal == null ? 'Quote Pending' : money(patientTotal)}</strong>
               <em>
                 {productSubtotal == null
                   ? 'Add a medicine to price this order'
@@ -481,6 +481,6 @@ function sharedChargesHeldLabel(preview: import('../../shared/contracts').Prescr
   const charges = `${phrase.charAt(0).toUpperCase()}${phrase.slice(1)} ${held.length === 1 ? 'stays' : 'stay'} on ${orderRef}`;
   // The last prescription to leave takes them, unless part of the order already shipped.
   if (refs('live')) return `${charges}, still covering ${refs('live')}`;
-  if (refs('cancelled_open')) return `${charges} until ${refs('cancelled_open')} is replaced or refunded`;
+  if (refs('cancelled_open')) return `${charges} until ${refs('cancelled_open')} is refunded or replaced`;
   return `${charges}: part of the order already shipped, so they were earned`;
 }

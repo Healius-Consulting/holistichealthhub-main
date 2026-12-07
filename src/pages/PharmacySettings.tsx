@@ -594,7 +594,7 @@ export default function PharmacySettings({ initialSection }: { initialSection?: 
                     <p className="pharmacy-details__group is-wide">Pharmacy</p>
                     <label><span>Landline</span><input className="input" type="tel" value={profileForm.pharmacyPhone} onChange={field('pharmacyPhone')} autoComplete="tel" /><small>Shown to patients.</small></label>
                     <label><span>Email</span><input className="input" type="email" value={profileForm.pharmacyEmail} onChange={field('pharmacyEmail')} autoComplete="email" /><small>{organisation.showEmailToPatients ? 'Shown to patients.' : 'Not shown to patients.'}</small></label>
-                    <p className="pharmacy-details__group is-wide">For HHH only</p>
+                    <p className="pharmacy-details__group is-wide">For HHH Only</p>
                     <label className="is-wide"><span>Superintendent contact</span><input className="input" value={profileForm.mainContactName} onChange={field('mainContactName')} /></label>
                     <label><span>Contact number</span><input className="input" type="tel" value={profileForm.mainContactPhone} onChange={field('mainContactPhone')} /></label>
                     <label><span>Contact email</span><input className="input" type="email" value={profileForm.mainContactEmail} onChange={field('mainContactEmail')} /></label>
@@ -612,7 +612,7 @@ export default function PharmacySettings({ initialSection }: { initialSection?: 
                   </dl>
                   <div className="pharmacy-details__switch-row">
                     <span>
-                      <strong id="settings-email-visibility">Show email to patients</strong>
+                      <strong id="settings-email-visibility">Show Email to Patients</strong>
                       <small>{!organisation.pharmacyEmail?.trim() ? 'Add a pharmacy email first.' : organisation.showEmailToPatients ? 'Patients see your email and phone.' : 'Patients see your phone only.'}</small>
                     </span>
                     <button
@@ -656,19 +656,19 @@ export default function PharmacySettings({ initialSection }: { initialSection?: 
             <section className="pharmacy-details__card is-wide" aria-labelledby="settings-card-payment">
               <header>
                 <span className="pharmacy-details__icon" aria-hidden="true"><CreditCard size={16} /></span>
-                <h4 id="settings-card-payment">Payment route</h4>
+                <h4 id="settings-card-payment">Payment Route</h4>
                 <span className={`pharmacy-details__tag${organisation.defaultPaymentRoute === 'worldpay' ? ' is-on' : ''}`}>
-                  {organisation.defaultPaymentRoute === 'worldpay' ? 'Worldpay' : 'Pharmacy payment'}
+                  {organisation.defaultPaymentRoute === 'worldpay' ? 'Worldpay' : 'Pharmacy Payment'}
                 </span>
               </header>
               <p className="pharmacy-details__note">How new orders take payment. Each order keeps the route chosen when it was created.</p>
               <div className="pharmacy-settings-route" role="radiogroup" aria-label="Default payment route">
                 <button type="button" role="radio" aria-checked={organisation.defaultPaymentRoute === 'manual'} disabled={savingRoute} onClick={() => void setPaymentRoute('manual')}>
-                  <span><strong>Pharmacy payment</strong><small>EPOS, cash, bank transfer or another pharmacy-controlled route.</small></span>
+                  <span><strong>Pharmacy Payment</strong><small>EPOS, cash, bank transfer or another pharmacy-controlled route.</small></span>
                   {organisation.defaultPaymentRoute === 'manual' ? <CheckCircle2 size={16} /> : <span />}
                 </button>
                 <button type="button" role="radio" aria-checked={organisation.defaultPaymentRoute === 'worldpay'} disabled={savingRoute || organisation.worldpay.status !== 'connected'} onClick={() => void setPaymentRoute('worldpay')}>
-                  <span><strong>Worldpay hosted checkout</strong><small>{organisation.worldpay.status === 'connected' ? 'Verified merchant connection; settlement goes directly to this pharmacy.' : 'Connect and verify the pharmacy merchant account below first.'}</small></span>
+                  <span><strong>Worldpay Hosted Checkout</strong><small>{organisation.worldpay.status === 'connected' ? 'Verified merchant connection; settlement goes directly to this pharmacy.' : 'Connect and verify the pharmacy merchant account below first.'}</small></span>
                   {organisation.defaultPaymentRoute === 'worldpay' ? <CheckCircle2 size={16} /> : <span />}
                 </button>
               </div>
@@ -689,7 +689,7 @@ export default function PharmacySettings({ initialSection }: { initialSection?: 
               {organisation.worldpay.status === 'connected' ? (
                 <div className="pharmacy-details__actions is-start">
                   <button type="button" className="btn btn-sm" disabled={!worldpayRefreshControl || worldpayRefreshControl.busy} onClick={() => worldpayRefreshControl?.refresh()}>
-                    <RefreshCw size={13} className={worldpayRefreshControl?.busy ? 'spin' : ''} /> {worldpayRefreshControl?.busy ? 'Refreshing…' : 'Refresh status'}
+                    <RefreshCw size={13} className={worldpayRefreshControl?.busy ? 'spin' : ''} /> {worldpayRefreshControl?.busy ? 'Refreshing…' : 'Refresh Status'}
                   </button>
                 </div>
               ) : null}
@@ -733,7 +733,7 @@ export default function PharmacySettings({ initialSection }: { initialSection?: 
                 {row('Estate', curaleafStatus ? curaleafCatalogueEstateLabel(curaleafStatus.environment) : 'Not yet checked')}
               </dl>
               <p className="pharmacy-details__note">Curaleaf sets the wholesale cost and the recommended patient price. You can edit each line’s patient price, up to RRP + 10%, and add Pharmacy Delivery if it is on, while building an order.</p>
-              <button type="button" className="pharmacy-details__link" onClick={() => dispatch({ type: 'SET_SCREEN', screen: 'formulary' })}>Open Curaleaf catalogue</button>
+              <button type="button" className="pharmacy-details__link" onClick={() => dispatch({ type: 'SET_SCREEN', screen: 'formulary' })}>Open Curaleaf Catalogue</button>
             </section>
         </div>
         </fieldset>
@@ -753,19 +753,19 @@ export default function PharmacySettings({ initialSection }: { initialSection?: 
             <section className="pharmacy-details__card" aria-labelledby="settings-card-link">
               <header>
                 <span className="pharmacy-details__icon" aria-hidden="true"><Link2 size={16} /></span>
-                <h4 id="settings-card-link">Eligibility link</h4>
+                <h4 id="settings-card-link">Eligibility Link</h4>
               </header>
               <p className="pharmacy-details__note">Every patient who uses this link or its QR code is attributed to {organisation.name}. Put it on your website, in emails or on counter materials.</p>
               <code className="pharmacy-details__url" aria-live="polite">{linkLoading ? 'Loading your pharmacy link…' : formUrl || 'Link unavailable'}</code>
               <div className="pharmacy-details__actions is-start">
-                <button className="btn btn-primary btn-sm" type="button" disabled={!formUrl} onClick={() => void copyLink()}><Copy size={13} /> Copy link</button>
-                {formUrl ? <a className="btn btn-sm" href={formUrl} target="_blank" rel="noreferrer"><ExternalLink size={13} /> Preview form</a> : null}
+                <button className="btn btn-primary btn-sm" type="button" disabled={!formUrl} onClick={() => void copyLink()}><Copy size={13} /> Copy Link</button>
+                {formUrl ? <a className="btn btn-sm" href={formUrl} target="_blank" rel="noreferrer"><ExternalLink size={13} /> Preview Form</a> : null}
               </div>
             </section>
             <section className="pharmacy-details__card" aria-labelledby="settings-card-qr">
               <header>
                 <span className="pharmacy-details__icon" aria-hidden="true"><QrCode size={16} /></span>
-                <h4 id="settings-card-qr">QR code</h4>
+                <h4 id="settings-card-qr">QR Code</h4>
                 <button className="btn btn-sm" type="button" disabled={!qr} onClick={() => { downloadDataUrl(qr, `${organisation.slug}-eligibility-qr.png`); notify('High-resolution QR code saved.'); }}>
                   <Download size={13} /> Save
                 </button>
@@ -803,11 +803,11 @@ export default function PharmacySettings({ initialSection }: { initialSection?: 
           <section className="pharmacy-details__card is-wide" aria-labelledby="settings-card-tour">
             <header>
               <span className="pharmacy-details__icon" aria-hidden="true"><Compass size={16} /></span>
-              <h4 id="settings-card-tour">Workspace tour</h4>
+              <h4 id="settings-card-tour">Workspace Tour</h4>
             </header>
             <div className="pharmacy-details__switch-row">
               <span>
-                <strong>Replay the tour</strong>
+                <strong>Replay the Tour</strong>
                 <small>Walk through Overview, Patients, Orders, Create order, Catalogue, Finance and Settings again.</small>
               </span>
               <button type="button" className="btn btn-sm pharmacy-settings-tour-replay" onClick={() => requestWorkspaceTourReplay()}>
@@ -839,7 +839,7 @@ export default function PharmacySettings({ initialSection }: { initialSection?: 
                 ))}
               </dl>
               {contact.portalUrl ? (
-                <a className="pharmacy-details__link" href={contact.portalUrl} target="_blank" rel="noreferrer">Open {contact.org} portal <ExternalLink size={12} aria-hidden="true" /></a>
+                <a className="pharmacy-details__link" href={contact.portalUrl} target="_blank" rel="noreferrer">Open {contact.org} Portal <ExternalLink size={12} aria-hidden="true" /></a>
               ) : null}
             </section>
           ))}

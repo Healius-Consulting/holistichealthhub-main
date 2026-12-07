@@ -67,7 +67,7 @@ export function DemoPharmaciesPanel() {
             <p className="onb-settings__when">A demo pharmacy goes through the real onboarding journey, but its Curaleaf application goes to HHH only, never to Curaleaf. When it sends a new Curaleaf form, its previous run is deleted first, so you can show the process again.</p>
             {notice ? <p className="wpa-banner is-green" role="status">{notice}</p> : null}
             {error ? <p className="wpa-alert" role="alert">{error}</p> : null}
-            {!view ? (error ? <button type="button" className="btn btn-sm" onClick={load}>Try again</button> : <p className="wpa-muted">Loading…</p>) : (
+            {!view ? (error ? <button type="button" className="btn btn-sm" onClick={load}>Try Again</button> : <p className="wpa-muted">Loading…</p>) : (
               <>
                 {view.pharmacies.map(item => (
                   <Section key={item.gphcNumber} title={`GPhC ${item.gphcNumber}`}>
@@ -87,19 +87,19 @@ export function DemoPharmaciesPanel() {
                           <>
                             <span className="wpa-field__warn">Delete everything for {item.gphcNumber}? This cannot be undone.</span>
                             <button type="button" className="btn btn-sm" onClick={() => setConfirming(null)} disabled={busy !== null}>Cancel</button>
-                            <button type="button" className="btn btn-sm btn-danger" onClick={() => void wipe(item.gphcNumber)} disabled={busy !== null}>{busy === item.gphcNumber ? 'Deleting…' : 'Yes, delete'}</button>
+                            <button type="button" className="btn btn-sm btn-danger" onClick={() => void wipe(item.gphcNumber)} disabled={busy !== null}>{busy === item.gphcNumber ? 'Deleting…' : 'Yes, Delete'}</button>
                           </>
                         ) : (
                           <>
-                            <button type="button" className="btn btn-sm" onClick={() => setConfirming(item.gphcNumber)} disabled={busy !== null || (!item.branch && !item.request) || item.hasPatientsOrOrders}>Delete now</button>
-                            <button type="button" className="wpa-link is-danger" onClick={() => void save(view.gphcNumbers.filter(gphc => gphc !== item.gphcNumber), `${item.gphcNumber} is no longer a demo pharmacy.`)} disabled={busy !== null}>Remove from list</button>
+                            <button type="button" className="btn btn-sm" onClick={() => setConfirming(item.gphcNumber)} disabled={busy !== null || (!item.branch && !item.request) || item.hasPatientsOrOrders}>Delete Now</button>
+                            <button type="button" className="wpa-link is-danger" onClick={() => void save(view.gphcNumbers.filter(gphc => gphc !== item.gphcNumber), `${item.gphcNumber} is no longer a demo pharmacy.`)} disabled={busy !== null}>Remove from List</button>
                           </>
                         )}
                       </div>
                     </div>
                   </Section>
                 ))}
-                <Section title="Add a demo GPhC number" description="Only use numbers that are not real partner pharmacies: everything for a demo number can be deleted.">
+                <Section title="Add a Demo GPhC Number" description="Only use numbers that are not real partner pharmacies: everything for a demo number can be deleted.">
                   <span className="wpa-lookup">
                     <input className="input" value={adding} onChange={event => setAdding(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); add(); } }} placeholder="7-digit GPhC premises number" inputMode="numeric" />
                     <button type="button" className="btn" onClick={add} disabled={busy !== null}>Add</button>

@@ -60,7 +60,7 @@ export default function FormularyPricing() {
 
   const retryAction = (
     <button type="button" className="btn btn-secondary btn-sm" onClick={() => dispatch({ type: 'REQUEST_CATALOGUE_REFRESH' })}>
-      <RefreshCw size={14} aria-hidden="true" /> Try again
+      <RefreshCw size={14} aria-hidden="true" /> Try Again
     </button>
   );
 
@@ -75,14 +75,14 @@ export default function FormularyPricing() {
         <div className="pricing-brief__copy">
           <span className="pricing-brief__icon"><ShieldCheck size={18} /></span>
           <span>
-            <small>Curaleaf-managed catalogue</small>
+            <small>Curaleaf-Managed Catalogue</small>
             <strong>RRP is supplied by Curaleaf and is read-only.</strong>
             <em>{WHOLESALE_LABEL} and stock availability come from the shared Curaleaf quote bank when available, and are confirmed for exact pack quantities at checkout.</em>
           </span>
         </div>
         <dl className="pricing-position" aria-label="Curaleaf catalogue position">
           <div><dt>Products</dt><dd>{state.catalogue.length}</dd></div>
-          <div><dt>In stock</dt><dd>{inStockCount}</dd></div>
+          <div><dt>In Stock</dt><dd>{inStockCount}</dd></div>
           <div><dt>RRP</dt><dd>{pricedCount}</dd></div>
         </dl>
       </section>
@@ -104,7 +104,7 @@ export default function FormularyPricing() {
       ) : isCuraleafTestCatalogue(state.catalogueSource, state.catalogueEnvironment) ? (
         <ProviderStatusNotice
           state="waiting"
-          title="Curaleaf test catalogue"
+          title="Curaleaf Test Catalogue"
           detail={placementUnlocked
             ? 'Prices and stock are from the sandbox estate. Send for payment and Curaleaf placement use these sandbox keys.'
             : 'Prices and stock are from the sandbox estate. Create order uses this table as a training preview until Curaleaf is live.'}
@@ -114,7 +114,7 @@ export default function FormularyPricing() {
       <section className="pricing-ledger" ref={ledgerRef}>
         <header className="pricing-ledger__header">
           <div>
-            <small>Curaleaf catalogue</small>
+            <small>Curaleaf Catalogue</small>
             <strong>
               {products.length === 0
                 ? 'No products to show'
@@ -135,7 +135,7 @@ export default function FormularyPricing() {
         <div className="pricing-type-filter" role="group" aria-label="Filter formulary by type">
           {TYPE_FILTERS.map(type => (
             <button type="button" key={type} aria-pressed={typeFilter === type} onClick={() => setTypeFilter(type)}>
-              {type === 'All' ? 'All products' : TYPE_LABELS[type] || type}
+              {type === 'All' ? 'All Products' : TYPE_LABELS[type] || type}
             </button>
           ))}
         </div>

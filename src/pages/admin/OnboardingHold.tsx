@@ -108,7 +108,7 @@ export function OnboardingHoldPanel({
       <div className="admin-request-decline__actions">
         <button type="button" className="btn btn-sm" disabled={busy} onClick={onCancel}>Cancel</button>
         <button type="button" className="btn btn-sm btn-danger" disabled={busy || !reason} onClick={() => void submit()}>
-          {busy ? 'Putting on hold…' : 'Put on hold and email'}
+          {busy ? 'Putting on Hold…' : 'Put on Hold and Email'}
         </button>
       </div>
     </section>
@@ -168,8 +168,8 @@ export function OnboardingHoldCard({
         </span>
         {mode === null ? (
           <span className="onb-hold-card__actions">
-            <button type="button" className="btn btn-sm" onClick={() => { setMode('change'); setReason(null); }}>Change reason</button>
-            <button type="button" className="btn btn-sm btn-primary" onClick={() => setMode('lift')}>Lift hold</button>
+            <button type="button" className="btn btn-sm" onClick={() => { setMode('change'); setReason(null); }}>Change Reason</button>
+            <button type="button" className="btn btn-sm btn-primary" onClick={() => setMode('lift')}>Lift Hold</button>
           </span>
         ) : null}
       </header>
@@ -188,7 +188,7 @@ export function OnboardingHoldCard({
           {error ? <p className="admin-activation__error" role="alert">{error}</p> : null}
           <div className="admin-request-decline__actions">
             <button type="button" className="btn btn-sm" disabled={busy} onClick={() => { setMode(null); setError(null); }}>Cancel</button>
-            <button type="button" className="btn btn-sm btn-danger" disabled={busy || !reason} onClick={() => void change()}>{busy ? 'Changing…' : 'Change reason and email'}</button>
+            <button type="button" className="btn btn-sm btn-danger" disabled={busy || !reason} onClick={() => void change()}>{busy ? 'Changing…' : 'Change Reason and Email'}</button>
           </div>
         </div>
       ) : null}
@@ -205,7 +205,7 @@ export function OnboardingHoldCard({
           {error ? <p className="admin-activation__error" role="alert">{error}</p> : null}
           <div className="admin-request-decline__actions">
             <button type="button" className="btn btn-sm" disabled={busy} onClick={() => { setMode(null); setError(null); }}>Cancel</button>
-            <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => void lift()}>{busy ? 'Lifting…' : 'Yes, lift the hold'}</button>
+            <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => void lift()}>{busy ? 'Lifting…' : 'Yes, Lift the Hold'}</button>
           </div>
         </div>
       ) : null}

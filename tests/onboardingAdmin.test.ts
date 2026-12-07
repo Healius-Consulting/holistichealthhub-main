@@ -28,7 +28,7 @@ const entry = (overrides: Partial<OnboardingEmailLogEntry>): OnboardingEmailLogE
 test('the send log has one row per email, in the order a pharmacy meets them', () => {
   const rows = summariseEmailLog([]);
   assert.deepEqual(rows.map(row => row.kind), ['sent', 'curaleafApplication', 'activation', 'hold', 'live']);
-  assert.deepEqual(rows.map(row => row.label), ['Sent (to pharmacy)', 'Application to Curaleaf', 'Ready to try (activation)', 'On hold', 'Live']);
+  assert.deepEqual(rows.map(row => row.label), ['Sent (to Pharmacy)', 'Application to Curaleaf', 'Ready to Try (Activation)', 'On Hold', 'Live']);
   assert.ok(rows.every(row => row.latest === null && !row.failed));
 });
 
@@ -57,7 +57,7 @@ test('status labels and tones', () => {
   assert.equal(emailStatusLabel('SENT'), 'Sent');
   assert.equal(emailStatusLabel('PENDING'), 'Pending');
   assert.equal(emailStatusLabel('FAILED'), 'Failed');
-  assert.equal(emailStatusLabel(null), 'Not sent');
+  assert.equal(emailStatusLabel(null), 'Not Sent');
   assert.equal(emailStatusTone('FAILED'), 'stop');
   assert.equal(emailStatusTone(null), 'off');
   assert.equal(emailEntryTime(entry({ sentAt: null, failedAt: null })), '2026-11-19T09:00:00Z');
