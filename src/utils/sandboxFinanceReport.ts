@@ -6,29 +6,30 @@ type FinanceRow = PharmacyPrescriptionFinanceReport['rows'][number];
 
 const pence = (pounds: number) => Math.round(pounds * 100);
 
-/**
- * Demo and training finance: the report the API gives, built from the demo orders on
- * the board, so Financials, Orders and Overview tell one story. Nothing here reaches a
- * server. Same rules as the server's settlement snapshot (api-sql pharmacy-ledger): a
- * payment counts in the period it was paid, a completed refund comes off the period it
- * was issued in, and gross profit is what the patient paid, fees included, less
- * wholesale cost.
- */
-export function sandboxFinanceReport(input: {
+type SettlementInput = {
   organisationId: string;
   orders: readonly PatientOrder[];
-  patientName: (patientId: string | null) => string;
+  patientName?: (patientId: string | null) => string;
   range: { from?: string; to?: string };
-  now?: Date;
-}): PharmacyPrescriptionFinanceReport {
-  const now = input.now ?? new Date();
+};
+
+/**
+ * Settled cash for a range of London days, from the demo orders. The same rules as the
+ * server's settlement snapshot (api-sql pharmacy-ledger), so the demo Overview and
+ * Financials agree with each other and with a live account: a payment counts on the day
+ * it was paid, a completed refund comes off the day it was issued, and gross profit is
+ * what the patient paid, fees included, less wholesale cost, for costed orders only.
+ */
+export function sandboxSettlement(input: SettlementInput) {
   const inRange = (day: string) => (!input.range.from || day >= input.range.from) && (!input.range.to || day <= input.range.to);
   const mine = input.orders.filter(order => order.organisationId === input.organisationId);
-  const allRows = mine.filter(order => order.payment.paidAt).map(order => financeRowFromOrder(order, input.patientName(order.patientId)));
+  const name = input.patientName ?? (() => 'Patient record');
+  const allRows = mine.filter(order => order.payment.paidAt).map(order => financeRowFromOrder(order, name(order.patientId)));
   const rows = allRows
     .filter(row => inRange(londonDay(row.paidAt!)))
     .sort((left, right) => right.paidAt!.localeCompare(left.paidAt!));
   const refundsIssued = allRows.filter(row => (row.refundAmountPence ?? 0) > 0 && row.refundedAt && inRange(londonDay(row.refundedAt)));
+  const awaiting = mine.filter(order => !order.payment.paidAt && order.payment.status === 'sent' && !order.cancellation && inRange(londonDay(order.date)));
 
   const sum = (list: FinanceRow[], pick: (row: FinanceRow) => number) => list.reduce((total, row) => total + pick(row), 0);
   const gross = (row: FinanceRow) => row.grossPatientRevenuePence ?? row.patientRevenuePence;
@@ -36,16 +37,16 @@ export function sandboxFinanceReport(input: {
   const packsOf = (row: FinanceRow) => row.lines.reduce((total, line) => total + line.quantity, 0);
 
   const refundPence = sum(refundsIssued, row => row.refundAmountPence ?? 0);
-  const revenue = sum(rows, gross) - refundPence;
+  const revenuePence = sum(rows, gross) - refundPence;
   const refundedMedicine = (row: FinanceRow) => Math.min(row.refundAmountPence ?? 0, medicine(row));
-  const medicineRevenue = sum(rows, medicine) - sum(refundsIssued, refundedMedicine);
+  const medicineRevenuePence = sum(rows, medicine) - sum(refundsIssued, refundedMedicine);
   // Gross profit is what patients paid, fees included, less wholesale; costed orders
   // only, so one awaiting its cost adds revenue, not profit.
   const costed = (row: FinanceRow) => row.wholesaleProductPence != null;
   const costedPayments = rows.filter(costed);
   const costedRevenue = sum(costedPayments, gross) - sum(refundsIssued.filter(costed), row => row.refundAmountPence ?? 0);
-  const grossProfit = costedRevenue - sum(costedPayments, row => row.wholesaleProductPence ?? 0);
-  const packs = sum(rows, packsOf);
+  const grossProfitPence = costedRevenue - sum(costedPayments, row => row.wholesaleProductPence ?? 0);
+  const packCount = sum(rows, packsOf);
   const costedPacks = sum(costedPayments, packsOf);
   const costedPatients = new Set(costedPayments.map(row => row.patientId)).size;
 
@@ -53,14 +54,52 @@ export function sandboxFinanceReport(input: {
   for (const row of rows) netByPatient.set(row.patientId, (netByPatient.get(row.patientId) ?? 0) + gross(row));
   for (const row of refundsIssued) netByPatient.set(row.patientId, (netByPatient.get(row.patientId) ?? 0) - (row.refundAmountPence ?? 0));
   const payingNets = [...netByPatient.values()].filter(net => net > 0);
-  const payingPatients = payingNets.length;
+  const averageSpendPence = payingNets.length ? Math.round(payingNets.reduce((total, net) => total + net, 0) / payingNets.length) : 0;
+
+  return {
+    allRows,
+    rows,
+    refundsIssued,
+    headline: {
+      revenuePence,
+      revenueOrderCount: rows.length,
+      medicineRevenuePence,
+      grossProfitPence,
+      marginPercent: costedRevenue > 0 ? Math.round((grossProfitPence / costedRevenue) * 1000) / 10 : null,
+      grossProfitComplete: costedPayments.length === rows.length,
+      costedOrderCount: costedPayments.length,
+      averageSpendPence,
+      averageRevenuePerPatientPence: averageSpendPence,
+      averageGrossProfitPerPatientPence: costedPatients ? Math.round(grossProfitPence / costedPatients) : 0,
+      packCount,
+      averageItemPricePence: packCount ? Math.round(medicineRevenuePence / packCount) : 0,
+      averageGrossProfitPerItemPence: costedPacks ? Math.round(grossProfitPence / costedPacks) : 0,
+      payingPatientCount: payingNets.length,
+      awaitingPaymentCount: awaiting.length,
+      awaitingPaymentValuePence: awaiting.reduce((total, order) => total + pence(order.payment.amount), 0),
+      refundPence,
+    },
+  };
+}
+
+/**
+ * Demo and training finance: the report the API gives, built from the demo orders on
+ * the board, so Financials, Orders and Overview tell one story. Nothing here reaches a
+ * server.
+ */
+export function sandboxFinanceReport(input: SettlementInput & {
+  patientName: (patientId: string | null) => string;
+  now?: Date;
+}): PharmacyPrescriptionFinanceReport {
+  const now = input.now ?? new Date();
+  const { allRows, rows, headline } = sandboxSettlement(input);
+  const sum = (list: FinanceRow[], pick: (row: FinanceRow) => number) => list.reduce((total, row) => total + pick(row), 0);
 
   const realised = rows.filter(row => row.realised);
   const costedRealised = realised.filter(row => row.wholesaleComplete);
   const pendingCollection = rows.filter(row => row.pendingCollection);
   const refunded = rows.filter(row => row.refunded || row.partialRefund);
   const refundPending = rows.filter(row => row.refundPending);
-  const awaiting = mine.filter(order => !order.payment.paidAt && order.payment.status === 'sent' && !order.cancellation && inRange(londonDay(order.date)));
   const ageDays = (row: FinanceRow) => (now.getTime() - new Date(row.paidAt!).getTime()) / 86_400_000;
 
   return {
@@ -83,19 +122,19 @@ export function sandboxFinanceReport(input: {
       refundedPatientPence: sum(refunded, row => row.refundAmountPence ?? 0),
       refundPendingCount: refundPending.length,
       refundPendingPatientPence: sum(refundPending, row => row.patientRevenuePence),
-      patientRevenuePence: revenue,
-      revenuePence: revenue,
-      grossProfitPence: grossProfit,
-      marginPercent: costedRevenue > 0 ? Math.round((grossProfit / costedRevenue) * 1000) / 10 : null,
-      averageRevenuePerPatientPence: payingPatients ? Math.round(payingNets.reduce((total, net) => total + net, 0) / payingPatients) : 0,
-      averageGrossProfitPerPatientPence: costedPatients ? Math.round(grossProfit / costedPatients) : 0,
-      averageItemPricePence: packs ? Math.round(medicineRevenue / packs) : 0,
-      averageGrossProfitPerItemPence: costedPacks ? Math.round(grossProfit / costedPacks) : 0,
-      packCount: packs,
-      medicineRevenuePence: medicineRevenue,
-      awaitingPaymentCount: awaiting.length,
-      awaitingPaymentValuePence: awaiting.reduce((total, order) => total + pence(order.payment.amount), 0),
-      refundsIssuedPence: refundPence,
+      patientRevenuePence: headline.revenuePence,
+      revenuePence: headline.revenuePence,
+      grossProfitPence: headline.grossProfitPence,
+      marginPercent: headline.marginPercent,
+      averageRevenuePerPatientPence: headline.averageRevenuePerPatientPence,
+      averageGrossProfitPerPatientPence: headline.averageGrossProfitPerPatientPence,
+      averageItemPricePence: headline.averageItemPricePence,
+      averageGrossProfitPerItemPence: headline.averageGrossProfitPerItemPence,
+      packCount: headline.packCount,
+      medicineRevenuePence: headline.medicineRevenuePence,
+      awaitingPaymentCount: headline.awaitingPaymentCount,
+      awaitingPaymentValuePence: headline.awaitingPaymentValuePence,
+      refundsIssuedPence: headline.refundPence,
       productRevenuePence: sum(realised, row => row.productRevenuePence),
       dispensingFeesPence: sum(realised, row => row.dispensingFeePence),
       pharmacyDeliveryFeesPence: sum(realised, row => row.pharmacyDeliveryPence),

@@ -4,8 +4,8 @@ import { useApp } from '../context/AppContext';
 import { getPharmacyOverview } from '../shared/api';
 import type { PharmacyOverview as PharmacyOverviewContract } from '../shared/contracts';
 import { isLocalPortalPreview } from '../dev/localPortalPreview';
-import { pharmacyWorkspaceStatusLabel, sandboxOverviewForOrganisation, usesSandboxDummyPack } from '../training/workspace';
-import { demoPatientCensus } from '../utils/patientCensus';
+import { pharmacyWorkspaceStatusLabel, usesSandboxDummyPack } from '../training/workspace';
+import { sandboxOverview as buildSandboxOverview } from '../utils/sandboxOverview';
 
 type PriorityItem = PharmacyOverviewContract['priorityItems'][number];
 type PriorityKind = PriorityItem['kind'];
@@ -167,7 +167,8 @@ function MonthGlance({
 
 export default function PharmacyOverview() {
   const { state, dispatch } = useApp();
-  const [overview, setOverview] = useState<PharmacyOverviewContract | null>(null);
+  const [liveOverview, setOverview] = useState<PharmacyOverviewContract | null>(null);
+  const [demoAsOf, setDemoAsOf] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const organisation = state.organisations.find(org => org.id === state.currentOrganisationId) ?? state.organisations[0];
@@ -178,15 +179,11 @@ export default function PharmacyOverview() {
     setError(null);
     try {
       if (sandboxOverview && organisation) {
-        setOverview(sandboxOverviewForOrganisation(organisation));
+        setDemoAsOf(Date.now());
         return;
       }
       setOverview(await getPharmacyOverview());
     } catch (loadError) {
-      if (sandboxOverview && organisation) {
-        setOverview(sandboxOverviewForOrganisation(organisation));
-        return;
-      }
       setError(loadError instanceof Error ? loadError.message : 'The operational overview is unavailable.');
     } finally {
       setRefreshing(false);
@@ -195,14 +192,19 @@ export default function PharmacyOverview() {
 
   useEffect(() => { void load(); }, [load]);
 
-  // Demo data has no server census, so its Referred and Active counts come from the demo
-  // patients themselves; worked out here, not in load(), so a live account never refetches for it.
-  const demoCensus = useMemo(() => (sandboxOverview && organisation
-    ? demoPatientCensus(
-      state.crm.filter(patient => patient.organisationId === organisation.id),
-      state.orders.filter(order => order.organisationId === organisation.id),
-    )
-    : null), [organisation, sandboxOverview, state.crm, state.orders]);
+  // Demo data has no server, so its Overview is worked out from the demo patients and
+  // orders on the server's rules: every figure matches Orders, Patients and Financials,
+  // and moves as staff work the demo orders. A live account never recomputes it.
+  const demoOverview = useMemo(() => (sandboxOverview && organisation
+    ? buildSandboxOverview({
+      organisation,
+      patients: state.crm,
+      orders: state.orders,
+      enquiries: state.enquiries.filter(enquiry => enquiry.organisationId === organisation.id),
+      now: new Date(demoAsOf),
+    })
+    : null), [demoAsOf, organisation, sandboxOverview, state.crm, state.enquiries, state.orders]);
+  const overview = demoOverview ?? liveOverview;
 
   const openPatientList = (status: 'referred' | 'active') => {
     dispatch({ type: 'SET_NAVIGATION_TARGET', target: { kind: 'patient-list', status } });
@@ -323,7 +325,7 @@ export default function PharmacyOverview() {
       )}
 
       {overview.finance ? (
-        <MonthGlance finance={overview.finance} census={demoCensus ?? overview.patientCensus} onOpenPatients={openPatientList} onOpenFinance={() => openScreen('finance')} />
+        <MonthGlance finance={overview.finance} census={overview.patientCensus} onOpenPatients={openPatientList} onOpenFinance={() => openScreen('finance')} />
       ) : (
         <section className="card overview-finance" aria-labelledby="overview-finance-title">
           <div className="section-heading"><div><h2 id="overview-finance-title"><Coins size={18} aria-hidden="true" /> This month at a glance</h2></div></div>

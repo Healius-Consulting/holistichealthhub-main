@@ -75,7 +75,8 @@ export function optionalChargeVisible(pence: number | null | undefined) {
  */
 export function formatPounds(value: number | null | undefined) {
   if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
-  return `£${value.toFixed(2)}`;
+  // Thousands separated, so a month's revenue reads £1,105.00 as it does on the Overview.
+  return `£${value.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 type QuotePatientLine = {

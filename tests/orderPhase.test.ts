@@ -18,7 +18,11 @@ const demo = (id: number) => {
 };
 
 test('every demo order lands on the phase its board card describes', () => {
-  const kinds = Object.fromEntries(workspace.orders.map(order => [order.orderNumber, phaseOf(order).kind]));
+  const board = workspace.orders.filter(order => order.id <= 112);
+  const history = workspace.orders.filter(order => order.id > 112);
+  assert.ok(history.length > 0);
+  assert.equal(history.every(order => phaseOf(order).kind === 'collected'), true, 'past repeats are all collected');
+  const kinds = Object.fromEntries(board.map(order => [order.orderNumber, phaseOf(order).kind]));
   assert.deepEqual(kinds, {
     'SBX-101': 'take-payment',
     'SBX-102': 'curaleaf-check',

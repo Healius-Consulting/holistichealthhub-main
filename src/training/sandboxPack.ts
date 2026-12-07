@@ -13,6 +13,7 @@ import type {
   PortalPendingEnquiryRecord,
 } from '../shared/contracts';
 import { mapPortalEnquiryRecord, mapPortalPatientRecord } from '../utils/pharmacyPatientDirectory.ts';
+import { sandboxOverview } from '../utils/sandboxOverview.ts';
 
 export const TRAINING_REFERRAL_SOURCE = 'training_sandbox';
 
@@ -27,14 +28,44 @@ export const TRAINING_PRODUCT = {
   supplierState: 'ACTIVE',
 } as const;
 
+/**
+ * The demo medicines: a flower, an oil and a vape cartridge, so orders show more than one
+ * line and the parcel check lists what really arrives. Generic names, demo prices.
+ */
+export const TRAINING_PRODUCTS = {
+  flower: TRAINING_PRODUCT,
+  oil: {
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab1',
+    formulaId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab2',
+    name: 'Curaleaf oil 30ml',
+    packSize: 30,
+    retail: 120,
+    cost: 62,
+    supplierState: 'ACTIVE',
+  },
+  vape: {
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaac1',
+    formulaId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaac2',
+    name: 'Curaleaf vape cartridge 1g',
+    packSize: 1,
+    retail: 60,
+    cost: 31,
+    supplierState: 'ACTIVE',
+  },
+} as const;
+
+type ProductKey = keyof typeof TRAINING_PRODUCTS;
+type DemoLine = [ProductKey, number?];
+
 export const TRAINING_PRESCRIBER = {
   id: 'sandbox-prescriber',
   name: 'Clinic prescriber',
   gmcNumber: '',
 } as const;
 
-const PATIENT_PENCE = Math.round(TRAINING_PRODUCT.retail * 100);
-const WHOLESALE_PENCE = Math.round(TRAINING_PRODUCT.cost * 100);
+const DAY = 24 * 60 * 60 * 1000;
+/** Live marks a patient inactive once 56 days pass with no payment. */
+const INACTIVE_AFTER_DAYS = 56;
 
 type PatientSlug =
   | 'casey'
@@ -49,74 +80,109 @@ type PatientSlug =
   | 'sage'
   | 'quinn'
   | 'blair'
-  | 'ellis';
+  | 'ellis'
+  | 'jordan';
 
+/**
+ * The demo people. Contact details are realistic in shape but can never reach anyone:
+ * mobiles are in Ofcom's drama range (07700 900xxx) and email is example.com. Record ids
+ * carry a number, not a name, so a patient's name never appears in a URL.
+ */
 const PATIENT_DIRECTORY: Record<PatientSlug, {
+  ref: string;
   firstName: string;
   surname: string;
-  mobile: string;
   dob: string;
+  street: string;
   postcode: string;
-  condition: string;
-  status: PortalPatientRecord['status'];
+  conditions: string[];
+  heardAbout: string;
+  marketingConsent: boolean;
+  /** Days before today that HHH referred them to the pharmacy. */
+  referredDaysAgo: number;
 }> = {
-  casey: { firstName: 'Casey', surname: 'Reed', mobile: '00000 000 001', dob: '1991-04-12', postcode: 'XX0 0AA', condition: 'Chronic pain', status: 'referred' },
-  jamie: { firstName: 'Jamie', surname: 'Cole', mobile: '00000 000 002', dob: '1986-09-03', postcode: 'XX0 0BB', condition: 'Anxiety', status: 'referred' },
-  riley: { firstName: 'Riley', surname: 'Shah', mobile: '00000 000 004', dob: '1994-11-18', postcode: 'XX0 0DD', condition: 'Insomnia', status: 'referred' },
-  avery: { firstName: 'Avery', surname: 'Quinn', mobile: '00000 000 005', dob: '1983-06-09', postcode: 'XX0 0EE', condition: 'Chronic pain', status: 'referred' },
-  taylor: { firstName: 'Taylor', surname: 'West', mobile: '00000 000 006', dob: '1975-02-28', postcode: 'XX0 0FF', condition: 'MS', status: 'referred' },
-  rowan: { firstName: 'Rowan', surname: 'Hale', mobile: '00000 000 007', dob: '1988-07-14', postcode: 'XX0 0GG', condition: 'Chronic pain', status: 'referred' },
-  harper: { firstName: 'Harper', surname: 'Lane', mobile: '00000 000 012', dob: '1993-10-08', postcode: 'XX0 0MM', condition: 'Anxiety', status: 'referred' },
-  morgan: { firstName: 'Morgan', surname: 'Blake', mobile: '00000 000 003', dob: '1978-01-22', postcode: 'XX0 0CC', condition: 'Chronic pain', status: 'active' },
-  drew: { firstName: 'Drew', surname: 'Patel', mobile: '00000 000 008', dob: '1972-03-05', postcode: 'XX0 0HH', condition: 'Anxiety', status: 'referred' },
-  sage: { firstName: 'Sage', surname: 'Nguyen', mobile: '00000 000 009', dob: '1990-12-01', postcode: 'XX0 0JJ', condition: 'Insomnia', status: 'referred' },
-  quinn: { firstName: 'Quinn', surname: 'Fraser', mobile: '00000 000 010', dob: '1981-08-19', postcode: 'XX0 0KK', condition: 'Chronic pain', status: 'referred' },
-  blair: { firstName: 'Blair', surname: 'Ortiz', mobile: '00000 000 011', dob: '1977-05-27', postcode: 'XX0 0LL', condition: 'MS', status: 'referred' },
-  ellis: { firstName: 'Ellis', surname: 'Brook', mobile: '00000 000 013', dob: '1984-01-30', postcode: 'XX0 0NN', condition: 'Chronic pain', status: 'referred' },
+  morgan: { ref: 'p01', firstName: 'Morgan', surname: 'Blake', dob: '1978-01-22', street: '14 Larch Avenue, Leeds', postcode: 'LS6 2QT', conditions: ['Chronic pain', 'Insomnia'], heardAbout: 'From my GP', marketingConsent: true, referredDaysAgo: 140 },
+  taylor: { ref: 'p02', firstName: 'Taylor', surname: 'West', dob: '1975-02-28', street: 'Flat 3, 22 Moor Road, Leeds', postcode: 'LS10 2JF', conditions: ['Multiple sclerosis'], heardAbout: 'From my clinic', marketingConsent: false, referredDaysAgo: 100 },
+  rowan: { ref: 'p03', firstName: 'Rowan', surname: 'Hale', dob: '1988-07-14', street: '7 Birch Close, Horsforth', postcode: 'LS18 4PL', conditions: ['Chronic pain'], heardAbout: 'Online search', marketingConsent: true, referredDaysAgo: 80 },
+  quinn: { ref: 'p04', firstName: 'Quinn', surname: 'Fraser', dob: '1981-08-19', street: '31 Church Lane, Pudsey', postcode: 'LS28 7RB', conditions: ['Chronic pain', 'Anxiety'], heardAbout: 'Friend or family', marketingConsent: false, referredDaysAgo: 65 },
+  blair: { ref: 'p05', firstName: 'Blair', surname: 'Ortiz', dob: '1977-05-27', street: '9 Station Terrace, Leeds', postcode: 'LS13 1DX', conditions: ['Multiple sclerosis'], heardAbout: 'From my clinic', marketingConsent: true, referredDaysAgo: 97 },
+  avery: { ref: 'p06', firstName: 'Avery', surname: 'Quinn', dob: '1983-06-09', street: '56 Oakwood Grove, Leeds', postcode: 'LS8 2PU', conditions: ['Chronic pain'], heardAbout: 'Pharmacy QR link', marketingConsent: true, referredDaysAgo: 40 },
+  sage: { ref: 'p07', firstName: 'Sage', surname: 'Nguyen', dob: '1990-12-01', street: '12 Victoria Street, Leeds', postcode: 'LS7 4AA', conditions: ['Insomnia'], heardAbout: 'Online search', marketingConsent: false, referredDaysAgo: 6 },
+  harper: { ref: 'p08', firstName: 'Harper', surname: 'Lane', dob: '1993-10-08', street: '4 Mill Court, Leeds', postcode: 'LS11 5QR', conditions: ['Anxiety'], heardAbout: 'Social media', marketingConsent: true, referredDaysAgo: 66 },
+  drew: { ref: 'p09', firstName: 'Drew', surname: 'Patel', dob: '1972-03-05', street: '88 Kirkstall Road, Leeds', postcode: 'LS4 2BT', conditions: ['Anxiety', 'Insomnia'], heardAbout: 'From my GP', marketingConsent: false, referredDaysAgo: 4 },
+  riley: { ref: 'p10', firstName: 'Riley', surname: 'Shah', dob: '1994-11-18', street: '15 Park View, Leeds', postcode: 'LS12 3DN', conditions: ['Insomnia'], heardAbout: 'Pharmacy QR link', marketingConsent: true, referredDaysAgo: 95 },
+  ellis: { ref: 'p11', firstName: 'Ellis', surname: 'Brook', dob: '1984-01-30', street: '2 Grange Mews, Leeds', postcode: 'LS17 6HL', conditions: ['Chronic pain'], heardAbout: 'Friend or family', marketingConsent: false, referredDaysAgo: 34 },
+  jamie: { ref: 'p12', firstName: 'Jamie', surname: 'Cole', dob: '1986-09-03', street: '27 Hawthorn Road, Leeds', postcode: 'LS7 2NB', conditions: ['Anxiety'], heardAbout: 'Pharmacy QR link', marketingConsent: true, referredDaysAgo: 2 },
+  casey: { ref: 'p13', firstName: 'Casey', surname: 'Reed', dob: '1991-04-12', street: '41 Beech Walk, Leeds', postcode: 'LS9 6QS', conditions: ['Chronic pain'], heardAbout: 'Online search', marketingConsent: false, referredDaysAgo: 1 },
+  jordan: { ref: 'p14', firstName: 'Jordan', surname: 'Mercer', dob: '1969-09-15', street: '6 Ashfield Crescent, Otley', postcode: 'LS21 1AJ', conditions: ['Chronic pain'], heardAbout: 'From my GP', marketingConsent: false, referredDaysAgo: 200 },
 };
 
+const PATIENT_SLUGS = Object.keys(PATIENT_DIRECTORY) as PatientSlug[];
+
 export function sandboxPatientId(organisationId: string, slug: PatientSlug) {
-  return `training-${organisationId}-${slug}`;
+  return `training-${organisationId}-${PATIENT_DIRECTORY[slug].ref}`;
 }
 
 function daysAgo(days: number, now: Date) {
-  return new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+  return new Date(now.getTime() - days * DAY);
 }
 
-function packItem(qty = 1): LineItem {
+/**
+ * A pharmacy-hours clock time some days back, so the activity log reads like a working
+ * week rather than everything happening at the minute the demo opened.
+ */
+function at(now: Date, days: number, time: string) {
+  const [hours, minutes] = time.split(':').map(Number) as [number, number];
+  const value = daysAgo(days, now);
+  value.setHours(hours, minutes, 0, 0);
+  return value.getTime() > now.getTime() ? new Date(now.getTime() - 10 * 60 * 1000) : value;
+}
+
+function later(value: Date, minutes: number) {
+  return new Date(value.getTime() + minutes * 60 * 1000);
+}
+
+function lineItem([key, qty = 1]: DemoLine): LineItem {
+  const product = TRAINING_PRODUCTS[key];
   return {
-    productId: TRAINING_PRODUCT.id,
-    formulaId: TRAINING_PRODUCT.formulaId,
-    name: TRAINING_PRODUCT.name,
+    productId: product.id,
+    formulaId: product.formulaId,
+    name: product.name,
     qty,
-    unitsNeededCount: TRAINING_PRODUCT.packSize * qty,
+    unitsNeededCount: product.packSize * qty,
     // Per-pack prices: the app multiplies by qty (lineRevenue), so a 2-pack line is £170, not £340.
-    cost: TRAINING_PRODUCT.cost,
-    retail: TRAINING_PRODUCT.retail,
+    cost: product.cost,
+    retail: product.retail,
   };
 }
 
-function fulfilment(partial: Pick<PrescriptionFulfilmentLine, 'ordered' | 'allocated' | 'shipped' | 'received' | 'collected'> & Partial<PrescriptionFulfilmentLine>): PrescriptionFulfilmentLine {
-  const remaining = Math.max(0, partial.ordered - Math.max(partial.shipped, partial.allocated));
+function linesTotal(lines: DemoLine[]) {
+  return lines.reduce((total, [key, qty = 1]) => total + TRAINING_PRODUCTS[key].retail * qty, 0);
+}
+
+type PackCounts = Pick<PrescriptionFulfilmentLine, 'ordered' | 'allocated' | 'shipped' | 'received' | 'collected'>;
+
+function fulfilment(productId: string, counts: PackCounts): PrescriptionFulfilmentLine {
+  const remaining = Math.max(0, counts.ordered - Math.max(counts.shipped, counts.allocated));
   return {
-    productId: TRAINING_PRODUCT.id,
-    requested: partial.ordered,
-    sent: partial.shipped,
-    supplierReportedOrdered: partial.ordered,
-    remaining: partial.remaining ?? remaining,
+    productId,
+    requested: counts.ordered,
+    sent: counts.shipped,
+    supplierReportedOrdered: counts.ordered,
+    remaining,
     returned: 0,
     backordered: false,
     quantityMismatch: false,
     cancelledRemainder: 0,
     remainingExpected: remaining,
-    ...partial,
+    ...counts,
   };
 }
 
 function sandboxEnquiry(organisationId: string, now: Date): PortalPendingEnquiryRecord {
   return {
-    id: `training-enquiry-${organisationId}-alex`,
-    submittedAt: daysAgo(1, now).toISOString(),
+    id: `training-enquiry-${organisationId}-e01`,
+    submittedAt: at(now, 1, '19:12').toISOString(),
     caseReference: 'SBX-ENQ-01',
     displayStatus: 'New enquiry',
     opened: false,
@@ -124,9 +190,9 @@ function sandboxEnquiry(organisationId: string, now: Date): PortalPendingEnquiry
     firstName: 'Alex',
     surname: 'Hart',
     dob: '1989-08-23',
-    email: 'alex.hart@invalid.example',
-    mobile: '00000 000 020',
-    postcode: 'XX0 0UU',
+    email: 'alex.hart@example.com',
+    mobile: '07700 900120',
+    postcode: 'LS7 3PD',
     conditions: ['Chronic pain'],
     primaryCondition: 'Chronic pain',
     triedTwoTreatments: true,
@@ -135,25 +201,44 @@ function sandboxEnquiry(organisationId: string, now: Date): PortalPendingEnquiry
   };
 }
 
-function sandboxPatients(organisationId: string, now: Date): PortalPatientRecord[] {
-  const createdAt = daysAgo(21, now).toISOString();
-  return (Object.entries(PATIENT_DIRECTORY) as Array<[PatientSlug, typeof PATIENT_DIRECTORY[PatientSlug]]>).map(([slug, person]) => ({
-    id: sandboxPatientId(organisationId, slug),
-    organisationId,
-    firstName: person.firstName,
-    surname: person.surname,
-    dob: person.dob,
-    email: `${slug.replaceAll('-', '.')}@invalid.example`,
-    mobile: person.mobile,
-    address: '',
-    postcode: person.postcode,
-    status: person.status,
-    conditions: [person.condition],
-    primaryCondition: person.condition,
-    referralSource: TRAINING_REFERRAL_SOURCE,
-    createdAt,
-    updatedAt: createdAt,
-  }));
+/**
+ * Status follows the live rules: a patient is referred until their first order is placed
+ * with Curaleaf, then active, and inactive once 56 days pass with no payment.
+ */
+function liveStatus(patientId: string, orders: PatientOrder[], now: Date): PortalPatientRecord['status'] {
+  const own = orders.filter(order => order.patientId === patientId);
+  if (!own.some(order => order.prescriptions.some(rx => rx.placed))) return 'referred';
+  const lastPaid = Math.max(...own.map(order => (order.payment.paidAt ? new Date(order.payment.paidAt).getTime() : 0)));
+  return now.getTime() - lastPaid > INACTIVE_AFTER_DAYS * DAY ? 'inactive' : 'active';
+}
+
+function sandboxPatients(organisationId: string, orders: PatientOrder[], now: Date): PortalPatientRecord[] {
+  return PATIENT_SLUGS.map((slug, index) => {
+    const person = PATIENT_DIRECTORY[slug];
+    const id = sandboxPatientId(organisationId, slug);
+    const referredAt = at(now, person.referredDaysAgo, `${String(9 + (index % 8)).padStart(2, '0')}:${String((index * 7) % 60).padStart(2, '0')}`).toISOString();
+    return {
+      id,
+      organisationId,
+      firstName: person.firstName,
+      surname: person.surname,
+      dob: person.dob,
+      email: `${person.firstName}.${person.surname}@example.com`.toLowerCase(),
+      mobile: `07700 900${String(101 + index).padStart(3, '0')}`,
+      address: person.street,
+      postcode: person.postcode,
+      status: liveStatus(id, orders, now),
+      conditions: person.conditions,
+      primaryCondition: person.conditions[0]!,
+      referralSource: TRAINING_REFERRAL_SOURCE,
+      marketingConsent: person.marketingConsent,
+      triedTwoTreatments: true,
+      psychiatricExclusion: false,
+      heardAbout: person.heardAbout,
+      createdAt: referredAt,
+      updatedAt: referredAt,
+    };
+  });
 }
 
 function quote(patientPackPrice: string, wholesalePackPrice: string, inStock = true): CuraleafQuote {
@@ -171,19 +256,16 @@ function quote(patientPackPrice: string, wholesalePackPrice: string, inStock = t
   };
 }
 
-function rx(
-  id: number,
-  status: Prescription['status'],
-  extras: Partial<Prescription> = {},
-): Prescription {
+function rx(id: number, status: Prescription['status'], lines: DemoLine[], issuedAt: Date, extras: Partial<Prescription> = {}): Prescription {
   return {
     id,
     entryMode: 'clinic',
     prescriber: TRAINING_PRESCRIBER.name,
     prescriberId: TRAINING_PRESCRIBER.id,
+    issueDate: daysAgo(2, issuedAt).toISOString().slice(0, 10),
     copyFileName: 'Prescription copy.pdf',
     fileId: `training-file-${id}`,
-    items: [packItem()],
+    items: lines.map(lineItem),
     placed: false,
     purchaseOrderId: null,
     status,
@@ -194,112 +276,142 @@ function rx(
   };
 }
 
+type Progress = 'allocated' | 'shipped' | 'received' | 'collected';
+const PROGRESS_ORDER: Progress[] = ['allocated', 'shipped', 'received', 'collected'];
+
+/**
+ * A prescription Curaleaf has accepted, with its pack counts and the times each step
+ * happened. `progress` moves every line on together; `counts` overrides that for one line.
+ */
 function placedRx(
   id: number,
   status: Prescription['status'],
-  progress: { ordered?: number; allocated?: number; shipped?: number; received?: number; collected?: number },
-  extras: Partial<Prescription> = {},
-  now: Date,
+  lines: DemoLine[],
+  progress: Progress,
+  times: { placed: Date; shipped?: Date; received?: Date; ready?: Date },
+  extras: Partial<Prescription> & { counts?: PackCounts } = {},
 ): Prescription {
-  const ordered = progress.ordered ?? 1;
-  return rx(id, status, {
-    items: [packItem(ordered)],
+  const { counts, ...rest } = extras;
+  const reached = (step: Progress) => PROGRESS_ORDER.indexOf(progress) >= PROGRESS_ORDER.indexOf(step);
+  const items = lines.map(lineItem);
+  const perLine = items.map(item => counts ?? {
+    ordered: item.qty,
+    allocated: item.qty,
+    shipped: reached('shipped') ? item.qty : 0,
+    received: reached('received') ? item.qty : 0,
+    collected: reached('collected') ? item.qty : 0,
+  });
+  const ordered = perLine.reduce((total, line) => total + line.ordered, 0);
+  const allocated = perLine.reduce((total, line) => total + line.allocated, 0);
+  const shipped = perLine.reduce((total, line) => total + line.shipped, 0);
+  return rx(id, status, lines, times.placed, {
     placed: true,
-    placedAt: daysAgo(4, now),
+    placedAt: times.placed,
     purchaseOrderId: `PO-SBX-${id}`,
-    purchaseOrderState: (progress.allocated ?? ordered) >= ordered ? 'FULLY_ALLOCATED' : 'PROCESSING',
-    dispatchStatus: (progress.shipped ?? 0) === 0 ? 'not_dispatched' : (progress.shipped ?? 0) < ordered ? 'partial' : 'complete',
-    receivedItems: (progress.received ?? 0) > 0 ? [{ productId: TRAINING_PRODUCT.id, quantityReceived: progress.received ?? 0 }] : undefined,
-    goodsInAt: (progress.received ?? 0) > 0 ? daysAgo(1, now) : undefined,
-    readyAt: status === 'ready' || status === 'collected' ? daysAgo(1, now) : undefined,
-    fulfilmentLines: [fulfilment({
-      ordered,
-      allocated: progress.allocated ?? ordered,
-      shipped: progress.shipped ?? 0,
-      received: progress.received ?? 0,
-      collected: progress.collected ?? 0,
-    })],
-    ...extras,
+    purchaseOrderState: allocated >= ordered ? 'FULLY_ALLOCATED' : 'PROCESSING',
+    curaleafPrescriptionState: 'ACTIVE',
+    dispatchStatus: shipped === 0 ? 'not_dispatched' : shipped < ordered ? 'partial' : 'complete',
+    latestShipmentAt: shipped > 0 && times.shipped ? times.shipped.toISOString() : null,
+    receivedItems: perLine.some(line => line.received > 0)
+      ? items.map((item, index) => ({ productId: item.productId, quantityReceived: perLine[index]!.received }))
+      : undefined,
+    goodsInAt: perLine.some(line => line.received > 0) ? times.received ?? null : undefined,
+    readyAt: status === 'ready' || status === 'collected' ? times.ready ?? times.received ?? null : undefined,
+    fulfilmentLines: items.map((item, index) => fulfilment(item.productId, perLine[index]!)),
+    ...rest,
   });
 }
 
-function payment(
-  id: number,
-  now: Date,
-  kind: 'awaiting' | 'paid',
-  days: number,
-  note: string,
-  amount: number = TRAINING_PRODUCT.retail,
-): PatientOrder['payment'] {
-  const sent = daysAgo(days, now);
+type Payment = PatientOrder['payment'];
+
+function paid(id: number, takenAt: Date, amount: number, note: string, tender: Payment['manualTender'] = 'epos-card'): Payment {
   return {
-    status: kind === 'paid' ? 'paid' : 'sent',
+    status: 'paid',
     route: 'pharmacy',
     amount,
     ref: `TILL-SBX-${id}`,
-    sentAt: sent,
-    paidAt: kind === 'paid' ? sent : null,
-    manualTender: 'epos-card',
+    sentAt: takenAt,
+    paidAt: takenAt,
+    manualTender: tender,
     manualReference: `TILL-SBX-${id}`,
     manualNotes: note,
     manualRecordedBy: null,
   };
 }
 
-function order(
-  organisationId: string,
-  patients: Record<PatientSlug, CRMPatient>,
-  now: Date,
-  id: number,
-  slug: PatientSlug,
-  days: number,
-  pay: PatientOrder['payment'],
-  prescriptions: Prescription[],
-  extras: Partial<PatientOrder> = {},
-): PatientOrder {
+function requested(id: number, sentAt: Date, amount: number, note: string): Payment {
+  return { ...paid(id, sentAt, amount, note), status: 'sent', paidAt: null };
+}
+
+type OrderContext = { organisationId: string; patients: Record<PatientSlug, string>; now: Date };
+
+function order(ctx: OrderContext, id: number, slug: PatientSlug, createdAt: Date, payment: Payment, prescriptions: Prescription[], extras: Partial<PatientOrder> = {}): PatientOrder {
   return {
     id,
     backendId: `sandbox-order-${id}`,
     orderNumber: `SBX-${id}`,
-    organisationId,
-    patientId: patients[slug].id,
-    date: daysAgo(days, now),
+    organisationId: ctx.organisationId,
+    patientId: ctx.patients[slug],
+    date: createdAt,
     dispensingFee: 0,
     pharmacyDelivery: 0,
     pharmacyDeliveryAllowed: false,
     paymentRoute: 'manual',
-    payment: pay,
+    payment,
     prescriptions,
     ...extras,
   };
 }
 
-function sandboxOrders(organisationId: string, patients: Record<PatientSlug, CRMPatient>, now: Date): PatientOrder[] {
-  const splitAmount = TRAINING_PRODUCT.retail * 2;
-  return [
-    order(organisationId, patients, now, 101, 'jamie', 1, payment(101, now, 'awaiting', 1, 'Payment requested. Not yet received.'), [
-      rx(1011, 'draft'),
+/**
+ * A collected repeat from earlier months: paid at the counter, sent to Curaleaf a few
+ * minutes later, delivered within the week and collected soon after.
+ */
+function collectedOrder(ctx: OrderContext, id: number, slug: PatientSlug, days: number, time: string, lines: DemoLine[], tender: Payment['manualTender'] = 'epos-card'): PatientOrder {
+  const created = at(ctx.now, days, time);
+  const takenAt = later(created, 6);
+  const placed = later(takenAt, 4);
+  return order(ctx, id, slug, created, paid(id, takenAt, linesTotal(lines), 'Repeat prescription. Collected.', tender), [
+    placedRx(id * 10 + 1, 'collected', lines, 'collected', {
+      placed,
+      shipped: at(ctx.now, days - 2, '15:20'),
+      received: at(ctx.now, days - 3, '09:35'),
+      ready: at(ctx.now, days - 3, '09:40'),
+    }),
+  ], { curaleafApprovedAt: at(ctx.now, days - 1, '10:05') });
+}
+
+function sandboxOrders(organisationId: string, now: Date): PatientOrder[] {
+  const patients = Object.fromEntries(PATIENT_SLUGS.map(slug => [slug, sandboxPatientId(organisationId, slug)])) as Record<PatientSlug, string>;
+  const ctx: OrderContext = { organisationId, patients, now };
+  const flower = TRAINING_PRODUCT.retail;
+  const tick = (days: number, time: string, minutes = 0) => later(at(now, days, time), minutes);
+
+  // Today's board: one order in every lane the tour points at.
+  const current: PatientOrder[] = [
+    order(ctx, 101, 'jamie', tick(1, '09:05'), requested(101, tick(1, '09:05', 3), flower, 'Payment requested. Not yet received.'), [
+      rx(1011, 'draft', [['flower']], tick(1, '09:05')),
     ]),
-    order(organisationId, patients, now, 102, 'riley', 2, payment(102, now, 'paid', 2, 'Paid. Waiting for Curaleaf prescription check.'), [
-      rx(1021, 'awaiting-approval', { curaleafPrescriptionState: 'PENDING' }),
+    order(ctx, 102, 'riley', tick(2, '11:05'), paid(102, tick(2, '11:05', 5), TRAINING_PRODUCTS.oil.retail, 'Paid. Waiting for Curaleaf prescription check.'), [
+      rx(1021, 'awaiting-approval', [['oil']], tick(2, '11:05'), { curaleafPrescriptionState: 'PENDING' }),
     ]),
-    order(organisationId, patients, now, 103, 'avery', 5, payment(103, now, 'paid', 5, 'Purchase order dispatched. Packs not yet received.'), [
-      placedRx(1031, 'dispatched', { shipped: 1, received: 0 }, {}, now),
-    ]),
-    order(organisationId, patients, now, 104, 'taylor', 6, payment(104, now, 'paid', 6, 'Goods-in recorded. Waiting for the patient.'), [
-      placedRx(1041, 'received', { shipped: 1, received: 1 }, {}, now),
-    ]),
-    order(organisationId, patients, now, 105, 'rowan', 8, payment(105, now, 'paid', 8, 'Ready for collection.'), [
-      placedRx(1051, 'ready', { shipped: 1, received: 1 }, {}, now),
-    ]),
-    order(organisationId, patients, now, 106, 'harper', 3, payment(106, now, 'paid', 3, 'Purchase order allocated. Curaleaf is preparing the packs.'), [
-      placedRx(1061, 'processing', { allocated: 1, shipped: 0 }, {}, now),
-    ]),
-    order(organisationId, patients, now, 107, 'morgan', 14, payment(107, now, 'paid', 14, 'Collected. First collection for this patient.'), [
-      placedRx(1071, 'collected', { shipped: 1, received: 1, collected: 1 }, {}, now),
-    ]),
-    order(organisationId, patients, now, 108, 'drew', 1, payment(108, now, 'paid', 1, 'Paid basket held for a patient-price change.'), [
-      rx(1081, 'awaiting-approval'),
+    order(ctx, 103, 'avery', tick(5, '10:20'), paid(103, tick(5, '10:20', 6), linesTotal([['flower'], ['vape']]), 'Purchase order dispatched. Packs not yet received.'), [
+      placedRx(1031, 'dispatched', [['flower'], ['vape']], 'shipped', { placed: tick(5, '10:20', 11), shipped: tick(2, '15:40') }),
+    ], { curaleafApprovedAt: tick(4, '09:15') }),
+    order(ctx, 104, 'taylor', tick(6, '09:48'), paid(104, tick(6, '09:48', 7), linesTotal([['vape', 2]]), 'Goods-in recorded. Waiting for the patient.'), [
+      placedRx(1041, 'received', [['vape', 2]], 'received', { placed: tick(6, '09:48', 14), shipped: tick(3, '14:55'), received: tick(1, '09:30') }),
+    ], { curaleafApprovedAt: tick(5, '10:40') }),
+    order(ctx, 105, 'rowan', tick(16, '14:10'), paid(105, tick(16, '14:10', 8), TRAINING_PRODUCTS.oil.retail, 'Ready for collection. Patient reminded by phone.', 'cash'), [
+      placedRx(1051, 'ready', [['oil']], 'received', { placed: tick(16, '14:10', 15), shipped: tick(14, '16:05'), received: tick(12, '10:05'), ready: tick(12, '10:06') }),
+    ], { curaleafApprovedAt: tick(15, '09:20') }),
+    order(ctx, 106, 'harper', tick(3, '12:30'), paid(106, tick(3, '12:30', 4), flower, 'Purchase order allocated. Curaleaf is preparing the packs.'), [
+      placedRx(1061, 'processing', [['flower']], 'allocated', { placed: tick(3, '12:30', 10) }),
+    ], { curaleafApprovedAt: tick(2, '09:50') }),
+    order(ctx, 107, 'morgan', tick(14, '11:15'), paid(107, tick(14, '11:15', 5), flower * 2, 'Collected. Monthly repeat.'), [
+      placedRx(1071, 'collected', [['flower', 2]], 'collected', { placed: tick(14, '11:15', 9), shipped: tick(12, '15:30'), received: tick(11, '09:40'), ready: tick(11, '09:45') }),
+    ], { curaleafApprovedAt: tick(13, '10:10') }),
+    order(ctx, 108, 'drew', tick(1, '10:02'), paid(108, tick(1, '10:02', 4), flower, 'Paid basket held for a patient-price change.'), [
+      rx(1081, 'awaiting-approval', [['flower']], tick(1, '10:02')),
     ], {
       quoteReview: {
         status: 'required',
@@ -313,15 +425,15 @@ function sandboxOrders(organisationId: string, patients: Record<PatientSlug, CRM
           previous: '8500',
           latest: '9500',
         }],
-        checkedAt: daysAgo(1, now).toISOString(),
+        checkedAt: tick(1, '10:07').toISOString(),
         patientDeltaPence: 1000,
       },
     }),
-    order(organisationId, patients, now, 109, 'sage', 3, payment(109, now, 'paid', 3, 'Curaleaf cancelled the purchase order. Refund or replace still needed.', TRAINING_PRODUCT.retail + 5), [
-      placedRx(1091, 'cancelled', { allocated: 1, shipped: 0 }, {
+    order(ctx, 109, 'sage', tick(3, '13:20'), paid(109, tick(3, '13:20', 5), flower + 5, 'Curaleaf cancelled the purchase order. Refund or replace still needed.'), [
+      placedRx(1091, 'cancelled', [['flower']], 'allocated', { placed: tick(3, '13:20', 12) }, {
         purchaseOrderState: 'CANCELLED',
         curaleafPrescriptionState: 'CANCELLED',
-      }, now),
+      }),
     ], {
       dispensingFee: 0,
       pharmacyDelivery: 5,
@@ -330,150 +442,83 @@ function sandboxOrders(organisationId: string, patients: Record<PatientSlug, CRM
         status: 'refund_required',
         reason: 'other',
         note: 'Supplier cancelled the purchase order.',
-        requestedAt: daysAgo(1, now).toISOString(),
+        requestedAt: tick(1, '11:25').toISOString(),
         requestedBy: null,
         paymentLinkStatus: 'not_applicable',
       },
     }),
-    order(organisationId, patients, now, 110, 'quinn', 2, payment(110, now, 'paid', 2, 'Refund due. Confirm the ePOS reference when it is done.'), [
-      placedRx(1101, 'cancelled', { allocated: 1, shipped: 0 }, {
+    order(ctx, 110, 'quinn', tick(2, '15:00'), paid(110, tick(2, '15:00', 6), flower, 'Refund due. Confirm the ePOS reference when it is done.'), [
+      placedRx(1101, 'cancelled', [['flower']], 'allocated', { placed: tick(2, '15:00', 12) }, {
         purchaseOrderState: 'CANCELLED',
         curaleafPrescriptionState: 'CANCELLED',
-      }, now),
+      }),
     ], {
       cancellation: {
         status: 'refund_required',
         reason: 'patient_request',
-        note: 'Patient refund is still outstanding.',
-        requestedAt: daysAgo(1, now).toISOString(),
+        note: 'Patient asked to cancel. Refund is still outstanding.',
+        requestedAt: tick(1, '09:40').toISOString(),
         requestedBy: null,
         paymentLinkStatus: 'not_applicable',
       },
       refund: {
         id: 'sandbox-refund-110',
         status: 'pending_confirmation',
-        amountPence: PATIENT_PENCE,
+        amountPence: Math.round(flower * 100),
         method: 'pharmacy_manual',
         paymentReference: 'TILL-SBX-110',
         reason: 'patient_cancelled',
         resolution: 'cancel',
-        requestedAt: daysAgo(1, now).toISOString(),
+        requestedAt: tick(1, '09:42').toISOString(),
       },
     }),
-    order(organisationId, patients, now, 111, 'blair', 4, payment(111, now, 'paid', 4, 'Split delivery. One pack is in transit; the other is still with Curaleaf.', splitAmount), [
-      placedRx(1111, 'dispatched', { ordered: 2, allocated: 2, shipped: 1, received: 0 }, { dispatchStatus: 'partial' }, now),
-    ]),
-    order(organisationId, patients, now, 112, 'ellis', 1, payment(112, now, 'paid', 1, 'Paid. Prescription is ready to send to Curaleaf.'), [
-      rx(1121, 'draft'),
+    order(ctx, 111, 'blair', tick(4, '10:40'), paid(111, tick(4, '10:40', 5), flower * 2, 'Split delivery. One pack is in transit; the other is still with Curaleaf.'), [
+      placedRx(1111, 'dispatched', [['flower', 2]], 'shipped', { placed: tick(4, '10:40', 10), shipped: tick(1, '14:15') }, {
+        counts: { ordered: 2, allocated: 2, shipped: 1, received: 0, collected: 0 },
+        dispatchStatus: 'partial',
+      }),
+    ], { curaleafApprovedAt: tick(3, '09:30') }),
+    order(ctx, 112, 'ellis', tick(1, '09:20'), paid(112, tick(1, '09:20', 4), linesTotal([['flower'], ['oil']]), 'Paid. Prescription is ready to send to Curaleaf.'), [
+      rx(1121, 'draft', [['flower'], ['oil']], tick(1, '09:20')),
     ]),
   ];
+
+  // History: most of today's patients are regulars on a monthly repeat, so each has the
+  // orders that came before, about a month apart. Sage, Drew, Jamie and Casey are new this
+  // month. Jordan has not paid in months, so they show as inactive. All collected, so they
+  // sit in patient records and Financials, not on today's board.
+  const regulars: Array<[PatientSlug, DemoLine[], string, number[]]> = [
+    ['morgan', [['flower', 2]], '11:05', [44, 74, 104, 134]],
+    ['taylor', [['vape', 2]], '09:55', [36, 66, 96]],
+    ['rowan', [['oil']], '15:20', [46, 76]],
+    ['quinn', [['flower']], '13:45', [32, 62]],
+    ['blair', [['flower', 2]], '10:35', [34, 64, 94]],
+    ['avery', [['flower'], ['vape']], '10:15', [35]],
+    ['harper', [['flower']], '12:25', [33, 63]],
+    ['ellis', [['flower'], ['oil']], '09:25', [31]],
+    ['riley', [['oil']], '11:10', [32, 62, 92]],
+    ['jordan', [['flower']], '14:30', [155, 185]],
+  ];
+  let nextId = 113;
+  const history = regulars.flatMap(([slug, lines, time, days]) => days.map((day, index) => (
+    collectedOrder(ctx, nextId++, slug, day, time, lines, index % 3 === 2 ? 'cash' : 'epos-card')
+  )));
+
+  return [...current, ...history];
 }
 
 export function sandboxPortalPack(organisationId: string, now = new Date()) {
-  const enquiry = sandboxEnquiry(organisationId, now);
-  const patients = sandboxPatients(organisationId, now);
+  const orders = sandboxOrders(organisationId, now);
   return {
-    enquiry,
-    patients,
-    overview: sandboxOverviewSnapshot(organisationId, now),
+    enquiry: sandboxEnquiry(organisationId, now),
+    patients: sandboxPatients(organisationId, orders, now),
+    orders,
   };
 }
 
+/** The demo Overview for the starting demo data. Pages work it out from the live demo state. */
 export function sandboxOverviewSnapshot(organisationId: string, now = new Date(), name = 'Primary Branch'): PharmacyOverview {
-  const asOf = now.toISOString();
-  return {
-    asOf,
-    organisation: {
-      id: organisationId,
-      name,
-      tradingName: name,
-      status: 'onboarding',
-      trainingMode: true,
-      allocationHoldingMode: false,
-    },
-    enquiries: {
-      pendingCount: 1,
-      latestSubmittedAt: daysAgo(1, now).toISOString(),
-      state: 'hhh_reviewing',
-    },
-    summary: {
-      activePatients: 1,
-      awaitingPayment: 1,
-      supplierFulfilment: 4,
-      readyForCollection: 2,
-      urgentTotal: 3,
-    },
-    finance: {
-      period: 'this_month',
-      timezone: 'Europe/London',
-      periodStart: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString(),
-      periodEnd: asOf,
-      revenuePence: PATIENT_PENCE,
-      revenueOrderCount: 1,
-      grossProfitPence: PATIENT_PENCE - WHOLESALE_PENCE,
-      grossProfitComplete: true,
-      costedOrderCount: 1,
-      averageSpendPence: PATIENT_PENCE,
-      payingPatientCount: 1,
-      awaitingPaymentCount: 1,
-      awaitingPaymentValuePence: PATIENT_PENCE,
-    },
-    priorityItems: [
-      {
-        id: 'sandbox-priority-101',
-        kind: 'payment',
-        ageDays: 1,
-        maskedPatientLabel: 'C——',
-        orderReference: '#SBX-101',
-        recordTarget: { kind: 'order', id: 'sandbox-order-101' },
-        summary: 'Payment requested and not yet received.',
-        actionLabel: 'Open order',
-      },
-      {
-        id: 'sandbox-priority-105',
-        kind: 'collection',
-        ageDays: 2,
-        maskedPatientLabel: 'H——',
-        orderReference: '#SBX-105',
-        recordTarget: { kind: 'order', id: 'sandbox-order-105' },
-        summary: 'Checked in and waiting for collection.',
-        actionLabel: 'Open order',
-      },
-      {
-        id: 'sandbox-priority-109',
-        kind: 'cancellation',
-        ageDays: 1,
-        maskedPatientLabel: 'N——',
-        orderReference: '#SBX-109',
-        recordTarget: { kind: 'order', id: 'sandbox-order-109' },
-        summary: 'Supplier cancelled the purchase order.',
-        actionLabel: 'Open order',
-      },
-    ],
-    recentSessions: [],
-    handover: {
-      activePatients: 1,
-      activePaymentLinks: 1,
-      supplierOrdersInProgress: 4,
-      agedCollections: 1,
-    },
-    integrations: [
-      {
-        integration: 'curaleaf',
-        state: 'connected',
-        environment: 'test',
-        checkedAt: asOf,
-        detail: 'Last catalogue fetch succeeded.',
-      },
-      {
-        integration: 'worldpay',
-        state: 'not-configured',
-        environment: null,
-        checkedAt: null,
-        detail: 'Connect Worldpay in Settings.',
-      },
-    ],
-  };
+  return sandboxOverviewForOrganisation({ id: organisationId, name, status: 'onboarding' }, now);
 }
 
 export function hydrateSandboxWorkspace(organisationId: string, now = new Date()): {
@@ -485,29 +530,17 @@ export function hydrateSandboxWorkspace(organisationId: string, now = new Date()
 } {
   const pack = sandboxPortalPack(organisationId, now);
   const crm = pack.patients.map(mapPortalPatientRecord);
-  const bySlug = Object.fromEntries(
-    (Object.keys(PATIENT_DIRECTORY) as PatientSlug[]).map(slug => [slug, crm.find(patient => patient.id === sandboxPatientId(organisationId, slug))]),
-  ) as Record<PatientSlug, CRMPatient>;
+  const enquiries = [mapPortalEnquiryRecord(organisationId, pack.enquiry)];
   return {
     crm,
-    enquiries: [mapPortalEnquiryRecord(organisationId, pack.enquiry)],
-    orders: sandboxOrders(organisationId, bySlug, now),
-    overview: pack.overview,
+    enquiries,
+    orders: pack.orders,
+    overview: sandboxOverview({ organisation: { id: organisationId, name: 'Primary Branch', status: 'onboarding' }, patients: crm, orders: pack.orders, enquiries, now }),
     nextIds: { patient: 2000, rx: 12000, order: 200, submission: 5, invoice: 4072 },
   };
 }
 
 export function sandboxOverviewForOrganisation(organisation: Pick<PharmacyTenant, 'id' | 'name' | 'status'>, now = new Date()): PharmacyOverview {
-  const snapshot = sandboxOverviewSnapshot(organisation.id, now, organisation.name);
-  return {
-    ...snapshot,
-    organisation: {
-      ...snapshot.organisation,
-      name: organisation.name,
-      status: organisation.status === 'paused' || organisation.status === 'live' || organisation.status === 'intake_live' || organisation.status === 'onboarding'
-        ? organisation.status
-        : 'onboarding',
-      trainingMode: true,
-    },
-  };
+  const pack = hydrateSandboxWorkspace(organisation.id, now);
+  return sandboxOverview({ organisation, patients: pack.crm, orders: pack.orders, enquiries: pack.enquiries, now });
 }

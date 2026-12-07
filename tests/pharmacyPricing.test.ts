@@ -41,6 +41,8 @@ test('pounds format stays on the page when the amount is not yet known', () => {
   assert.equal(formatPounds(Number.NaN), '—');
   assert.equal(formatPounds(0), '£0.00');
   assert.equal(formatPounds(92), '£92.00');
+  assert.equal(formatPounds(1105), '£1,105.00');
+  assert.equal(formatPounds(4405.5), '£4,405.50');
 });
 
 test('patient medicine total comes from the live quote, not catalogue stand-ins', () => {

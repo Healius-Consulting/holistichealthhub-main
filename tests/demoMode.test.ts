@@ -136,7 +136,8 @@ test('Reset demo throws away every change and restores the starting data', async
 
   const again = page.startingDemoData(organisationId, frozen);
   assert.deepEqual(again, starting, 'the starting data is the same every time');
-  assert.equal(again.orders.length, 12);
+  // Twelve orders on today's board and the regulars' collected repeats behind them.
+  assert.equal(again.orders.length, 35);
   assert.equal(again.activeOrderId, null);
   assert.deepEqual(again.submissions, []);
   afterRefresh.leaveDemo();

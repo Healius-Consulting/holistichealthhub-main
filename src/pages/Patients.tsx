@@ -989,7 +989,9 @@ function PatientCrmDetail({ record, workspaceLive, trainingDraft = false, onCrea
   const paidOrders = patient.orders.filter(order => order.payment.status === 'paid' && order.refund?.status !== 'completed');
   const paidCount = paidOrders.length;
   const paidTotal = paidOrders.reduce((sum, order) => sum + (order.payment.amount || orderRevenue(order)), 0);
-  const openOrders = patient.orders.filter(order => operationalOrder(order)).length;
+  // In progress means still to finish: a collected order is done.
+  const openOrders = patient.orders.filter(order => operationalOrder(order)
+    && !(order.prescriptions.length > 0 && order.prescriptions.every(prescription => prescription.status === 'collected'))).length;
   const referredAt = patient.crmPatient?.referredAt ?? patient.submission?.reviewedAt ?? null;
   const [expandedOrderId, setExpandedOrderId] = useState<number | null>(null);
   const [editingConditions, setEditingConditions] = useState(false);

@@ -33,7 +33,9 @@ test('the Overview pipeline tiles open Orders on the group they count', () => {
   for (const [count, filter] of [['awaitingPayment', 'awaiting-payment'], ['supplierFulfilment', 'awaiting-fulfilment'], ['readyForCollection', 'ready']]) {
     assert.match(overview, new RegExp(`openOrders\\('${filter}'\\)\\}>\\s*<strong>\\{overview\\.summary\\.${count}\\}`), `${count} tile filters to ${filter}`);
   }
-  assert.match(overview, /census=\{demoCensus \?\? overview\.patientCensus\}/);
+  assert.match(overview, /census=\{overview\.patientCensus\}/);
+  // The demo Overview, census included, is worked out from the demo state itself.
+  assert.match(overview, /buildSandboxOverview\(\{\s*organisation,\s*patients: state\.crm,\s*orders: state\.orders,/);
   const orders = readFileSync(new URL('../src/pages/Orders.tsx', import.meta.url), 'utf8');
   for (const filter of ['awaiting-payment', 'awaiting-fulfilment', 'ready']) assert.match(orders, new RegExp(`key: '${filter}'`), `Orders has a ${filter} filter`);
 });
