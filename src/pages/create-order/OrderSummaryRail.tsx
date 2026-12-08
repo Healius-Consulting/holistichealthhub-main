@@ -1,3 +1,4 @@
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { AlertTriangle, Banknote, FilePenLine, Minus, Pill, Plus, Trash2, User } from 'lucide-react';
 import MedicineLabel from '../../components/MedicineLabel';
 import {
@@ -10,7 +11,7 @@ import {
   money,
   type CRMPatient,
 } from '../../context/AppContext';
-import { basketMarginTone, formatGlanceMargin, linePriceError, nudgePatientPricePence } from '../../utils/commercial';
+import { basketMarginTone, clampPatientPricePence, formatGlanceMargin, linePriceError, nudgePatientPricePence, parsePatientPricePence } from '../../utils/commercial';
 import { PATIENT_TOTAL_LABEL, WHOLESALE_COST_LABEL } from '../../utils/pricing';
 import type { WizardProgress, WizardStep } from './types';
 import { WIZARD_STEP_LABELS } from './types';
@@ -64,6 +65,71 @@ function nudgedPatientPrice(retail: number, deltaPounds: number, wholesale: numb
     pounds: nextPence / 100,
     reason: nextPence === currentPence ? linePriceError(currentPence + deltaPounds * 100, wholesalePence) : null,
   };
+}
+
+/**
+ * The patient price as a typed field. Enter or leaving the field commits it; a
+ * number outside the band snaps to the wholesale floor or the 35% margin cap and
+ * says so. Escape, or anything that is not a number, keeps the current price.
+ */
+function LinePriceField({ item, onCommit }: { item: BasketItem; onCommit: (pounds: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  // The note stays only while the price is still the one it snapped to.
+  const [snap, setSnap] = useState<{ pence: number; note: string } | null>(null);
+  const cancelled = useRef(false);
+  const noteId = `rx-line-price-note-${item.rxId}-${item.productId}`;
+  const snapNote = snap && snap.pence === Math.round(item.retail * 100) ? snap.note : null;
+
+  const commit = () => {
+    const typed = draft;
+    setDraft(null);
+    if (cancelled.current || typed == null) {
+      cancelled.current = false;
+      return;
+    }
+    const typedPence = parsePatientPricePence(typed);
+    if (typedPence == null) return;
+    const currentPence = Math.round(item.retail * 100);
+    const nextPence = item.cost == null ? Math.max(0, typedPence) : clampPatientPricePence(typedPence, Math.round(item.cost * 100));
+    if (nextPence > typedPence) setSnap({ pence: nextPence, note: `Raised to ${money(nextPence / 100)}, the wholesale cost.` });
+    else if (nextPence < typedPence) setSnap({ pence: nextPence, note: `Lowered to ${money(nextPence / 100)}, the 35% margin limit.` });
+    else setSnap(null);
+    if (nextPence !== currentPence) onCommit(nextPence / 100);
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter') event.currentTarget.blur();
+    if (event.key === 'Escape') {
+      cancelled.current = true;
+      event.currentTarget.blur();
+    }
+  };
+
+  return (
+    <>
+      <label className="rx-line-price">
+        <span aria-hidden="true">£</span>
+        <input
+          type="text"
+          aria-label={`Patient price for ${item.name}, in pounds`}
+          inputMode="decimal"
+          autoComplete="off"
+          spellCheck={false}
+          value={draft ?? item.retail.toFixed(2)}
+          aria-describedby={snapNote ? noteId : undefined}
+          onFocus={event => {
+            cancelled.current = false;
+            setDraft(item.retail.toFixed(2));
+            event.currentTarget.select();
+          }}
+          onChange={event => setDraft(event.target.value)}
+          onBlur={commit}
+          onKeyDown={onKeyDown}
+        />
+      </label>
+      {snapNote ? <p className="rx-line-price__note" id={noteId} role="status">{snapNote}</p> : null}
+    </>
+  );
 }
 
 function continueLabel(focusedStep: number): string {
@@ -194,11 +260,7 @@ export default function OrderSummaryRail({
                               <button type="button" className="rx-line-price-nudge" aria-label={label} title={nudge.reason ?? label} disabled={nudge.reason != null} onClick={() => onSetLinePrice(item.rxId, item.productId, nudge.pounds)}><Minus size={14} aria-hidden="true" /></button>
                             );
                           })()}
-                          <p className="rx-line-price">
-                            <span className="sr-only">Patient price for {item.name}</span>
-                            <span>£</span>
-                            <strong>{item.retail.toFixed(2)}</strong>
-                          </p>
+                          <LinePriceField item={item} onCommit={pounds => onSetLinePrice(item.rxId, item.productId, pounds)} />
                           {(() => {
                             const nudge = nudgedPatientPrice(item.retail, 1, item.cost);
                             const label = `Increase patient price for ${item.name} by £1`;

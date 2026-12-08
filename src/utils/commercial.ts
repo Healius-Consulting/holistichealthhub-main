@@ -20,22 +20,34 @@ export function linePriceError(pricePence: number, wholesalePence: number) {
   return null;
 }
 
+/** Pull a patient price into the band: wholesale cost up to the 35% margin cap. */
+export function clampPatientPricePence(pricePence: number, wholesalePence: number) {
+  const floor = Math.max(0, Math.round(wholesalePence));
+  const cap = maxPatientPricePence(floor);
+  return Math.min(cap, Math.max(floor, Math.round(pricePence)));
+}
+
 /**
  * Move a patient price by whole pounds, then stop on the wholesale floor and
  * the 35% margin cap. A step never invents a wider band.
  */
 export function nudgePatientPricePence(currentPence: number, deltaPounds: number, wholesalePence: number) {
-  const floor = Math.max(0, Math.round(wholesalePence));
-  const next = Math.round(currentPence) + Math.round(deltaPounds) * 100;
-  const cap = maxPatientPricePence(floor);
-  return Math.min(cap, Math.max(floor, next));
+  return clampPatientPricePence(Math.round(currentPence) + Math.round(deltaPounds) * 100, wholesalePence);
+}
+
+/**
+ * A typed price, in pence, or null when it is not a number (the field then keeps
+ * the current price). Accepts "64.6", "£64.61" and "1,064.50".
+ */
+export function parsePatientPricePence(typed: string) {
+  const cleaned = typed.replace(/[£,\s]/g, '');
+  if (!/^-?(\d+\.?\d*|\.\d+)$/.test(cleaned)) return null;
+  const pence = Math.round(Number(cleaned) * 100);
+  return Number.isFinite(pence) ? pence : null;
 }
 
 export function prefillPatientPricePence(savedPence: number | null, rrpPence: number, wholesalePence: number) {
-  const floor = Math.max(0, Math.round(wholesalePence));
-  const cap = maxPatientPricePence(floor);
-  const base = savedPence == null ? Math.round(rrpPence) : Math.round(savedPence);
-  return Math.min(cap, Math.max(floor, base));
+  return clampPatientPricePence(savedPence == null ? rrpPence : savedPence, wholesalePence);
 }
 
 export function discountPence(medicinesPence: number, discount: { mode: 'amount' | 'percent'; amount: number } | null | undefined) {

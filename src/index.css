@@ -21153,13 +21153,34 @@ html[data-reduced-motion='true'] .rx-guided-active-indicator{ animation: none; }
   font-size: 12px;
   font-weight: 700;
 }
-.rx-line-price strong{
+.rx-line-price{ cursor: text; }
+.rx-line-price:focus-within{
+  border-color: var(--tenant-primary);
+  outline: 2px solid var(--tenant-primary);
+  outline-offset: 1px;
+}
+.rx-line-price input{
+  width: 100%;
   min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
   color: var(--text-primary);
+  background: transparent;
+  font: inherit;
   font-size: 14px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: center;
+}
+/* Sits under the price row, full width, after the + button in the grid. */
+.rx-line-price__note{
+  grid-column: 1 / -1;
+  order: 1;
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 @media (pointer: coarse){
   .rx-line-price-nudge,
