@@ -17,6 +17,9 @@ paths = [
   '''services/api-sql/src/transport/portal/order-handout\.test\.ts''',
   '''services/api-sql/src/application/integrations/worldpay\.service\.ts''',
   '''services/api-sql/src/transport/public/intake-v2\.router\.test\.ts''',
+  # Made-up PharmSmart pharmacy_key / sso_user_key values in the SSO payload fixtures.
+  '''services/api-sql/src/domain/identity/pharmsmart-sso\.test\.ts''',
+  '''services/api-sql/src/application/clickup/clickup-wiring\.test\.ts''',
   '''scripts/register-legacy-referral-aliases\.mjs''',
   '''specs/separate-form-deployment\.md''',
 ]
