@@ -1639,6 +1639,8 @@ export interface PortalOrganisation {
   gdprExempt?: boolean;
   workspaceClassification?: 'standard' | 'training' | 'allocation_holding';
   intakeEnabled?: boolean;
+  /** Admin list only: details PharmSmart sent that wait for a decision. */
+  pharmsmartChangesPending?: number;
 }
 
 export const HOLISTIC_HEALTH_HUB_ALLOCATION_LABEL = 'Holistic Health Hub Allocation';
@@ -1794,4 +1796,29 @@ export interface CreatePlatformAdminInput {
 
 export interface PlatformAdminInvitation extends PlatformAdminAccount {
   invitationQueued: boolean;
+}
+
+/** A detail PharmSmart's sign-in says about the branch that differs from HHH's (Dec 2026). */
+export interface PharmsmartChange {
+  id: string;
+  field: 'pharmacyName' | 'address' | 'odsCode' | 'gphcNumber';
+  label: string;
+  /** HHH's value when PharmSmart's was last seen, on one line. */
+  current: string;
+  /** PharmSmart's value, on one line. */
+  proposed: string;
+  status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'SUPERSEDED' | 'REVERSED';
+  /** False: HHH admin decides (the GPhC). */
+  pharmacyMayDecide: boolean;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  decidedAt: string | null;
+  decidedBy: 'pharmacy' | 'hhh' | null;
+  reversedAt: string | null;
+}
+
+export interface AdminPharmsmartChanges {
+  pending: PharmsmartChange[];
+  /** The 20 most recent accepted, rejected or undone. */
+  decided: PharmsmartChange[];
 }

@@ -39,6 +39,8 @@ export interface OrganisationRecord {
   gdprComplianceFlag: boolean;
   /** NHS ODS code for the premises; Summary Care Record checks are made under it. */
   odsCode?: string | null;
+  /** PharmSmart's key for this pharmacy, saved from its SSO payload. */
+  pharmsmartPharmacyKey?: string | null;
   pausedReason: string | null;
   pausedAt: string | null;
   /** Exit (Partner Terms 6.3): when the pharmacy left. Starts the 60-day and six-year clocks. */
@@ -175,6 +177,10 @@ export interface OrganisationRepositoryPort {
   updateOrganisationPharmacyDelivery(id: string, enabled: boolean): Promise<void>;
   updateOrganisationIntakeEnabled(id: string, intakeEnabled: boolean): Promise<void>;
   updateOrganisationPrimaryContactUid(id: string, uid: string): Promise<void>;
+  /** Saves PharmSmart's pharmacy key while the branch has none. True when it was saved. */
+  linkPharmsmartPharmacyKey(id: string, key: string): Promise<boolean>;
+  /** Clears the assigned owner while it is still `uid`. True when it was cleared. */
+  clearOrganisationPrimaryContactUid(id: string, uid: string): Promise<boolean>;
   findDirectoryByTokenHash(tokenHash: string): Promise<PublicPharmacyResolution | null>;
   findReferralTokenByHash(tokenHash: string): Promise<ReferralTokenRecord | null>;
   createReferralToken(params: {

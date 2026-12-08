@@ -27,6 +27,9 @@ import { owesSignature, partnerTermsState } from '../../application/pharmacy-onb
 import { branchAcceptances } from '../../application/pharmacy-onboarding/branch-onboarding.js';
 import { SqlPartnerTermsRepository } from '../../repositories/sql/partner-terms.sql.js';
 import { SqlPlatformContentRepository } from '../../repositories/sql/worldpay-application.sql.js';
+import { SqlPharmsmartChangesRepository } from '../../repositories/sql/pharmsmart-changes.sql.js';
+import { SqlDirectoryRepository } from '../../repositories/sql/directory.sql.js';
+import { PharmsmartChangesService } from '../../application/organisation/pharmsmart-changes.service.js';
 import { releaseHoldOnLogout } from '../portal/partner-terms.router.js';
 
 const sessionInputSchema = z.object({
@@ -41,11 +44,12 @@ const pharmsmartLoginSchema = z.object({
   token: z.string().trim().min(16).max(2048),
 }).strict();
 
+// PharmSmart no longer sends the person's details: a new person types all three once.
 const pharmsmartSetupSchema = z.object({
   ticket: z.string().trim().min(20).max(4_000),
-  email: z.string().trim().email().max(254).optional(),
-  firstName: z.string().trim().min(1).max(80).optional(),
-  lastName: z.string().trim().min(1).max(80).optional(),
+  email: z.string().trim().email().max(254),
+  firstName: z.string().trim().min(1).max(80),
+  lastName: z.string().trim().min(1).max(80),
 }).strict();
 
 function firebaseAuthErrorCode(error: unknown) {
@@ -75,14 +79,20 @@ export function createAuthRouter(): Router {
   const platformContent = new SqlPlatformContentRepository();
   const partnerTermsRepo = new SqlPartnerTermsRepository();
   const holdMessages = sqlHoldMessages();
+  const pharmsmartChanges = new PharmsmartChangesService({
+    changes: new SqlPharmsmartChangesRepository(),
+    organisations: organisationRepo,
+    directory: new SqlDirectoryRepository(),
+    audit: input => identityRepo.appendAudit(input),
+  });
   const markPharmsmartAccount = async (input: {
     uid: string;
     organisationId: string;
     email: string;
     displayName: string;
+    pharmsmartUserKey: string;
   }) => {
     await auth.updateUser(input.uid, {
-      emailVerified: true,
       displayName: input.displayName,
       // PharmSmart already completed its own second factor. Do not ask again here.
       multiFactor: { enrolledFactors: null },
@@ -92,7 +102,7 @@ export function createAuthRouter(): Router {
       organisationId: input.organisationId,
       pharmsmartSso: true,
     });
-    await identityRepo.upsertStaffUser({
+    await identityRepo.upsertPharmsmartStaffUser({
       uid: input.uid,
       organisationId: input.organisationId,
       email: input.email,
@@ -100,6 +110,7 @@ export function createAuthRouter(): Router {
       role: 'PHARMACY_STAFF',
       status: 'ACTIVE',
       disabled: false,
+      pharmsmartUserKey: input.pharmsmartUserKey,
     });
   };
   const pharmsmartSso = new PharmsmartSsoService({
@@ -117,7 +128,7 @@ export function createAuthRouter(): Router {
       return { ...request, termsAccepted: terms.length > 0, signupTermsRequired: on && !applicationSent };
     },
     termsRequired: async () => (await partnerTermsState({ content: platformContent, repo: partnerTermsRepo })).on,
-    listStaff: organisationId => identityRepo.listPharmacyStaffByOrganisationId(organisationId),
+    findStaffByKey: key => identityRepo.findStaffByPharmsmartUserKey(key),
     findEmailOwner: async email => {
       try {
         const user = await auth.getUserByEmail(email);
@@ -128,7 +139,7 @@ export function createAuthRouter(): Router {
         throw error;
       }
     },
-    adoptAccount: async (staff, displayName) => {
+    adoptAccount: async (staff, pharmsmartUserKey) => {
       if (!staff.organisationId) {
         throw new HttpError(403, 'This pharmacy sign-in could not be opened.', 'PHARMACY_LOGIN_UNAVAILABLE');
       }
@@ -136,18 +147,28 @@ export function createAuthRouter(): Router {
         uid: staff.uid,
         organisationId: staff.organisationId,
         email: staff.email,
-        displayName: staff.displayName.trim() || displayName,
+        displayName: staff.displayName,
+        pharmsmartUserKey,
       });
     },
     createAccount: async input => {
+      // The email was typed, not checked: it is a contact label, not a verified sign-in.
       const user = await auth.createUser({
         email: input.email,
         displayName: input.displayName,
-        emailVerified: true,
+        emailVerified: false,
       });
-      await markPharmsmartAccount({ uid: user.uid, ...input });
+      try {
+        await markPharmsmartAccount({ uid: user.uid, ...input });
+      } catch (error) {
+        // The person key went to another tab's account first: drop this half-made login.
+        await auth.deleteUser(user.uid).catch(() => undefined);
+        throw error;
+      }
       return user.uid;
     },
+    linkPharmacyKey: (organisationId, key) => organisationRepo.linkPharmsmartPharmacyKey(organisationId, key),
+    recordDetails: (organisationId, details, context) => pharmsmartChanges.recordFromSso(organisationId, details, context),
     createCustomToken: (uid, claims) => auth.createCustomToken(uid, claims),
     audit: input => identityRepo.appendAudit(input),
     setupSecret: config.IP_HASH_SECRET ?? `${config.FIREBASE_PROJECT_ID}:pharmsmart-sso`,
@@ -164,7 +185,8 @@ export function createAuthRouter(): Router {
   });
 
   // POST /v1/auth/pharmsmart - Redeem an opaque PharmSmart token.
-  // The body is only the token. The GPhC selects the pharmacy, and the person gets an SSO account.
+  // The body is only the token. PharmSmart's pharmacy key (or the GPhC) selects the pharmacy,
+  // and its person key selects that person's own account.
   router.post('/auth/pharmsmart', publicPharmsmartLoginLimiter, requireCsrf, async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { token } = pharmsmartLoginSchema.parse(req.body);
@@ -335,7 +357,8 @@ export function createAuthRouter(): Router {
       try {
         const user = await auth.getUserByEmail(email);
         const profile = await identityRepo.findStaffUser(user.uid);
-        if (profile && !profile.disabled && profile.status !== 'REMOVED') {
+        // A PharmSmart sign-in account has a typed, unchecked email and no password: it opens only from PharmSmart.
+        if (profile && !profile.disabled && profile.status !== 'REMOVED' && !profile.pharmsmartUserKey) {
           const firebaseLink = await auth.generatePasswordResetLink(profile.email, {
             url: new URL('/reset-password', portalAppOrigin()).toString(),
             handleCodeInApp: true,

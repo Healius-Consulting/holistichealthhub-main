@@ -164,6 +164,8 @@ export function toPortalOrganisation(
     /** Only a production connection makes a pharmacy live. */
     curaleafEnvironment?: 'test' | 'production' | null;
     worldpayState?: 'unconnected' | 'test' | 'live';
+    /** PharmSmart details waiting for a decision. Admin list only. */
+    pharmsmartChangesPending?: number;
   },
 ) {
   return {
@@ -208,6 +210,7 @@ export function toPortalOrganisation(
     testAccount: organisation.classification === 'TRAINING',
     gdprExempt: !organisation.gdprComplianceFlag,
     workspaceClassification: lower(organisation.classification),
+    ...(extras?.pharmsmartChangesPending !== undefined ? { pharmsmartChangesPending: extras.pharmsmartChangesPending } : {}),
   };
 }
 

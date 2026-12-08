@@ -455,6 +455,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       'PHARMACY_NOT_LINKED',
       'PHARMACY_LOGIN_UNAVAILABLE',
       'PHARMSMART_SETUP_INCOMPLETE',
+      'PHARMSMART_KEY_CONFLICT',
+      'PHARMSMART_OTHER_PHARMACY',
       'EMAIL_IN_USE',
       'ACCOUNT_DISABLED',
       'PHARMACY_SUSPENDED',
@@ -496,7 +498,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [openPharmsmartSession]);
 
-  const finishPharmsmartSetup = useCallback(async (input: { email?: string; firstName?: string; lastName?: string }) => {
+  const finishPharmsmartSetup = useCallback(async (input: { email: string; firstName: string; lastName: string }) => {
     const ticket = state.pharmsmartSetup?.ticket;
     if (!ticket) throw new Error('This PharmSmart sign-in has expired. Open the link from PharmSmart again.');
     setState(current => ({ ...current, phase: 'loading', error: null, notice: 'Opening your pharmacy workspace from PharmSmart.' }));

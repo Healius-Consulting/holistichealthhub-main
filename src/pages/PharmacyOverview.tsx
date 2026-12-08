@@ -1,13 +1,18 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type MouseEvent } from 'react';
 import { AlertTriangle, ArrowRight, CheckCircle2, Coins, ListChecks, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { getPharmacyOverview } from '../shared/api';
 import type { PharmacyOverview as PharmacyOverviewContract } from '../shared/contracts';
 import { isLocalPortalPreview } from '../dev/localPortalPreview';
+import { PharmsmartChangesNotice } from '../components/PharmsmartChangesCard';
+import { settingsHref, type SettingsLinkTarget } from '../routing/settingsLink';
+import { appPathPrefix } from '../auth/surface-path';
 import { pharmacyWorkspaceStatusLabel, usesSandboxDummyPack } from '../training/workspace';
 import { sandboxOverview as buildSandboxOverview } from '../utils/sandboxOverview';
 
 type PriorityItem = PharmacyOverviewContract['priorityItems'][number];
+
+const PHARMSMART_SETTINGS: SettingsLinkTarget = { section: 'organisation', focus: 'settings-pharmsmart-changes' };
 type PriorityKind = PriorityItem['kind'];
 
 const kindLabels: Record<PriorityKind, string> = {
@@ -227,6 +232,14 @@ export default function PharmacyOverview() {
     dispatch({ type: 'SET_SCREEN', screen: 'orders' });
   };
 
+  /** Settings at the PharmSmart card, in this tab (as the go-live checklist links do). */
+  const openPharmsmartChanges = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+    event.preventDefault();
+    window.history.pushState(null, '', settingsHref(PHARMSMART_SETTINGS, appPathPrefix));
+    dispatch({ type: 'SET_SCREEN', screen: 'settings' });
+  };
+
   const openRecord = (target: PriorityItem['recordTarget']) => {
     if (target.kind === 'order') {
       dispatch({ type: 'SET_NAVIGATION_TARGET', target: { kind: 'order', key: target.id } });
@@ -292,6 +305,10 @@ export default function PharmacyOverview() {
           <RefreshCw size={16} aria-hidden="true" /> {refreshing ? 'Refreshing' : 'Refresh'}
         </button>
       </header>
+
+      {!state.demoMode ? (
+        <PharmsmartChangesNotice href={settingsHref(PHARMSMART_SETTINGS, appPathPrefix)} onOpen={openPharmsmartChanges} />
+      ) : null}
 
       {(error || isStale) && (
         <div className="overview-advisory" role="status">

@@ -2,8 +2,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
+  CURALEAF_DECLARATION_FIELDS,
+  CURALEAF_DETAIL_FIELDS,
   CURALEAF_FIELD_RULES,
+  curaleafDeclarationGate,
   curaleafFormProblems,
+  curaleafStepFor,
   curaleafProblemsFromServer,
   describeCuraleafProblems,
 } from '../src/auth/curaleafFormRules.ts';
@@ -20,7 +24,6 @@ const valid = {
   accountsEmail: 'accounts@eastwood.co.uk',
   pharmacyPhone: '0113 000 0000',
   accountsPhone: '0113 000 0001',
-  faxNumber: '',
 };
 
 test('a complete form has no problems', () => {
@@ -45,7 +48,6 @@ test('the Position is required and at most 80 characters, as on the server', () 
 
 test('values are checked trimmed, as the server trims them', () => {
   assert.deepEqual(curaleafFormProblems({ ...valid, pharmacyPhone: '  1234567  ' }).map(item => item.field), ['pharmacyPhone']);
-  assert.deepEqual(curaleafFormProblems({ ...valid, faxNumber: '   ' }), [], 'fax is optional');
 });
 
 test('a 400 from the server names the fields in the form\'s own words', () => {
@@ -62,10 +64,6 @@ test('a 400 from the server names the fields in the form\'s own words', () => {
 test('the form rules match the server schema', () => {
   const server = readFileSync(new URL('../services/api-sql/src/domain/pharmacy-onboarding/request.ts', import.meta.url), 'utf8');
   for (const [field, rule] of Object.entries(CURALEAF_FIELD_RULES)) {
-    if (field === 'faxNumber') {
-      assert.match(server, /optionalFax = z\.string\(\)\.trim\(\)\.max\(40\)/);
-      continue;
-    }
     const line = new RegExp(`${field}: z\\.string\\(\\)\\.trim\\(\\)(?:\\.min\\((\\d+)\\))?(\\.email\\(\\))?\\.max\\((\\d+)\\)`).exec(server);
     assert.ok(line, `${field} is in the server schema`);
     if (rule.email) assert.ok(line[2], `${field} is an email on the server too`);
@@ -85,4 +83,33 @@ test('the Curaleaf, Terms and Worldpay forms show which fields the server refuse
   assert.match(worldpay, /stepProblems\(answers, step\)/);
   assert.match(worldpay, /submitFailure\(error instanceof ApiRequestError \? error : null\)/);
   assert.doesNotMatch(worldpay, /error\.details\.map\(/);
+});
+
+test('the declaration is step 1: the pharmacy details open only once it is signed', () => {
+  assert.deepEqual([...CURALEAF_DECLARATION_FIELDS], ['registeredCompanyName', 'pharmacistName', 'signerPosition']);
+  assert.equal(CURALEAF_DETAIL_FIELDS.some(field => CURALEAF_DECLARATION_FIELDS.includes(field)), false);
+  assert.equal(curaleafStepFor('signerPosition'), 1);
+  assert.equal(curaleafStepFor('cbpmDeclaration'), 1);
+  assert.equal(curaleafStepFor('deliveryAddress'), 2);
+
+  // Pharmacy details left blank do not hold up the declaration.
+  const declarationOnly = { ...valid, pharmacyEmail: '', deliveryAddress: '' };
+  assert.deepEqual(curaleafDeclarationGate(declarationOnly, true), { problems: [], needsTick: false, signed: true });
+  assert.equal(curaleafDeclarationGate(declarationOnly, false).signed, false, 'no tick, no details');
+  const unsigned = curaleafDeclarationGate({ ...valid, pharmacistName: ' ' }, true);
+  assert.equal(unsigned.signed, false);
+  assert.deepEqual(unsigned.problems.map(problem => problem.field), ['pharmacistName']);
+});
+
+test('the form signs first, shows PharmSmart\'s GPhC and ODS read-only, and has no fax', () => {
+  const form = readFileSync(new URL('../src/auth/CuraleafAccountForm.tsx', import.meta.url), 'utf8');
+  assert.match(form, /steps=\{\['Declaration', 'Pharmacy Details'\]\}/);
+  assert.match(form, /curaleafDeclarationGate\(fields, declared\)/);
+  assert.match(form, /onGo=\{index => \(index === 1 \? setStep\(1\) : toDetails\(\)\)\}/);
+  assert.match(form, /<FromPharmsmart label=\{LABELS\.gphcNumber\}/);
+  assert.match(form, /<FromPharmsmart label="ODS code"/);
+  assert.doesNotMatch(form, /faxNumber|Fax number/);
+  // The server keeps its own gate: no tick, no request.
+  const server = readFileSync(new URL('../services/api-sql/src/domain/pharmacy-onboarding/request.ts', import.meta.url), 'utf8');
+  assert.match(server, /cbpmDeclaration: z\.literal\(true/);
 });

@@ -80,6 +80,7 @@ function toPharmacyTenant(record: PortalOrganisation): PharmacyTenant {
     workspaceClassification: record.workspaceClassification,
     intakeEnabled: record.intakeEnabled,
     staffCount: 0,
+    pharmsmartChangesPending: record.pharmsmartChangesPending ?? 0,
     defaultPaymentRoute: record.defaultPaymentRoute ?? 'manual',
     worldpayState: record.worldpayState ?? 'unconnected',
     pharmacyDeliveryEnabled: Boolean(record.pharmacyDeliveryEnabled),
@@ -358,17 +359,20 @@ function StaffWorkspace() {
 
 function AppContent() {
   const { state: authState } = useAuth();
-  // Dev only: `?onboarding-preview=1` shows the sign-up page, `=awaiting` the awaiting activation page.
+  // Dev only: `?onboarding-preview=1` shows the sign-up page, `=sso` as a PharmSmart sign-in
+  // prefills it (Dec 2026 payload), `=awaiting` the awaiting activation page.
   const [showOnboardingPreview, setShowOnboardingPreview] = useState<string | null>(
     () => (import.meta.env.DEV ? new URLSearchParams(window.location.search).get('onboarding-preview') : null),
   );
-  if (showOnboardingPreview === '1' || showOnboardingPreview === 'awaiting') {
+  if (showOnboardingPreview === '1' || showOnboardingPreview === 'sso' || showOnboardingPreview === 'awaiting') {
     const awaiting = showOnboardingPreview === 'awaiting';
     return (
       <PharmsmartWelcome
         welcome={awaiting
           ? { firstName: 'Shaylen', lastName: 'Patel', email: null, gphcNumber: '9012605', onboardingRequest: 'pending', termsRequest: { id: '00000000-0000-4000-8000-000000000001', pharmacyName: 'Monivea Road', registeredCompanyName: 'Monivea Road Ltd' } }
-          : { firstName: null, lastName: null, email: null }}
+          : showOnboardingPreview === 'sso'
+            ? { firstName: null, lastName: null, email: null, gphcNumber: '1028845', odsCode: 'FA123', prefill: { pharmacyName: 'Kirkgate Pharmacy', deliveryAddress: '12 Kirkgate, Leeds, LS1 6BY' } }
+            : { firstName: null, lastName: null, email: null }}
         onUseEmail={() => setShowOnboardingPreview(null)}
       />
     );

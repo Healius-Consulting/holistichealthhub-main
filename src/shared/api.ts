@@ -50,6 +50,8 @@ import type {
   V2EligibilityQueueItem,
   V2IntakeInput,
   V2IntakeReceipt,
+  PharmsmartChange,
+  AdminPharmsmartChanges,
 } from './contracts';
 
 const configuredApiUrl = import.meta.env.VITE_API_BASE_URL as string | undefined;
@@ -369,17 +371,14 @@ export type PharmsmartLoginResult =
     status: 'setup';
     ticket: string;
     missing: Array<'email' | 'name'>;
-    email: string | null;
-    firstName: string | null;
-    lastName: string | null;
+    /** The branch the new account will belong to. */
+    pharmacyName: string | null;
   }
   | {
     status: 'welcome';
-    email: string | null;
-    firstName: string | null;
-    lastName: string | null;
     gphcNumber?: string | null;
-    pharmsmartPharmacyId?: string | null;
+    /** NHS ODS code PharmSmart holds for the premises. */
+    odsCode?: string | null;
     prefill?: PharmsmartPrefill;
     /** The GPhC's onboarding request still waiting or on hold: show that instead of the forms. */
     onboardingRequest?: PharmsmartOnboardingRequestState;
@@ -390,7 +389,6 @@ export type PharmsmartLoginResult =
     /** Whether a new sign-up must accept the Partner Terms. */
     termsRequired?: boolean;
     termsRequest?: PharmsmartTermsRequest | null;
-    pharmsmartTicket?: string | null;
   };
 
 export async function redeemPharmsmartLogin(token: string) {
@@ -401,7 +399,7 @@ export async function redeemPharmsmartLogin(token: string) {
   });
 }
 
-export async function completePharmsmartSetup(input: { ticket: string; email?: string; firstName?: string; lastName?: string }) {
+export async function completePharmsmartSetup(input: { ticket: string; email: string; firstName: string; lastName: string }) {
   if (!csrfToken) await getAuthCsrf();
   return performApiRequest<PharmsmartLoginResult>('/v1/auth/pharmsmart/setup', {
     method: 'POST',
@@ -626,7 +624,6 @@ export function acceptPartnerTerms(input: {
   signerGphcNumber: string;
   termsAccepted: true;
   privacyRead: true;
-  pharmsmartTicket?: string;
 }) {
   return apiRequest<{ acceptedAt: string; termsVersion: string }>('/v1/public/pharmacy-onboarding-terms', {
     method: 'POST',
@@ -1024,7 +1021,6 @@ export function acceptBranchPartnerTerms(input: {
 
 export function recordPharmacyOnboardingDeferral(input: {
   gphcNumber: string;
-  pharmsmartPharmacyId?: string;
   personName?: string;
   personEmail?: string;
   idempotencyKey: string;
@@ -1904,6 +1900,46 @@ export function updatePharmacyBrand(input: { primaryColour?: string; websiteDoma
     method: 'PATCH',
     body: JSON.stringify(input),
   });
+}
+
+/* PharmSmart detail changes (Dec 2026): what PharmSmart's sign-in says about a branch, for a decision. */
+
+export function listPharmsmartChanges() {
+  return apiRequest<{ changes: PharmsmartChange[] }>('/v1/portal/organisation/pharmsmart-changes', { skipGetCache: true });
+}
+
+export function decidePharmsmartChange(changeId: string, decision: 'accept' | 'reject') {
+  return apiRequest<{ change: PharmsmartChange; changes: PharmsmartChange[]; organisation: PortalOrganisation | null }>(
+    `/v1/portal/organisation/pharmsmart-changes/${encodeURIComponent(changeId)}/${decision}`,
+    { method: 'POST', body: JSON.stringify({}) },
+  );
+}
+
+export function acceptAllPharmsmartChanges() {
+  return apiRequest<{ accepted: string[]; skipped: string[]; changes: PharmsmartChange[]; organisation: PortalOrganisation | null }>(
+    '/v1/portal/organisation/pharmsmart-changes/accept-all',
+    { method: 'POST', body: JSON.stringify({}) },
+  );
+}
+
+const adminPharmsmartPath = (organisationId: string, rest = '') => `/v1/portal/admin/organisations/${encodeURIComponent(organisationId)}/pharmsmart-changes${rest}`;
+
+export function listAdminPharmsmartChanges(organisationId: string) {
+  return apiRequest<AdminPharmsmartChanges>(adminPharmsmartPath(organisationId), { skipGetCache: true });
+}
+
+export function decideAdminPharmsmartChange(organisationId: string, changeId: string, decision: 'accept' | 'reject' | 'reverse') {
+  return apiRequest<AdminPharmsmartChanges & { change: PharmsmartChange; organisation: PortalOrganisation | null }>(
+    adminPharmsmartPath(organisationId, `/${encodeURIComponent(changeId)}/${decision}`),
+    { method: 'POST', body: JSON.stringify({}) },
+  );
+}
+
+export function acceptAllAdminPharmsmartChanges(organisationId: string) {
+  return apiRequest<AdminPharmsmartChanges & { accepted: string[]; skipped: string[]; organisation: PortalOrganisation | null }>(
+    adminPharmsmartPath(organisationId, '/accept-all'),
+    { method: 'POST', body: JSON.stringify({}) },
+  );
 }
 
 export function updatePharmacyProfile(input: UpdatePharmacyProfileInput) {

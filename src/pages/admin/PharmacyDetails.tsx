@@ -10,6 +10,8 @@ import { brandSwatchStyle, deriveTenantTheme } from '../../utils/tenantTheme';
 import { downloadContentPack } from '../../utils/pharmacyResources';
 import { splitPharmacyAddress } from './pharmacyAddress';
 import { WorldpayEmailCard } from './WorldpayEmailCard';
+import PharmsmartChangesCard from '../../components/PharmsmartChangesCard';
+import { pharmsmartTenantUpdates } from '../../utils/pharmsmartTenantUpdates';
 
 /**
  * The pharmacy's details as four small cards. Each card edits in place and saves
@@ -457,6 +459,14 @@ export function PharmacyDetails({
   const props = { organisation, editing, setEditing, save };
   return (
     <div className="pharmacy-details">
+      <PharmsmartChangesCard
+        id="pharmacy-section-pharmsmart"
+        mode="admin"
+        organisationId={organisation.id}
+        onOrganisation={updated => onSaved(pharmsmartTenantUpdates(updated))}
+        onPendingCount={count => { if (count !== (organisation.pharmsmartChangesPending ?? 0)) onSaved({ pharmsmartChangesPending: count }); }}
+        onToast={onToast}
+      />
       <PharmacyCard {...props} />
       <ContactsCard {...props} />
       <BrandCard {...props} />

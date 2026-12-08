@@ -26,41 +26,24 @@ export type AuthPhase =
 
 export interface PharmsmartSetup {
   ticket: string;
+  /** PharmSmart sends no person (Dec 2026 payload): a first sign-in always asks for both. */
   missing: Array<'email' | 'name'>;
-  email: string | null;
-  firstName: string | null;
-  lastName: string | null;
+  /** The branch the new account will belong to. */
+  pharmacyName: string | null;
 }
 
 /** Curaleaf account form values PharmSmart sent. A missing key is left for the pharmacy to type. */
-export type PharmsmartPrefill = Partial<Record<
-  | 'contactName'
-  | 'pharmacyName'
-  | 'registeredCompanyName'
-  | 'deliveryAddress'
-  | 'invoiceAddress'
-  | 'pharmacyPhone'
-  | 'pharmacyEmail'
-  | 'accountsEmail'
-  | 'accountsPhone'
-  | 'faxNumber'
-  | 'superintendentFirstName'
-  | 'superintendentLastName'
-  | 'superintendentEmail'
-  | 'superintendentPhone'
-  | 'managerFirstName'
-  | 'managerLastName'
-  | 'managerEmail'
-  | 'managerPhone',
-  string
->>;
+export type PharmsmartPrefill = Partial<Record<'pharmacyName' | 'deliveryAddress', string>>;
 
 export interface PharmsmartWelcome {
+  /** Who is visiting, when known: the signed-in staff member on the portal. PharmSmart sends no person. */
   email: string | null;
   firstName: string | null;
   lastName: string | null;
+  /** From PharmSmart: shown read-only on the Curaleaf form. */
   gphcNumber?: string | null;
-  pharmsmartPharmacyId?: string | null;
+  /** NHS ODS code PharmSmart holds for the premises: shown read-only on the Curaleaf form. */
+  odsCode?: string | null;
   prefill?: PharmsmartPrefill;
   /** Set when this GPhC already has a request waiting or on hold: the page shows that, not the forms. */
   onboardingRequest?: PharmsmartOnboardingRequestState;
@@ -76,8 +59,6 @@ export interface PharmsmartWelcome {
   termsRequired?: boolean;
   /** The request whose Partner Terms are still to accept, when `onboardingRequest` is `terms_outstanding`. */
   termsRequest?: PharmsmartTermsRequest | null;
-  /** Server-signed PharmSmart names, sent back with the Terms for the soft name check. */
-  pharmsmartTicket?: string | null;
 }
 
 /** `terms_outstanding`: the Curaleaf form arrived but the Terms were never accepted, so the page resumes there. */

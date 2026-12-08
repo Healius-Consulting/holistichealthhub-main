@@ -3,52 +3,54 @@ import { describe, it } from 'node:test';
 import { HttpError } from '../../domain/common/errors.js';
 import type { AppendAuditInput } from '../../repositories/ports/identity.port.js';
 import type { PharmsmartStaffCandidate } from '../../domain/identity/pharmsmart-sso.js';
+import type { PharmsmartDetails } from '../../domain/organisation/pharmsmart-details.js';
 import { PharmsmartSsoService } from './pharmsmart-sso.service.js';
-import { readPharmsmartNamesTicket } from '../../domain/pharmacy-onboarding/terms.js';
 
 const organisationId = '70913a30-71c3-4a41-952e-d532927af58c';
-const SECRET = 'test-secret';
+const context = { requestId: null, ipHash: null };
 
-function info(overrides: Record<string, unknown> = {}, person: Record<string, unknown> = {}) {
+function info(overrides: Record<string, unknown> = {}) {
   return JSON.stringify({
     status_code: 200,
     status_message: 'Pharmacy info',
     data: {
-      pharmacy_id: 30,
-      email: 'shop@pharmacy.test',
+      pharmacy_key: 'pharmacy-key-1',
+      sso_user_key: 'person-key-1',
       gphc: '1234471',
-      sso_user: { first_name: 'Amina', last_name: 'Khan', email: 'amina.khan@pharmacy.test', ...person },
+      address1: '12 Kirkgate',
+      town: 'Leeds',
+      postcode: 'LS1 6BY',
+      trading_name: 'Kirkgate Pharmacy',
+      ods: 'FA123',
       ...overrides,
     },
   });
 }
 
+type Branch = { id: string; gphcNumber: string; pharmsmartPharmacyKey?: string | null; primaryContactUid?: string | null; status?: string; name?: string };
+
 function service(
   body = info(),
-  pharmacies?: Array<{ id: string; gphcNumber: string; primaryContactUid?: string | null; status?: string; name?: string }>,
+  pharmacies?: Branch[],
   requests: Record<string, 'PENDING' | 'ON_HOLD' | 'ACTIVATED' | 'PENDING_NO_TERMS'> = {},
+  options: { staff?: PharmsmartStaffCandidate[]; emailOwners?: Record<string, PharmsmartStaffCandidate | 'unlinked'>; createFails?: boolean } = {},
 ) {
   const lookedUp: string[] = [];
   const audits: AppendAuditInput[] = [];
-  const created: Array<{ email: string; displayName: string; organisationId: string }> = [];
+  const created: Array<{ email: string; displayName: string; organisationId: string; pharmsmartUserKey: string }> = [];
   const adopted: string[] = [];
   const minted: string[] = [];
+  const linked: Array<{ organisationId: string; key: string }> = [];
+  const recorded: Array<{ organisationId: string; details: PharmsmartDetails }> = [];
   const branchHolds: Array<{ id: string; name?: string | null }> = [];
-  const staff: PharmsmartStaffCandidate[] = [{
-    uid: 'owner-uid',
-    organisationId,
-    email: 'owner@pharmacy.test',
-    displayName: 'Alex Owner',
-    role: 'PHARMACY_STAFF',
-    status: 'ACTIVE',
-    disabled: false,
-  }];
+  const staff: PharmsmartStaffCandidate[] = options.staff ?? [];
+  const branches: Branch[] = pharmacies ?? [
+    { id: '30', gphcNumber: '9999999', primaryContactUid: 'someone-else' },
+    { id: organisationId, gphcNumber: '1234471', primaryContactUid: 'owner-uid', name: 'Kirkgate Pharmacy' },
+  ];
   const sso = new PharmsmartSsoService({
     fetchPharmacyInfo: async () => body,
-    listOrganisations: async () => pharmacies ?? [
-      { id: '30', gphcNumber: '9999999', primaryContactUid: 'someone-else' },
-      { id: organisationId, gphcNumber: '1234471', primaryContactUid: 'owner-uid' },
-    ],
+    listOrganisations: async () => branches,
     findLatestOnboardingRequest: async gphcNumber => {
       lookedUp.push(gphcNumber);
       const status = requests[gphcNumber];
@@ -62,10 +64,15 @@ function service(
         holdReason: status === 'ON_HOLD' ? 'CURALEAF_DECLINED' as const : null,
       };
     },
-    listStaff: async () => staff,
-    findEmailOwner: async email => staff.find(member => member.email === email) ?? null,
+    findStaffByKey: async key => staff.find(member => member.pharmsmartUserKey === key) ?? null,
+    findEmailOwner: async email => options.emailOwners?.[email] ?? staff.find(member => member.email === email) ?? null,
     adoptAccount: async member => { adopted.push(member.uid); },
     createAccount: async input => {
+      if (options.createFails) {
+        // Another tab made the account with this key first.
+        staff.push({ uid: 'other-tab', organisationId: input.organisationId, email: 'tab@pharmacy.test', displayName: 'Tab', role: 'PHARMACY_STAFF', status: 'ACTIVE', disabled: false, pharmsmartUserKey: input.pharmsmartUserKey });
+        throw new Error('unique violation');
+      }
       created.push(input);
       const uid = `sso-${created.length}`;
       staff.push({
@@ -76,9 +83,17 @@ function service(
         role: 'PHARMACY_STAFF',
         status: 'ACTIVE',
         disabled: false,
+        pharmsmartUserKey: input.pharmsmartUserKey,
       });
       return uid;
     },
+    linkPharmacyKey: async (id, key) => {
+      linked.push({ organisationId: id, key });
+      const branch = branches.find(row => row.id === id);
+      if (branch && !branch.pharmsmartPharmacyKey) branch.pharmsmartPharmacyKey = key;
+      return true;
+    },
+    recordDetails: async (id, details) => { recorded.push({ organisationId: id, details }); },
     createCustomToken: async uid => {
       minted.push(uid);
       return `custom-${uid}`;
@@ -92,210 +107,213 @@ function service(
     },
     awaitingMessage: async branchName => ({ heading: 'We’re setting up your account', paragraphs: [`${branchName} is with Curaleaf`], footer: 'Questions?' }),
   });
-  return { sso, audits, created, adopted, minted, staff, lookedUp, branchHolds };
+  return { sso, audits, created, adopted, minted, staff, lookedUp, branchHolds, linked, recorded, branches };
 }
 
-describe('PharmSmart redemption', () => {
-  it('creates an SSO account for a new person on the GPhC pharmacy', async () => {
-    const { sso, created, minted, adopted } = service();
-    const result = await sso.redeem('opaque-token', { requestId: 'req-1', ipHash: 'ip' });
-    assert.equal(result.status, 'ready');
-    assert.deepEqual(created, [{
-      email: 'amina.khan@pharmacy.test',
-      displayName: 'Amina Khan',
-      organisationId,
-    }]);
-    assert.deepEqual(minted, ['sso-1']);
-    assert.deepEqual(adopted, []);
-    if (result.status === 'ready') assert.equal(result.customToken, 'custom-sso-1');
-  });
+const amina: PharmsmartStaffCandidate = {
+  uid: 'sso-amina',
+  organisationId,
+  email: 'amina@pharmacy.test',
+  displayName: 'Amina Khan',
+  role: 'PHARMACY_STAFF',
+  status: 'ACTIVE',
+  disabled: false,
+  pharmsmartUserKey: 'person-key-1',
+};
 
-  it('reuses the SSO account when the same person returns', async () => {
-    const { sso, created, minted } = service();
-    await sso.redeem('opaque-token', { requestId: null, ipHash: null });
-    const again = await sso.redeem('opaque-token', { requestId: null, ipHash: null });
-    assert.equal(created.length, 1);
-    assert.deepEqual(minted, ['sso-1', 'sso-1']);
-    assert.equal(again.status, 'ready');
-  });
-
-  it('asks for an email when PharmSmart did not send one', async () => {
-    const { sso, created } = service(info({}, { email: '' }));
-    const result = await sso.redeem('opaque-token', { requestId: null, ipHash: null });
+describe('PharmSmart redemption (Dec 2026 keys)', () => {
+  it('first sign-in after the switch: finds the branch by GPhC, saves its key, asks the person for their details', async () => {
+    const { sso, linked, minted, recorded } = service();
+    const result = await sso.redeem('opaque-token', context);
     assert.equal(result.status, 'setup');
-    assert.equal(created.length, 0);
     if (result.status !== 'setup') return;
-    assert.deepEqual(result.missing, ['email']);
-    const finished = await sso.completeSetup({
-      ticket: result.ticket,
-      email: 'amina.khan@pharmacy.test',
-    }, { requestId: null, ipHash: null });
-    assert.equal(finished.status, 'ready');
-    assert.equal(created[0]?.email, 'amina.khan@pharmacy.test');
+    assert.deepEqual(result.missing, ['name', 'email']);
+    assert.equal(result.pharmacyName, 'Kirkgate Pharmacy');
+    assert.deepEqual(linked, [{ organisationId, key: 'pharmacy-key-1' }]);
+    assert.equal(recorded[0]?.organisationId, organisationId);
+    assert.equal(recorded[0]?.details.odsCode, 'FA123');
+    assert.deepEqual(minted, []);
   });
 
-  it('returns the onboarding guide when no pharmacy account matches the GPhC', async () => {
-    const { sso, created, minted, audits } = service(info({ gphc: '5550001' }));
+  it('setup creates the person\'s account with their key, then the key signs them straight in', async () => {
+    const first = service();
+    const setup = await first.sso.redeem('opaque-token', context);
+    assert.equal(setup.status, 'setup');
+    if (setup.status !== 'setup') return;
+    const ready = await first.sso.completeSetup({ ticket: setup.ticket, email: ' Amina@Pharmacy.test ', firstName: 'Amina', lastName: ' Khan ' }, context);
+    assert.equal(ready.status, 'ready');
+    assert.deepEqual(first.created, [{ email: 'amina@pharmacy.test', displayName: 'Amina Khan', organisationId, pharmsmartUserKey: 'person-key-1' }]);
+    assert.equal(first.audits.at(-1)?.event, 'auth.pharmsmart_account_created');
+
+    const again = await first.sso.redeem('opaque-token', context);
+    assert.equal(again.status, 'ready');
+    assert.deepEqual(first.adopted, ['sso-1']);
+    assert.equal(first.created.length, 1);
+    // The branch now has its key: the second sign-in found it by key, not GPhC.
+    assert.deepEqual(first.audits.at(-1)?.details, { account: 'pharmsmart-sso', via: 'key', pharmacyKeyLinked: false });
+  });
+
+  it('never opens an existing account from a typed email', async () => {
+    const invited: PharmsmartStaffCandidate = { ...amina, uid: 'invited', pharmsmartUserKey: null };
+    const { sso, created, minted, adopted } = service(info(), undefined, {}, { staff: [invited] });
+    const setup = await sso.redeem('opaque-token', context);
+    if (setup.status !== 'setup') return assert.fail('expected setup');
+    await assert.rejects(
+      () => sso.completeSetup({ ticket: setup.ticket, email: 'amina@pharmacy.test', firstName: 'Amina', lastName: 'Khan' }, context),
+      (error: unknown) => error instanceof HttpError && error.statusCode === 409 && error.code === 'EMAIL_IN_USE',
+    );
+    assert.deepEqual([created, minted, adopted], [[], [], []]);
+  });
+
+  it('refuses incomplete setup details', async () => {
+    const { sso } = service();
+    const setup = await sso.redeem('opaque-token', context);
+    if (setup.status !== 'setup') return assert.fail('expected setup');
+    await assert.rejects(
+      () => sso.completeSetup({ ticket: setup.ticket, email: 'amina@pharmacy.test', firstName: 'Amina', lastName: '' }, context),
+      (error: unknown) => error instanceof HttpError && error.code === 'PHARMSMART_SETUP_INCOMPLETE',
+    );
+  });
+
+  it('a second tab losing the race signs into the account the first tab made', async () => {
+    const { sso, minted } = service(info(), undefined, {}, { createFails: true });
+    const setup = await sso.redeem('opaque-token', context);
+    if (setup.status !== 'setup') return assert.fail('expected setup');
+    const ready = await sso.completeSetup({ ticket: setup.ticket, email: 'amina@pharmacy.test', firstName: 'Amina', lastName: 'Khan' }, context);
+    assert.equal(ready.status, 'ready');
+    assert.deepEqual(minted, ['other-tab']);
+  });
+
+  it('signs a keyed person into a keyed branch whatever GPhC is sent', async () => {
+    const { sso, minted, linked } = service(info({ gphc: '7777777' }), [
+      { id: organisationId, gphcNumber: '1234471', pharmsmartPharmacyKey: 'pharmacy-key-1' },
+    ], {}, { staff: [amina] });
+    const result = await sso.redeem('opaque-token', context);
+    assert.equal(result.status, 'ready');
+    assert.deepEqual(minted, ['sso-amina']);
+    assert.deepEqual(linked, []);
+  });
+
+  it('refuses a removed person key and a key on another branch', async () => {
+    const removed = service(info(), undefined, {}, { staff: [{ ...amina, status: 'REMOVED', disabled: true }] });
+    await assert.rejects(
+      () => removed.sso.redeem('opaque-token', context),
+      (error: unknown) => error instanceof HttpError && error.code === 'ACCOUNT_DISABLED',
+    );
+    const elsewhere = service(info(), undefined, {}, { staff: [{ ...amina, organisationId: '30' }] });
+    await assert.rejects(
+      () => elsewhere.sso.redeem('opaque-token', context),
+      (error: unknown) => error instanceof HttpError && error.code === 'PHARMSMART_OTHER_PHARMACY',
+    );
+    assert.deepEqual(elsewhere.minted, []);
+  });
+
+  it('refuses a GPhC whose branch is linked to a different PharmSmart key', async () => {
+    const { sso, minted, audits } = service(info(), [
+      { id: organisationId, gphcNumber: '1234471', pharmsmartPharmacyKey: 'someone-elses-key' },
+    ]);
+    await assert.rejects(
+      () => sso.redeem('opaque-token', context),
+      (error: unknown) => error instanceof HttpError && error.statusCode === 409 && error.code === 'PHARMSMART_KEY_CONFLICT',
+    );
+    assert.deepEqual(minted, []);
+    assert.deepEqual(audits.at(-1)?.details, { reason: 'KEY_CONFLICT' });
+  });
+
+  it('keeps signing in when recording PharmSmart\'s details fails', async () => {
+    const built = service(info(), undefined, {}, { staff: [amina] });
+    const failing = new PharmsmartSsoService({
+      ...(built.sso as unknown as { deps: ConstructorParameters<typeof PharmsmartSsoService>[0] }).deps,
+      recordDetails: async () => { throw new Error('Data Connect down'); },
+    });
+    const result = await failing.redeem('opaque-token', context);
+    assert.equal(result.status, 'ready');
+  });
+});
+
+describe('PharmSmart onboarding welcome', () => {
+  it('returns the onboarding guide with prefill and ODS when no branch matches', async () => {
+    const { sso, created, minted, audits, recorded } = service(info({ gphc: '5550001' }));
     const result = await sso.redeem('opaque-token', { requestId: 'req-welcome', ipHash: 'ip' });
-    assert.equal(result.status === 'welcome' && typeof result.pharmsmartTicket, 'string');
-    const { pharmsmartTicket: _ticket, ...rest } = result as Extract<typeof result, { status: 'welcome' }>;
-    assert.deepEqual(rest, {
+    assert.deepEqual(result, {
       status: 'welcome',
-      firstName: 'Amina',
-      lastName: 'Khan',
-      email: 'amina.khan@pharmacy.test',
       gphcNumber: '5550001',
-      pharmsmartPharmacyId: '30',
-      prefill: { pharmacyEmail: 'shop@pharmacy.test' },
+      odsCode: 'FA123',
+      prefill: { pharmacyName: 'Kirkgate Pharmacy', deliveryAddress: '12 Kirkgate, Leeds, LS1 6BY' },
       onboardingRequest: null,
       hold: null,
       awaiting: null,
       termsRequired: false,
       termsRequest: null,
     });
-    assert.equal(created.length, 0);
-    assert.equal(minted.length, 0);
+    assert.deepEqual([created, minted, recorded], [[], [], []]);
     assert.equal(audits.at(-1)?.event, 'auth.pharmsmart_sso_refused');
-    assert.equal(audits.at(-1)?.organisationId, null);
     assert.deepEqual(audits.at(-1)?.details, { reason: 'WELCOME' });
-    assert.equal(JSON.stringify(audits.at(-1)?.details).includes('amina.khan'), false);
+    assert.equal(JSON.stringify(result).includes('pharmacy-key-1'), false, 'keys never reach the browser');
   });
 
   it('returns the awaiting-activation view for a GPhC whose request is pending', async () => {
-    const { sso, created, minted, lookedUp } = service(info({ gphc: '555 0001' }), undefined, { '5550001': 'PENDING' });
-    const result = await sso.redeem('opaque-token', { requestId: null, ipHash: null });
-    assert.equal(result.status, 'welcome');
-    if (result.status !== 'welcome') return;
+    const { sso, lookedUp } = service(info({ gphc: '555 0001' }), undefined, { '5550001': 'PENDING' });
+    const result = await sso.redeem('opaque-token', context);
+    if (result.status !== 'welcome') return assert.fail('expected welcome');
     assert.equal(result.onboardingRequest, 'pending');
-    assert.equal(result.awaiting?.heading, 'We’re setting up your account', 'the admin-edited Awaiting activation wording');
     assert.match(result.awaiting?.paragraphs[0] ?? '', /is with Curaleaf$/);
-    assert.equal(result.hold, null);
+    assert.ok(result.termsRequest?.id, 'the request lets the page offer the optional Worldpay form');
     assert.deepEqual(lookedUp, ['5550001']);
-    assert.equal(created.length, 0);
-    assert.equal(minted.length, 0);
   });
 
-  it('resumes at the Terms step when the request was sent but the Terms were never accepted', async () => {
+  it('resumes at the Terms step when the Terms were never accepted', async () => {
     const { sso } = service(info({ gphc: '5550001' }), undefined, { '5550001': 'PENDING_NO_TERMS' });
-    const result = await sso.redeem('opaque-token', { requestId: null, ipHash: null });
-    assert.equal(result.status, 'welcome');
-    if (result.status !== 'welcome') return;
+    const result = await sso.redeem('opaque-token', context);
+    if (result.status !== 'welcome') return assert.fail('expected welcome');
     assert.equal(result.onboardingRequest, 'terms_outstanding');
-    assert.deepEqual(result.termsRequest, {
-      id: '6c1c5a0e-1a1f-4f43-9d1b-6f7a6f3f0a11',
-      pharmacyName: 'Shah Pharmacy',
-      registeredCompanyName: 'Shah Health Ltd',
-    });
+    assert.deepEqual(result.termsRequest, { id: '6c1c5a0e-1a1f-4f43-9d1b-6f7a6f3f0a11', pharmacyName: 'Shah Pharmacy', registeredCompanyName: 'Shah Health Ltd' });
   });
 
-  it('a pending request with the Terms accepted shows awaiting activation, carrying the request for the optional Worldpay form', async () => {
-    const { sso } = service(info({ gphc: '5550001' }), undefined, { '5550001': 'PENDING' });
-    const result = await sso.redeem('opaque-token', { requestId: null, ipHash: null });
-    assert.equal(result.status, 'welcome');
-    if (result.status !== 'welcome') return;
-    assert.equal(result.onboardingRequest, 'pending');
-    // The page resumes nothing (no Terms step); the request id only lets it offer the Worldpay form.
-    assert.ok(result.termsRequest?.id);
-  });
-
-  it('signs PharmSmart superintendent and manager names into the welcome for the Terms soft check', async () => {
-    const { sso } = service(info({
-      gphc: '5550001',
-      superintendent: { first_name: 'Asha', last_name: 'Shah' },
-      manager: { first_name: 'Ravi', last_name: 'Patel' },
-    }));
-    const result = await sso.redeem('opaque-token', { requestId: null, ipHash: null });
-    assert.equal(result.status, 'welcome');
-    if (result.status !== 'welcome') return;
-    const claims = readPharmsmartNamesTicket(result.pharmsmartTicket, SECRET);
-    assert.equal(claims?.gphcNumber, '5550001');
-    assert.deepEqual(claims?.people, [{ firstName: 'Asha', lastName: 'Shah' }, { firstName: 'Ravi', lastName: 'Patel' }]);
-    assert.equal(readPharmsmartNamesTicket(result.pharmsmartTicket, 'another-secret'), null);
-  });
-
-  it('returns the on-hold view for a GPhC whose request is on hold, with its reason\'s hold message', async () => {
+  it('returns the on-hold view with its reason\'s hold message', async () => {
     const { sso } = service(info({ gphc: '5550001' }), undefined, { '5550001': 'ON_HOLD' });
-    const result = await sso.redeem('opaque-token', { requestId: null, ipHash: null });
-    assert.equal(result.status === 'welcome' && result.onboardingRequest, 'on_hold');
-    assert.deepEqual(result.status === 'welcome' && result.hold, {
-      reason: 'CURALEAF_DECLINED',
-      heading: 'Your application is on hold',
-      paragraphs: ['Shah Pharmacy is on hold'],
-      footer: 'Questions?',
-    });
+    const result = await sso.redeem('opaque-token', context);
+    if (result.status !== 'welcome') return assert.fail('expected welcome');
+    assert.equal(result.onboardingRequest, 'on_hold');
+    assert.deepEqual(result.hold?.paragraphs, ['Shah Pharmacy is on hold']);
   });
 
-  it('carries no hold message for a pending request', async () => {
-    const { sso } = service(info({ gphc: '5550001' }), undefined, { '5550001': 'PENDING' });
-    const result = await sso.redeem('opaque-token', { requestId: null, ipHash: null });
-    assert.equal(result.status === 'welcome' && result.hold, null);
-  });
-
-  it('opens no session for a branch on hold: the welcome shows its hold message instead', async () => {
-    const { sso, created, adopted, minted, audits, branchHolds } = service(info(), [
-      { id: organisationId, gphcNumber: '1234471', primaryContactUid: 'owner-uid', status: 'ON_HOLD', name: 'Khan Pharmacy' },
-    ]);
-    const result = await sso.redeem('opaque-token', { requestId: null, ipHash: null });
-    assert.equal(result.status, 'welcome');
-    if (result.status !== 'welcome') return;
+  it('opens no session for a branch on hold, but still links its key', async () => {
+    const { sso, minted, branchHolds, linked, recorded } = service(info(), [
+      { id: organisationId, gphcNumber: '1234471', status: 'ON_HOLD', name: 'Khan Pharmacy' },
+    ], {}, { staff: [amina] });
+    const result = await sso.redeem('opaque-token', context);
+    if (result.status !== 'welcome') return assert.fail('expected welcome');
     assert.equal(result.onboardingRequest, 'on_hold');
     assert.deepEqual(result.hold?.paragraphs, ['Khan Pharmacy needs more information']);
-    assert.equal(result.termsRequest, null);
     assert.deepEqual(branchHolds, [{ id: organisationId, name: 'Khan Pharmacy' }]);
-    assert.deepEqual([created, adopted, minted], [[], [], []]);
-    assert.equal(audits.at(-1)?.organisationId, organisationId);
-    assert.deepEqual(audits.at(-1)?.details, { reason: 'ON_HOLD' });
+    assert.deepEqual(linked, [{ organisationId, key: 'pharmacy-key-1' }]);
+    assert.deepEqual([minted, recorded], [[], []]);
   });
 
-  it('refuses to finish PharmSmart setup for a branch put on hold meanwhile, with the hold message', async () => {
-    const first = service(info({}, { email: '' }));
-    const setup = await first.sso.redeem('opaque-token', { requestId: null, ipHash: null });
-    assert.equal(setup.status, 'setup');
-    if (setup.status !== 'setup') return;
+  it('refuses to finish setup for a branch put on hold meanwhile', async () => {
+    const first = service();
+    const setup = await first.sso.redeem('opaque-token', context);
+    if (setup.status !== 'setup') return assert.fail('expected setup');
     const held = service(info(), [{ id: organisationId, gphcNumber: '1234471', status: 'ON_HOLD', name: 'Khan Pharmacy' }]);
     await assert.rejects(
-      () => held.sso.completeSetup({ ticket: setup.ticket, email: 'amina.khan@pharmacy.test' }, { requestId: null, ipHash: null }),
-      (error: unknown) => error instanceof HttpError
-        && error.statusCode === 403
-        && error.code === 'PHARMACY_ON_HOLD'
-        && (error.details as { hold: { reason: string } }).hold.reason === 'MORE_INFORMATION_NEEDED',
+      () => held.sso.completeSetup({ ticket: setup.ticket, email: 'amina@pharmacy.test', firstName: 'Amina', lastName: 'Khan' }, context),
+      (error: unknown) => error instanceof HttpError && error.statusCode === 403 && error.code === 'PHARMACY_ON_HOLD',
     );
     assert.deepEqual(held.minted, []);
   });
 
-  it('shows the forms when the latest request is not pending or on hold', async () => {
-    const { sso } = service(info({ gphc: '5550001' }), undefined, { '5550001': 'ACTIVATED' });
-    const result = await sso.redeem('opaque-token', { requestId: null, ipHash: null });
-    assert.equal(result.status === 'welcome' && result.onboardingRequest, null);
-  });
-
-  it('still opens the workspace when the GPhC matches a pharmacy account', async () => {
-    const { sso, minted } = service();
-    const result = await sso.redeem('opaque-token', { requestId: null, ipHash: null });
-    assert.equal(result.status, 'ready');
-    assert.equal(minted.length, 1);
-  });
-
-  it('refuses an ambiguous GPhC instead of showing the onboarding guide', async () => {
-    const { sso, created, minted, audits } = service(info(), [
-      { id: organisationId, gphcNumber: '1234471' },
-      { id: 'other-pharmacy', gphcNumber: '1234471' },
-    ]);
+  it('refuses an offboarded branch and an expired token', async () => {
+    const offboarded = service(info(), [{ id: organisationId, gphcNumber: '1234471', status: 'OFFBOARDED' }]);
     await assert.rejects(
-      () => sso.redeem('opaque-token', { requestId: null, ipHash: null }),
-      (error: unknown) => error instanceof HttpError && error.code === 'PHARMACY_NOT_LINKED',
+      () => offboarded.sso.redeem('opaque-token', context),
+      (error: unknown) => error instanceof HttpError && error.code === 'PHARMACY_OFFBOARDED',
     );
-    assert.equal(created.length, 0);
-    assert.equal(minted.length, 0);
-    assert.deepEqual(audits.at(-1)?.details, { reason: 'AMBIGUOUS' });
-  });
-
-  it('refuses an expired token without creating an account', async () => {
-    const { sso, created } = service('{"status_code":401,"status_message":"Token is expired"}');
+    assert.deepEqual(offboarded.linked, []);
+    const expired = service('{"status_code":401,"status_message":"Token is expired"}');
     await assert.rejects(
-      () => sso.redeem('opaque-token', { requestId: null, ipHash: null }),
+      () => expired.sso.redeem('opaque-token', context),
       (error: unknown) => error instanceof HttpError && error.code === 'PHARMSMART_TOKEN_EXPIRED',
     );
-    assert.equal(created.length, 0);
   });
 });
