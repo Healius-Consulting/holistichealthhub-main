@@ -15914,6 +15914,10 @@ table.order-crm-record__lines{ overflow: visible !important; }
   background: var(--bg-surface);
   box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.08);
   animation: curaleafModalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  /* Short screens and zoomed pages: scroll inside rather than lose the close and footer buttons. */
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
 }
 
 @keyframes curaleafModalPop {
