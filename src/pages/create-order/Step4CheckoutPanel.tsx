@@ -33,6 +33,8 @@ type Step4CheckoutPanelProps = {
   quoteSummary: { shippingPrice: number } | null;
   quotedPatientTotals: { medicine: number; discount: number; total: number } | null;
   discountError: string | null;
+  /** A line's profit is more than 100% of its wholesale cost: mentioned, never blocked. */
+  marginsSeemHigh: boolean;
   pricesLocked: boolean;
   onSetDiscount: (discount: { mode: 'amount' | 'percent'; amount: number } | null) => void;
   currentQuoteItemsCount: number;
@@ -111,6 +113,7 @@ export default function Step4CheckoutPanel({
   quoteSummary,
   quotedPatientTotals,
   discountError,
+  marginsSeemHigh,
   pricesLocked,
   currentQuoteItemsCount,
   draftBasketBlockedCount,
@@ -157,11 +160,15 @@ export default function Step4CheckoutPanel({
   // The last step of the order: say what leaves the pharmacy before it does.
   const confirmSubmit = () => confirmStep.ask({
     icon: paidRedo ? Banknote : selectedPaymentRoute === 'worldpay' ? Send : CreditCard,
-    body: paidRedo
+    body: (paidRedo
       ? 'This will save the replacement order and move the patient’s paid balance onto it. The patient is not asked to pay again. It can’t be undone.'
       : selectedPaymentRoute === 'worldpay'
         ? `This will create the order and a Worldpay payment link for ${totalText}. The link is copied for you to send to the patient. You can cancel the order until it is paid.`
-        : `This will create the order for ${totalText}. Next, take the payment in the pharmacy; the order goes to Curaleaf once you record it.`,
+        : `This will create the order for ${totalText}. Next, take the payment in the pharmacy; the order goes to Curaleaf once you record it.`)
+      + (!paidRedo && marginsSeemHigh ? ' Some margins seem quite high.' : ''),
+    // The pharmacy sets its own prices, so it confirms them; a paid replacement's price
+    // was settled with the original order.
+    acknowledge: paidRedo ? undefined : 'Are you sure you want to use these margins? You cannot change them unless you cancel the order before the patient has paid.',
     onConfirm: onSubmit,
   });
 

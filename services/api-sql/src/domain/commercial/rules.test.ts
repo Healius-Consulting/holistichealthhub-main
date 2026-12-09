@@ -2,36 +2,52 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   DEFAULT_RETENTION_WINDOWS,
-  discountFloorError,
+  applyStaffLinePrices,
   discountFromInput,
   inactiveFromLastPayment,
   inferRetention,
-  linePriceError,
+  marginSeemsHigh,
   medicinesGrossProfitPence,
+  orderTotalError,
   prefillPatientPricePence,
   proportionalDiscountShare,
   weightedMarginPercent,
 } from './rules.js';
 
 describe('line prices', () => {
-  it('accepts a price inside the 35% margin and rejects a penny over, and rejects a price below wholesale', () => {
-    const cap = Math.floor(8_000 / 0.65);
-    assert.equal(linePriceError(cap, 8_000), null);
-    assert.match(linePriceError(cap + 1, 8_000) ?? '', /35%/);
-    assert.match(linePriceError(7_999, 8_000) ?? '', /wholesale/);
+  const quoteItems = [{ packId: 'P1', patientPence: 8_500, wholesalePence: 5_000 }];
+  const price = (unitPricePence: number, discountPence = 0) => applyStaffLinePrices({
+    lines: [{ packId: 'P1', quantity: 1, unitPricePence }],
+    quoteItems,
+    discountPence,
+    pharmacyDeliveryPence: 0,
   });
 
-  it('keeps a saved price under the margin cap and pulls one above it down', () => {
-    assert.equal(prefillPatientPricePence({ savedPence: 18_700, rrpPence: 16_000, wholesalePence: 15_000 }), 18_700);
-    assert.equal(prefillPatientPricePence({ savedPence: 25_000, rrpPence: 20_000, wholesalePence: 15_000 }), Math.floor(15_000 / 0.65));
+  it('accepts any price the pharmacy sets, above the old 35% cap or below wholesale', () => {
+    assert.ok(!('error' in price(20_000)));
+    assert.ok(!('error' in price(1_000)));
+  });
+
+  it('warns, without blocking, only when profit is more than 100% of the wholesale cost', () => {
+    assert.equal(marginSeemsHigh(10_000, 5_000), false);
+    assert.equal(marginSeemsHigh(10_001, 5_000), true);
+    assert.equal(marginSeemsHigh(10_001, 0), false);
+  });
+
+  it('starts from the saved price, otherwise the RRP, with no band', () => {
+    assert.equal(prefillPatientPricePence({ savedPence: 25_000, rrpPence: 20_000 }), 25_000);
+    assert.equal(prefillPatientPricePence({ savedPence: null, rrpPence: 20_000 }), 20_000);
   });
 });
 
 describe('order discount', () => {
-  it('discounts medicines only and refuses a net below wholesale', () => {
+  it('discounts medicines only, below wholesale if the pharmacy chooses, but not to a £0 order', () => {
     assert.equal(discountFromInput(20_000, { mode: 'percent', percent: 10 }), 2_000);
-    assert.equal(discountFloorError(20_000, 2_000, 16_395), null);
-    assert.match(discountFloorError(20_000, 5_000, 16_395) ?? '', /wholesale/);
+    const discounted = applyStaffLinePrices({ lines: [{ packId: 'P1', quantity: 1, unitPricePence: 8_500 }], quoteItems: [{ packId: 'P1', patientPence: 8_500, wholesalePence: 5_000 }], discountPence: 5_000, pharmacyDeliveryPence: 0 });
+    assert.ok(!('error' in discounted) && discounted.totalPence === 3_500);
+    const free = applyStaffLinePrices({ lines: [{ packId: 'P1', quantity: 1, unitPricePence: 8_500 }], quoteItems: [{ packId: 'P1', patientPence: 8_500, wholesalePence: 5_000 }], discountPence: 9_000, pharmacyDeliveryPence: 0 });
+    assert.ok('error' in free && /above £0/.test(free.error));
+    assert.equal(orderTotalError(1), null);
   });
 
   it('splits a partial refund discount in proportion to the line price', () => {

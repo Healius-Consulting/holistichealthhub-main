@@ -1,35 +1,33 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { clampPatientPricePence, linePriceError, nudgePatientPricePence, parsePatientPricePence } from '../src/utils/commercial.ts';
+import { clampPatientPricePence, formatGlanceMargin, marginSeemsHigh, nudgePatientPricePence, parsePatientPricePence } from '../src/utils/commercial.ts';
 
-test('price steps stop on the wholesale floor and the 35% margin cap', () => {
-  const wholesale = 6_800;
-  const cap = nudgePatientPricePence(10_400, 10, wholesale);
-  assert.equal(cap, 10_461);
-  assert.equal(linePriceError(cap, wholesale), null);
-  assert.equal(nudgePatientPricePence(cap, 1, wholesale), cap);
-  assert.match(linePriceError(cap + 1, wholesale) ?? '', /35%/);
-
-  const floor = nudgePatientPricePence(6_900, -10, wholesale);
-  assert.equal(floor, wholesale);
-  assert.equal(linePriceError(floor, wholesale), null);
-  assert.equal(nudgePatientPricePence(floor, -1, wholesale), floor);
-  assert.match(linePriceError(floor - 1, wholesale) ?? '', /wholesale/);
+// Pharmacies set their own prices (client, 9 Dec 2026): no margin cap and no wholesale floor.
+test('price steps move by whole pounds with no ceiling, and minus stops at £1.00', () => {
+  assert.equal(nudgePatientPricePence(9_000, 1), 9_100);
+  assert.equal(nudgePatientPricePence(9_000, -1), 8_900);
+  assert.equal(nudgePatientPricePence(50_000, 10), 51_000);
+  assert.equal(nudgePatientPricePence(150, -1), 150);
+  assert.equal(nudgePatientPricePence(200, -1), 100);
 });
 
-test('a step inside the band moves by exactly that many pounds', () => {
-  assert.equal(nudgePatientPricePence(9_000, 1, 6_800), 9_100);
-  assert.equal(nudgePatientPricePence(9_000, -1, 6_800), 8_900);
+test('a typed price is kept as typed, from 1p up', () => {
+  assert.equal(clampPatientPricePence(1_000_000), 1_000_000);
+  assert.equal(clampPatientPricePence(100), 100);
+  assert.equal(clampPatientPricePence(-500), 1);
+  assert.equal(clampPatientPricePence(0), 1);
 });
 
-test('a typed price above or below the band snaps to the cap or the wholesale floor', () => {
-  const wholesale = 4_200;
-  const cap = clampPatientPricePence(1_000_000, wholesale);
-  assert.equal(cap, 6_461);
-  assert.equal(linePriceError(cap, wholesale), null);
-  assert.equal(clampPatientPricePence(100, wholesale), wholesale);
-  assert.equal(clampPatientPricePence(-500, wholesale), wholesale);
-  assert.equal(clampPatientPricePence(5_000, wholesale), 5_000);
+test('the margin note shows only when profit is more than 100% of the wholesale cost', () => {
+  assert.equal(marginSeemsHigh(13_600, 6_800), false);
+  assert.equal(marginSeemsHigh(13_601, 6_800), true);
+  assert.equal(marginSeemsHigh(1_000, 6_800), false);
+  assert.equal(marginSeemsHigh(5_000, 0), false);
+});
+
+test('a price below cost shows its loss with a leading minus', () => {
+  assert.equal(formatGlanceMargin(-22, 20), '−£22.00 · −110% margin');
+  assert.equal(formatGlanceMargin(43, 85), '£43.00 · 50.6% margin');
 });
 
 test('typed prices parse to pence; anything else keeps the current price', () => {

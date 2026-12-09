@@ -547,6 +547,8 @@ export interface PortalOrderInput {
   patientId: string;
   medicineTotalPence?: number;
   discountPence?: number;
+  /** Staff ticked the margins confirmation on submit; the API records who and when. */
+  pricesConfirmed?: boolean;
   dispensingFeePence: number;
   pharmacyDeliveryPence: number;
   totalPence?: number;

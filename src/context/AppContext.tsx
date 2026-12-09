@@ -536,7 +536,7 @@ export const lineContribution = (item: LineItem) => item.cost === null ? null : 
 /* The money vocabulary itself lives in utils/pricing so it is testable without
    React; it is re-exported here because every screen already imports from the
    app context for money(), lineRevenue() and friends. */
-export { PATIENT_PRICE_LABEL, PHARMACY_COST_LABEL, WHOLESALE_LABEL, WHOLESALE_LABEL_SHORT, MARGIN_HEALTHY_PCT, formatMargin, formatPounds, marginPercent, marginToneClass } from '../utils/pricing';
+export { PATIENT_PRICE_LABEL, PHARMACY_COST_LABEL, WHOLESALE_LABEL, WHOLESALE_LABEL_SHORT, formatMargin, formatPounds, marginPercent } from '../utils/pricing';
 
 function prescriptionIsPaymentReady(prescription: Prescription) {
   const sourceVerified = prescription.entryMode === 'manual'

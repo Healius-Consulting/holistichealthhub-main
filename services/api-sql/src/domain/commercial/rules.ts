@@ -4,42 +4,34 @@
  * so Overview, Financials and Create order cannot drift apart.
  */
 
-/** Gross margin ceiling: (patient price − wholesale) / patient price. */
-export const MAX_GROSS_MARGIN = 0.35;
+/**
+ * Pharmacies set their own prices: no margin ceiling and no wholesale floor (client,
+ * 9 Dec 2026). A price more than double the wholesale cost (profit above 100% of cost)
+ * only shows a warning on screen; nothing is blocked.
+ */
+export const HIGH_MARGIN_MARKUP = 1;
 export const INACTIVE_AFTER_MS = 56 * 24 * 60 * 60 * 1000;
 
 export type DiscountMode = 'amount' | 'percent';
 
-/** Highest whole-pence price whose gross margin is still within 35%. */
-export function maxPatientPricePence(wholesalePence: number) {
-  const wholesale = Math.max(0, Math.round(wholesalePence));
-  if (wholesale === 0) return 0;
-  return Math.floor(wholesale / (1 - MAX_GROSS_MARGIN));
+/** True when the price's profit is more than 100% of the wholesale cost. False when cost is unknown. */
+export function marginSeemsHigh(pricePence: number, wholesalePence: number) {
+  const wholesale = Math.round(wholesalePence);
+  if (!(wholesale > 0)) return false;
+  return Math.round(pricePence) - wholesale > wholesale * HIGH_MARGIN_MARKUP;
 }
 
-/** Null when the price is inside the 35% margin cap and the wholesale floor. */
-export function linePriceError(pricePence: number, wholesalePence: number) {
-  const price = Math.round(pricePence);
-  const floor = Math.max(0, Math.round(wholesalePence));
-  const cap = maxPatientPricePence(floor);
-  if (price > cap) return 'Price cannot take the margin above 35%.';
-  if (price < floor) return 'Price cannot be below wholesale cost.';
-  return null;
-}
-
-/**
- * Last charged price, never above the 35% margin cap. A risen RRP does not
- * lift the saved price. A price above the cap is pulled down to it.
- */
+/** The pharmacy's last price for the product, otherwise the RRP. No band. */
 export function prefillPatientPricePence(input: {
   savedPence: number | null;
   rrpPence: number;
-  wholesalePence: number;
 }) {
-  const floor = Math.max(0, Math.round(input.wholesalePence));
-  const cap = maxPatientPricePence(floor);
-  const base = input.savedPence == null ? Math.round(input.rrpPence) : Math.round(input.savedPence);
-  return Math.min(cap, Math.max(floor, base));
+  return Math.max(1, Math.round(input.savedPence == null ? input.rrpPence : input.savedPence));
+}
+
+/** Not a margin rule: a payment link or card payment can't be for £0. */
+export function orderTotalError(totalPence: number) {
+  return Math.round(totalPence) > 0 ? null : 'The order total must be above £0.';
 }
 
 export function discountFromInput(medicinesPence: number, input: { mode: DiscountMode; amountPence?: number; percent?: number }) {
@@ -52,12 +44,6 @@ export function discountFromInput(medicinesPence: number, input: { mode: Discoun
   const amount = Math.round(input.amountPence ?? 0);
   if (!Number.isFinite(amount) || amount < 0) return null;
   return Math.min(medicines, amount);
-}
-
-export function discountFloorError(medicinesPence: number, discountPence: number, wholesalePence: number) {
-  const net = Math.max(0, Math.round(medicinesPence)) - Math.max(0, Math.round(discountPence));
-  if (net < Math.max(0, Math.round(wholesalePence))) return 'Discount would take medicines below wholesale cost.';
-  return null;
 }
 
 /** Share of an order discount that belongs to the refunded lines, by price. */
@@ -94,22 +80,19 @@ export function applyStaffLinePrices<T extends { packId: string; quantity: numbe
     wholesale += quote.wholesalePence * line.quantity;
     return { ...line, unitPricePence: price };
   });
-  for (const line of lines) {
-    const quote = input.quoteItems.find(item => item.packId === line.packId);
-    if (!quote || !line.unitPricePence) continue;
-    const error = linePriceError(line.unitPricePence, quote.wholesalePence);
-    if (error) return { error };
-  }
-  const discount = Math.max(0, Math.round(input.discountPence));
-  const floor = discountFloorError(grossMedicine, discount, wholesale);
-  if (floor) return { error: floor };
+  // Staff prices are the pharmacy's call, above or below Curaleaf's numbers. The discount
+  // can't exceed the medicines, and the order must still cost something to pay for.
+  const discount = Math.min(grossMedicine, Math.max(0, Math.round(input.discountPence)));
   const medicineTotalPence = grossMedicine - discount;
+  const totalPence = medicineTotalPence + Math.max(0, Math.round(input.pharmacyDeliveryPence));
+  const totalError = orderTotalError(totalPence);
+  if (totalError) return { error: totalError };
   return {
     lines,
     medicineTotalPence,
     discountPence: discount,
     wholesalePence: wholesale,
-    totalPence: medicineTotalPence + Math.max(0, Math.round(input.pharmacyDeliveryPence)),
+    totalPence,
   };
 }
 

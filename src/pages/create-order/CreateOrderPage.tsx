@@ -35,7 +35,7 @@ import { ApiRequestError, checkPrescriptionSerialAvailability, createOrderDraft,
 import { curaleafPlacementUnlocked, snapshotQuoteFromCatalogue } from '../../utils/curaleafPlacement';
 import { formatPatientDob } from '../../utils/patientDob';
 import { canCreateOrderForPatient, canLinkPatientOnOrderDraft } from '../../utils/patientOrderEligibility';
-import { discountFloorError, discountPence } from '../../utils/commercial';
+import { discountPence, marginSeemsHigh, orderTotalError } from '../../utils/commercial';
 import { demoPrescriptionReplacementPreview } from '../../utils/demoPrescriptionResolution';
 import { MAX_PRESCRIPTION_FILE_BYTES, isPersistedPrescriptionFileId, resolvePrescriptionContentType } from '../../utils/prescriptionFile';
 import { draftAllowsAdditionalPrescriptions } from '../../utils/replacementPrescriptionCopy';
@@ -401,9 +401,9 @@ export default function CreateOrderPage() {
   const draftBasketCount = draftBasketItems.length;
   const medicinePounds = draftBasketItems.reduce((sum, item) => sum + item.retail * item.qty, 0);
   const discountPounds = activeOrder ? discountPence(Math.round(medicinePounds * 100), activeOrder.discount) / 100 : 0;
-  const wholesalePounds = draftBasketItems.reduce((sum, item) => sum + (item.cost ?? 0) * item.qty, 0);
-  const discountError = activeOrder && wholesaleKnown && discountPounds > 0
-    ? discountFloorError(Math.round(medicinePounds * 100), Math.round(discountPounds * 100), Math.round(wholesalePounds * 100))
+  // Not a margin rule (pharmacies set their own prices): a payment can't be for £0.
+  const discountError = activeOrder && draftBasketItems.length > 0 && discountPounds > 0
+    ? orderTotalError(Math.round((medicinePounds - discountPounds + (activeOrder.pharmacyDelivery || 0)) * 100))
     : null;
   const quotedPatientTotals = !activeOrder || draftBasketCount === 0
     ? null
@@ -430,7 +430,7 @@ export default function CreateOrderPage() {
     ...incompletePrescriptionGates,
     ...readiness,
     { label: requiresLiveCuraleafEvidence ? 'Live Curaleaf price and stock quote verified' : 'Curaleaf quote optional in training', complete: quoteGateComplete },
-    { label: 'Medicines stay at or above wholesale cost', complete: !discountError },
+    ...(discountError ? [{ label: 'Order total is above £0', complete: false }] : []),
     { label: paidRedo ? 'Original verified payment route retained' : selectedPaymentRoute === 'worldpay' ? 'Worldpay merchant connection verified' : 'Pharmacy-managed payment route selected', complete: paymentRouteReady },
     ...(activeOrder.redoContext?.isPaidRedo ? [{ label: 'Replacement price decision recorded', complete: redoPriceResolutionReady }] : []),
   ] : [];
@@ -744,6 +744,8 @@ export default function CreateOrderPage() {
           paymentRoute: selectedPaymentRoute,
           medicineTotalPence,
           discountPence: discountPenceAmount,
+          // Staff ticked "Are you sure you want to use these margins?" to get here.
+          pricesConfirmed: !activeOrder.redoContext?.isPaidRedo,
           dispensingFeePence,
           pharmacyDeliveryPence,
           totalPence,
@@ -1426,6 +1428,7 @@ export default function CreateOrderPage() {
                   checkoutBusy={checkoutBusy}
                   onRefreshQuote={() => void refreshQuote()}
                   discountError={discountError}
+                  marginsSeemHigh={draftBasketItems.some(item => item.cost != null && marginSeemsHigh(Math.round(item.retail * 100), Math.round(item.cost * 100)))}
                   pricesLocked={activeOrder.payment.status !== 'none'}
                   onSetDiscount={discount => dispatch({ type: 'SET_ORDER_DISCOUNT', orderId: activeOrder.id, discount })}
                   onSetPharmacyDelivery={amount => dispatch({ type: 'SET_ORDER_PHARMACY_DELIVERY', orderId: activeOrder.id, amount })}
