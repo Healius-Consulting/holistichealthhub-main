@@ -24,7 +24,6 @@ import type {
   UpdateOrganisationInput,
   UpdatePharmacyProfileInput,
   PaymentSettings,
-  CuraleafDevCatalogue,
   CuraleafCatalogue,
   CuraleafQuote,
   CuraleafQuoteRequestItem,
@@ -1394,10 +1393,6 @@ export function queueReferralPatientEmail(submissionId: string, organisationId: 
 export function getCuraleafConnectionStatus(organisationId?: string) {
   const query = organisationId ? `?organisationId=${encodeURIComponent(organisationId)}` : '';
   return apiRequest<CuraleafConnectionStatus>(`/v1/portal/integrations/curaleaf/status${query}`);
-}
-
-export function getDevCuraleafCatalogue() {
-  return apiRequest<CuraleafDevCatalogue>('/v1/dev/curaleaf/catalog');
 }
 
 /**

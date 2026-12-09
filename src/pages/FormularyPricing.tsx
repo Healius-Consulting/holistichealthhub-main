@@ -131,6 +131,12 @@ export default function FormularyPricing() {
           title="Curaleaf's product list"
           detail={`Curaleaf's product list${productList ? `, ${LISTED_DATE.format(new Date(`${productList.receivedAt}T00:00:00Z`))}` : ''}. Prices appear when your pharmacy connects to Curaleaf live.`}
         />
+      ) : state.catalogueSource === 'training' ? (
+        <ProviderStatusNotice
+          state="waiting"
+          title="Demo medicines"
+          detail="Local preview: the training catalogue. Add &prelive=1 to the address to see Curaleaf's product list, as a pharmacy not yet connected sees it."
+        />
       ) : state.catalogueSource !== 'curaleaf' ? (
         <ProviderStatusNotice
           title="Catalogue has not loaded"
