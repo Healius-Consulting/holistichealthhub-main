@@ -1,6 +1,6 @@
 import { formatUkDateTime } from '../utils/ukDates';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ChevronLeft, ChevronRight, CircleDollarSign, Package, RefreshCw, Search, ShieldCheck, Tags } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CircleDollarSign, Info, Package, RefreshCw, Search, ShieldCheck, Tags } from 'lucide-react';
 import ProviderStatusNotice from '../components/ProviderStatusNotice';
 import MedicineLabel from '../components/MedicineLabel';
 import PriceVsRrp from '../components/PriceVsRrp';
@@ -17,6 +17,18 @@ const LISTED_DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 's
 
 const TYPE_FILTERS = ['All', 'oil', 'flos', 'capsule', 'lozenge', 'vape', 'other'] as const;
 const PAGE_SIZE = 25;
+
+const PENDING_LIVE_PRICE = 'Pending until the live price arrives from Curaleaf';
+
+/** A price on Curaleaf's product list, before the pharmacy has a live connection. */
+function PendingLivePrice() {
+  return (
+    <span className="pricing-pending" title={PENDING_LIVE_PRICE}>
+      Pending
+      <Info size={13} className="pricing-pending__icon" aria-label={PENDING_LIVE_PRICE} role="img" />
+    </span>
+  );
+}
 
 export default function FormularyPricing() {
   const { state, dispatch } = useApp();
@@ -170,7 +182,7 @@ export default function FormularyPricing() {
           </div>
           <label className="pricing-search">
             <Search size={15} />
-            <input className="input" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search name, strength or SKU" aria-label="Search Curaleaf catalogue" />
+            <input className="input" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search name or strength" aria-label="Search Curaleaf catalogue" />
           </label>
         </header>
 
@@ -183,13 +195,12 @@ export default function FormularyPricing() {
         </div>
 
         {/* Focusable so a keyboard can scroll it sideways when it is wider than the ledger. */}
-        <div className="pricing-table pricing-table--readonly" role="table" aria-label="Curaleaf products: name, strength, pack size, SKU, RRP, your price and wholesale" tabIndex={0}>
+        <div className="pricing-table pricing-table--readonly" role="table" aria-label="Curaleaf products: name, strength, pack size, RRP, your price and wholesale" tabIndex={0}>
           <div className="pricing-table__head" role="row">
             <span role="columnheader">Name</span>
             <span role="columnheader">Strength</span>
             <span role="columnheader">Pack Size</span>
             <span role="columnheader">Stock Status</span>
-            <span role="columnheader">SKU</span>
             <span role="columnheader">RRP</span>
             <span role="columnheader">Your Price</span>
             <span role="columnheader">{WHOLESALE_LABEL}</span>
@@ -199,7 +210,7 @@ export default function FormularyPricing() {
               <Search size={20} />
               <span><strong>No products match</strong><small>Change the search or product type.</small></span>
             </div>
-          ) : pageProducts.map(({ product, described, skus }, index) => {
+          ) : pageProducts.map(({ product, described }, index) => {
             const stock = catalogueStockStatus(product);
             const yourPence = yourPricePence.get(product.id) ?? null;
             return (
@@ -220,19 +231,15 @@ export default function FormularyPricing() {
               <span className={`pricing-stock ${showListed ? '' : catalogueStockToneClass(stock)}`} role="cell">
                 {showListed ? '—' : <><i aria-hidden="true" />{catalogueStockLabel(stock)}</>}
               </span>
-              <span className="pricing-sku" role="cell" title={skus.length > 1 ? skus.join(', ') : undefined}>
-                {skus[0] ?? '—'}
-                {skus.length > 1 ? <small> +{skus.length - 1} more</small> : null}
-              </span>
               <span className="pricing-patient-price" role="cell">
                 <CircleDollarSign size={14} aria-hidden="true" />
-                <strong>{showListed ? 'On live connection' : product.retail > 0 ? money(product.retail) : 'Not supplied'}</strong>
+                {showListed ? <PendingLivePrice /> : <strong>{product.retail > 0 ? money(product.retail) : 'Not supplied'}</strong>}
               </span>
               <span className="pricing-your-price" role="cell">
                 {/* Shown on a phone only, where the column headers are hidden. */}
                 <small className="pricing-your-price__label">Your Price</small>
                 {showListed ? (
-                  <small>On live connection</small>
+                  <PendingLivePrice />
                 ) : yourPence != null ? (
                   <>
                     <strong>{money(yourPence / 100)}</strong>
@@ -243,7 +250,7 @@ export default function FormularyPricing() {
                 )}
               </span>
               <span className="pricing-cost" role="cell">
-                <strong>{showListed ? 'On live connection' : product.cost && product.cost > 0 ? money(product.cost) : 'Confirmed by quote'}</strong>
+                {showListed ? <PendingLivePrice /> : <strong>{product.cost && product.cost > 0 ? money(product.cost) : 'Confirmed by quote'}</strong>}
               </span>
             </div>
             );

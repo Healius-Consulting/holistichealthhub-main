@@ -49,7 +49,6 @@ import { useModalFocus } from '../accessibility/useModalFocus';
 import { isLocalPortalPreview } from '../dev/localPortalPreview';
 import MedicineLabel from '../components/MedicineLabel';
 import { catalogueEntryFor, medicineFacts } from '../utils/medicineFacts';
-import { skusForCatalogueItem, useCuraleafProductList } from '../utils/curaleafProductList';
 import { isOpenPharmacyWorkspace } from '../training/workspace';
 import { ApiRequestError, confirmPortalOrderRefund, confirmPrescriptionRefund, createPortalOrderRefund, getPrescriptionFileDownloadUrl, handoutPortalOrder, placePrescriptionManually, recordPortalGoodsReceipt, recordPortalManualPayment, requestPortalOrderCancellation, resolvePortalQuoteReview, resendWorldpayPaymentLink } from '../shared/api';
 import { PrescriptionRefundDialog } from './orders/PrescriptionRefundDialog';
@@ -2281,9 +2280,7 @@ function MedicineFacts({ element: Tag = 'span', name, item, children }: { elemen
       window.removeEventListener('blur', close);
     };
   }, [open]);
-  const productList = useCuraleafProductList(Boolean(item));
-  const entry = catalogueEntryFor(item, state.catalogue);
-  const facts = medicineFacts(item, state.catalogue, entry ? skusForCatalogueItem(entry, productList) : []);
+  const facts = medicineFacts(item, state.catalogue);
   if (!facts.length) return <Tag>{children}</Tag>;
   return (
     <Tag
