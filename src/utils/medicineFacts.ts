@@ -35,8 +35,6 @@ export function catalogueEntryFor(
 export function medicineFacts(
   item: LineItem | undefined,
   catalogue: readonly CatalogueItem[],
-  /** Every SKU Curaleaf lists this medicine under, from its product list. */
-  listedSkus: readonly string[] = [],
 ): Array<[string, string]> {
   if (!item) return [];
   const product = catalogueEntryFor(item, catalogue);
@@ -51,8 +49,6 @@ export function medicineFacts(
     if (item.qty > 1) facts.push(['Line total', `${formatPounds(item.retail * item.qty)} for ${packs(item.qty)}`]);
   }
   if (item.cost != null) facts.push(['Wholesale cost', `${formatPounds(item.cost)} a pack, ex VAT`]);
-  const skus = product?.sku ? [product.sku] : [...listedSkus];
-  if (skus.length) facts.push([skus.length === 1 ? 'SKU' : 'SKUs', skus.join(', ')]);
   // The name above is shortened; the hover keeps Curaleaf's own wording for checking a script.
   if (described.curaleafName && described.curaleafName !== described.name) facts.push(['Curaleaf name', described.curaleafName]);
   return facts;
