@@ -170,7 +170,9 @@ export default function PharmacyOverview() {
   const [liveOverview, setOverview] = useState<PharmacyOverviewContract | null>(null);
   const [demoAsOf, setDemoAsOf] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
+  // Starts true: the first paint is "loading", not "Overview Unavailable" while the
+  // first request is still in flight.
+  const [refreshing, setRefreshing] = useState(true);
   const organisation = state.organisations.find(org => org.id === state.currentOrganisationId) ?? state.organisations[0];
   const sandboxOverview = usesSandboxDummyPack({ demo: state.demoMode, localPreview: isLocalPortalPreview });
 
