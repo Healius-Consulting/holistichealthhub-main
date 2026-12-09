@@ -2281,6 +2281,44 @@ function MedicineFacts({ element: Tag = 'span', name, item, children }: { elemen
   const { state } = useApp();
   const tipId = useId();
   const [open, setOpen] = useState(false);
+  const openTimer = useRef<number | undefined>(undefined);
+  const hide = () => {
+    window.clearTimeout(openTimer.current);
+    setOpen(false);
+  };
+  // As on the Orders board's lane headers: hover waits a moment, so a pointer crossing the
+  // list doesn't flash cards over it; only keyboard focus opens it at once (a mouse click
+  // focuses the item too, and the browser hands focus back when the tab is reopened).
+  const showSoon = () => {
+    window.clearTimeout(openTimer.current);
+    openTimer.current = window.setTimeout(() => setOpen(true), 300);
+  };
+  const showOnKeyboardFocus = (target: HTMLElement) => {
+    let keyboard = true;
+    try {
+      keyboard = target.matches(':focus-visible');
+    } catch {
+      // An engine without :focus-visible: keep the old behaviour.
+    }
+    if (keyboard) setOpen(true);
+  };
+  useEffect(() => {
+    const timer = openTimer;
+    return () => window.clearTimeout(timer.current);
+  }, []);
+  // A scroll, resize or leaving the browser tab closes it, as with the lane cards.
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = () => setOpen(false);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    window.addEventListener('blur', close);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+      window.removeEventListener('blur', close);
+    };
+  }, [open]);
   const facts = medicineFacts(item, state.catalogue);
   if (!facts.length) return <Tag>{children}</Tag>;
   return (
@@ -2288,14 +2326,14 @@ function MedicineFacts({ element: Tag = 'span', name, item, children }: { elemen
       className={`medicine-line${Tag === 'span' ? ' medicine-line--inline' : ''}`}
       tabIndex={0}
       aria-describedby={tipId}
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
-      onFocus={() => setOpen(true)}
-      onBlur={() => setOpen(false)}
+      onMouseEnter={showSoon}
+      onMouseLeave={hide}
+      onFocus={event => showOnKeyboardFocus(event.currentTarget)}
+      onBlur={hide}
       onKeyDown={event => {
         if (event.key === 'Escape' && open) {
           event.stopPropagation();
-          setOpen(false);
+          hide();
         }
       }}
     >

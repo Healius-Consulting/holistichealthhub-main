@@ -22895,7 +22895,8 @@ html[data-theme='dark'] .wpa-optional.wpa-optional{ color: #c5d4cc; background: 
 .parcel-check__checks{ display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 0; padding: 0; list-style: none; }
 .parcel-check__checks li{ display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg-elevated); color: var(--text-secondary); font-size: 13px; font-weight: 550; }
 .parcel-check__checks svg{ flex: 0 0 auto; color: var(--text-tertiary); }
-.parcel-check{ border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elevated); overflow: hidden; }
+.parcel-check{ border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elevated); }
+.parcel-check__lines > li:last-child{ border-radius: 0 0 9px 9px; }
 .parcel-check__head{ display: flex; justify-content: space-between; gap: 16px; padding: 9px 14px; border-bottom: 1px solid var(--border); color: var(--text-secondary); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .parcel-check__lines{ display: grid; margin: 0; padding: 0; list-style: none; }
 .parcel-check__lines > li{ display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 14px; color: var(--text-primary); font-size: 14px; font-weight: 600; }
@@ -23078,8 +23079,9 @@ html[data-theme='dark'] .wpa-optional.wpa-optional{ color: #c5d4cc; background: 
   .confirm-dialog footer .btn{ width: 100%; justify-content: center; }
 }
 
-/* Hover or focus a medicine in an order to see its price and what it is. The card hangs
-   off the item, so moving the pointer onto it keeps it open; the padding bridges the gap. */
+/* Hover or focus a medicine in an order to see its price and what it is. Like a lane
+   card on the Orders board, the card ignores the pointer, so it goes as soon as the
+   pointer leaves the medicine, even onto the card itself. */
 .medicine-line{
   position: relative;
   min-height: 44px;
@@ -23087,9 +23089,14 @@ html[data-theme='dark'] .wpa-optional.wpa-optional{ color: #c5d4cc; background: 
   cursor: help;
   outline-offset: 2px;
 }
+.medicine-line{ transition: background-color .15s ease, border-color .15s ease; }
 .medicine-line:hover,
 .medicine-line:focus-visible{
   border-color: var(--border-strong, var(--border));
+}
+/* A list row tints under the pointer, so it's clear which medicine the card is about. */
+:is(.order-task__list, .parcel-check__lines) li.medicine-line:is(:hover, :focus-visible){
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
 }
 .medicine-tip{
   position: absolute;
@@ -23100,9 +23107,18 @@ html[data-theme='dark'] .wpa-optional.wpa-optional{ color: #c5d4cc; background: 
   width: max-content;
   max-width: min(340px, 86vw);
   padding-top: 6px;
-  cursor: default;
+  pointer-events: none;
 }
 .medicine-tip[hidden]{ display: none; }
+/* The card eases in, like a lane card on the Orders board settling into place. */
+.medicine-tip:not([hidden]) .medicine-tip__card{ animation: medicine-tip-in .16s ease-out both; }
+@keyframes medicine-tip-in{
+  from{ opacity: 0; transform: translateY(-4px) scale(.98); }
+  to{ opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce){
+  .medicine-tip:not([hidden]) .medicine-tip__card{ animation: none; }
+}
 /* In a table cell the trigger is just the medicine's name, stacked over its strength. */
 .medicine-line.medicine-line--inline{
   display: inline-flex;
