@@ -571,6 +571,10 @@
 /* Anything not confirmed gets a visible edge as well as its words. */
 .overview-integration-chip--degraded { border-color: #e0be86; background: #fffaf2; }
 .overview-integration-chip--unavailable { border-color: #e3aaa7; background: #fff7f6; }
+html[data-theme='dark'] .overview-integration-chip--degraded { border-color: color-mix(in srgb, var(--color-warning) 45%, var(--border)); background: color-mix(in srgb, var(--color-warning) 10%, var(--bg-elevated)); }
+html[data-theme='dark'] .overview-integration-chip--unavailable { border-color: color-mix(in srgb, var(--color-danger) 45%, var(--border)); background: color-mix(in srgb, var(--color-danger) 10%, var(--bg-elevated)); }
+html[data-theme='dark'] .overview-summary-tile--urgent { border-color: color-mix(in srgb, var(--color-danger) 45%, var(--border)); background: color-mix(in srgb, var(--color-danger) 10%, var(--bg-elevated)); }
+html[data-theme='dark'] .overview-advisory { border-color: color-mix(in srgb, var(--amber-500, #d18416) 55%, var(--border)); color: var(--text-primary); background: color-mix(in srgb, var(--amber-500, #d18416) 12%, var(--bg-surface)); }
 
 /* The money block: Gross profit leads, then supporting realised and outstanding
    figures. Whole pounds; the pence belong on the Finance ledger. */
@@ -3199,6 +3203,11 @@ html[data-theme='light']{
 }
 
 html[data-theme='dark']{
+  /* Older Overview rules name these; without them they fell back to white tiles and
+     dark-grey text in the dark theme. */
+  --surface-elevated: var(--bg-elevated);
+  --surface-subtle: var(--bg-elevated);
+  --text-muted: var(--text-secondary);
   --bg-root: #090f17;
   --bg-app: #0d1520;
   --bg-surface: #141f2c;
