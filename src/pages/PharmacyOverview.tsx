@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, ArrowRight, CheckCircle2, Coins, ListChecks, RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, Coins, ListChecks, RefreshCw } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { getPharmacyOverview } from '../shared/api';
 import type { PharmacyOverview as PharmacyOverviewContract } from '../shared/contracts';
@@ -7,6 +7,8 @@ import { isLocalPortalPreview } from '../dev/localPortalPreview';
 import { pharmacyWorkspaceStatusLabel, usesSandboxDummyPack } from '../training/workspace';
 import { sandboxOverview as buildSandboxOverview } from '../utils/sandboxOverview';
 import { needsYouGroups } from '../utils/needsYou';
+import { appPathPrefix } from '../auth/surface-path';
+import { settingsHref } from '../routing/settingsLink';
 
 /** Whole pounds on the Overview: the pence belong on the Finance page. */
 function pounds(pence: number | null | undefined) {
@@ -52,13 +54,133 @@ function comparisonText(percent: number | null | undefined) {
   return <small className={up ? 'overview-compare is-up' : 'overview-compare is-down'}>{up ? '▲' : '▼'} {Math.abs(percent)}% on this time last month</small>;
 }
 
+type Integration = PharmacyOverviewContract['integrations'][number];
+type PipelineFilter = 'awaiting-payment' | 'awaiting-fulfilment' | 'ready';
+type PipelineStage = { filter: PipelineFilter; label: string; count: number };
+
+/** The worst state across the integrations, for the header button's dot. */
+function overallIntegrationState(items: Integration[]): Integration['state'] {
+  for (const state of ['unavailable', 'degraded', 'not-configured'] as const) {
+    if (items.some(item => item.state === state)) return state;
+  }
+  return 'connected';
+}
+
+function integrationsSummary(items: Integration[]) {
+  const overall = overallIntegrationState(items);
+  if (overall === 'connected') return 'all connected';
+  const counts = items.filter(item => item.state !== 'connected')
+    .map(item => `${INTEGRATION_NAMES[item.integration] ?? item.integration} ${stateLabel(item).toLowerCase()}`);
+  return counts.join(', ');
+}
+
+/**
+ * Integrations sit beside Refresh as a small menu: a dot for the overall state on the
+ * button, and each connection in words inside. Repair happens in Settings → Integrations.
+ */
+function IntegrationsMenu({ integrations, onOpenSettings }: { integrations: Integration[]; onOpenSettings: () => void }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  const overall = overallIntegrationState(integrations);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      buttonRef.current?.focus();
+    };
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className="overview-integrations-menu" ref={rootRef} data-tour="overview-integrations">
+      <button
+        ref={buttonRef}
+        type="button"
+        className="btn btn-secondary"
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-label={`Integrations: ${integrationsSummary(integrations)}`}
+        onClick={() => setOpen(value => !value)}
+      >
+        <span className={`overview-integrations-menu__dot is-${overall}`} aria-hidden="true" />
+        Integrations
+        <ChevronDown size={14} aria-hidden="true" className="overview-integrations-menu__chevron" />
+      </button>
+      {open ? (
+        <div className="overview-integrations-menu__panel" id={panelId} role="group" aria-label="Integration health">
+          <ul className="overview-integrations__chips">
+            {integrations.map(item => (
+              <li key={item.integration} className={`overview-integration-chip overview-integration-chip--${item.state}`}>
+                <span className="overview-integration-chip__name">{INTEGRATION_NAMES[item.integration] ?? item.integration}</span>
+                <strong className={`integration-state integration-state--${item.state}`}>{stateLabel(item)}</strong>
+                <small className="overview-integration-chip__checked">{integrationChipCaption(item)}</small>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="overview-integrations__link" onClick={() => { setOpen(false); onOpenSettings(); }}>
+            Open Integrations Settings <ArrowRight size={13} aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Every open order by stage, whatever month it started in: one bar split by stage for
+ * the shape of the queue, then a count per stage that opens that Orders filter.
+ */
+function PipelineStrip({ stages, onOpen }: { stages: PipelineStage[]; onOpen: (filter: PipelineFilter) => void }) {
+  const total = stages.reduce((sum, stage) => sum + stage.count, 0);
+  return (
+    <section className="overview-pipeline" aria-labelledby="overview-pipeline-title" data-tour="overview-pipeline">
+      <div className="overview-pipeline__head">
+        <h3 id="overview-pipeline-title">Orders in Progress</h3>
+        <span>{total} open, any month</span>
+      </div>
+      {total > 0 ? (
+        <div className="overview-pipeline__bar" aria-hidden="true">
+          {stages.map(stage => (stage.count > 0
+            ? <span key={stage.filter} className={`is-${stage.filter}`} style={{ flexGrow: stage.count }} />
+            : null))}
+        </div>
+      ) : null}
+      <ul className="overview-pipeline__counts">
+        {stages.map(stage => (
+          <li key={stage.filter}>
+            <button type="button" onClick={() => onOpen(stage.filter)} aria-label={`${stage.count} ${stage.label}. Open on Orders.`}>
+              <span className={`overview-pipeline__dot is-${stage.filter}`} aria-hidden="true" />
+              <span className="overview-pipeline__label">{stage.label}</span>
+              <strong>{stage.count}</strong>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function MonthGlance({
   finance,
   census,
   onOpenPatients,
   onOpenFinance,
+  pipeline,
 }: {
   finance: NonNullable<PharmacyOverviewContract['finance']>;
+  pipeline: ReactNode;
   census: PharmacyOverviewContract['patientCensus'];
   onOpenPatients: (status: 'referred' | 'active') => void;
   onOpenFinance: () => void;
@@ -123,6 +245,7 @@ function MonthGlance({
           <small>{census?.activeAllTime ?? 0} all time</small>
         </button>
       </div>
+      {pipeline}
       <button type="button" className="overview-finance__link" onClick={onOpenFinance}>View Finance <ArrowRight size={13} aria-hidden="true" /></button>
     </section>
   );
@@ -185,9 +308,18 @@ export default function PharmacyOverview() {
   };
 
   // The pipeline tiles open Orders on the group they count.
-  const openOrders = (filter: 'awaiting-payment' | 'awaiting-fulfilment' | 'ready') => {
+  const openOrders = (filter: PipelineFilter) => {
     dispatch({ type: 'SET_NAVIGATION_TARGET', target: { kind: 'order-filter', filter } });
     dispatch({ type: 'SET_SCREEN', screen: 'orders' });
+  };
+
+  // Straight to Settings → Integrations, the way the go-live checklist links there.
+  const openIntegrationsSettings = () => {
+    const target = { section: 'payments' as const, focus: null };
+    window.history.pushState(null, '', settingsHref(target, appPathPrefix));
+    dispatch({ type: 'SET_NAVIGATION_TARGET', target: null });
+    dispatch({ type: 'SET_SCREEN', screen: 'settings' });
+    window.dispatchEvent(new CustomEvent('hhh:settings-link', { detail: target }));
   };
 
   const openOrder = (key: string) => {
@@ -234,16 +366,14 @@ export default function PharmacyOverview() {
   }
 
   const isStale = Date.now() - new Date(overview.asOf).getTime() > 5 * 60 * 1000;
-  const ordersQueueTotal = overview.summary.awaitingPayment
-    + overview.summary.supplierFulfilment
-    + overview.summary.readyForCollection;
   // In the order an order moves through them. Awaiting Fulfilment counts every order the
   // Orders "Awaiting Fulfilment" filter shows: with Curaleaf and out for delivery.
-  const pipelineStages = [
-    { filter: 'awaiting-payment' as const, label: 'Awaiting Payment', count: overview.summary.awaitingPayment },
-    { filter: 'awaiting-fulfilment' as const, label: 'Awaiting Fulfilment', count: overview.summary.supplierFulfilment },
-    { filter: 'ready' as const, label: 'Ready to Collect', count: overview.summary.readyForCollection },
+  const pipelineStages: PipelineStage[] = [
+    { filter: 'awaiting-payment', label: 'Awaiting Payment', count: overview.summary.awaitingPayment },
+    { filter: 'awaiting-fulfilment', label: 'Awaiting Fulfilment', count: overview.summary.supplierFulfilment },
+    { filter: 'ready', label: 'Ready to Collect', count: overview.summary.readyForCollection },
   ];
+  const pipeline = <PipelineStrip stages={pipelineStages} onOpen={openOrders} />;
 
   return (
     <div className="page-body secure-overview">
@@ -264,9 +394,12 @@ export default function PharmacyOverview() {
             <span>As of {formatAsOf(overview.asOf)}</span>
           </div>
         </div>
-        <button className="btn btn-secondary" onClick={() => void load()} disabled={refreshing} aria-label="Refresh pharmacy overview">
-          <RefreshCw size={16} aria-hidden="true" /> {refreshing ? 'Refreshing' : 'Refresh'}
-        </button>
+        <div className="secure-overview__actions">
+          <IntegrationsMenu integrations={overview.integrations} onOpenSettings={openIntegrationsSettings} />
+          <button className="btn btn-secondary" onClick={() => void load()} disabled={refreshing} aria-label="Refresh pharmacy overview">
+            <RefreshCw size={16} aria-hidden="true" /> {refreshing ? 'Refreshing' : 'Refresh'}
+          </button>
+        </div>
       </header>
 
       {(error || isStale) && (
@@ -292,11 +425,12 @@ export default function PharmacyOverview() {
       )}
 
       {overview.finance ? (
-        <MonthGlance finance={overview.finance} census={overview.patientCensus} onOpenPatients={openPatientList} onOpenFinance={() => openScreen('finance')} />
+        <MonthGlance finance={overview.finance} census={overview.patientCensus} onOpenPatients={openPatientList} onOpenFinance={() => openScreen('finance')} pipeline={pipeline} />
       ) : (
         <section className="card overview-finance" aria-labelledby="overview-finance-title">
           <div className="section-heading"><div><h2 id="overview-finance-title"><Coins size={18} aria-hidden="true" /> This Month at a Glance</h2></div></div>
           <p className="overview-muted">Figures could not be worked out just now. Refresh, or open Finance for the full ledger.</p>
+          {pipeline}
           <button type="button" className="overview-finance__link" onClick={() => openScreen('finance')}>View Finance <ArrowRight size={13} aria-hidden="true" /></button>
         </section>
       )}
@@ -362,52 +496,6 @@ export default function PharmacyOverview() {
             </div>
           )}
         </section>
-
-        {/* Integration health and pipeline share the final row, in mobile source order. */}
-        <div className="overview-secondary">
-          <section className="card overview-integrations" aria-label="Integration health" data-tour="overview-integrations">
-            <p className="section-label">Integrations</p>
-            <ul className="overview-integrations__chips">
-              {overview.integrations.map(item => (
-                <li key={item.integration} className={`overview-integration-chip overview-integration-chip--${item.state}`}>
-                  <span className="overview-integration-chip__name">{INTEGRATION_NAMES[item.integration] ?? item.integration}</span>
-                  <strong className={`integration-state integration-state--${item.state}`}>{stateLabel(item)}</strong>
-                  <small className="overview-integration-chip__checked">{integrationChipCaption(item)}</small>
-                </li>
-              ))}
-            </ul>
-            <button type="button" className="overview-integrations__link" onClick={() => dispatch({ type: 'SET_SCREEN', screen: 'settings' })}>Open Settings <ArrowRight size={13} aria-hidden="true" /></button>
-          </section>
-
-        <section className="card overview-pipeline" aria-labelledby="overview-pipeline-title" data-tour="overview-pipeline">
-          <div>
-            <p className="section-label">Pipeline</p>
-            <h2 id="overview-pipeline-title">{ordersQueueTotal} order{ordersQueueTotal === 1 ? '' : 's'} in progress</h2>
-          </div>
-          {/* One bar split by stage, so the shape of the queue reads at a glance; the rows
-              under it carry the numbers and the words. */}
-          {ordersQueueTotal > 0 ? (
-            <div className="overview-pipeline__bar" aria-hidden="true">
-              {pipelineStages.map(stage => (stage.count > 0
-                ? <span key={stage.filter} className={`is-${stage.filter}`} style={{ flexGrow: stage.count }} />
-                : null))}
-            </div>
-          ) : null}
-          <ul className="overview-pipeline__counts">
-            {pipelineStages.map(stage => (
-              <li key={stage.filter}>
-                <button type="button" onClick={() => openOrders(stage.filter)} aria-label={`${stage.count} ${stage.label}. Open on Orders.`}>
-                  <span className={`overview-pipeline__dot is-${stage.filter}`} aria-hidden="true" />
-                  <span className="overview-pipeline__label">{stage.label}</span>
-                  <strong>{stage.count}</strong>
-                  <ArrowRight size={13} className="overview-pipeline__go" aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-        </div>
-
       </section>
     </div>
   );
