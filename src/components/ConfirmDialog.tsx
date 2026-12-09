@@ -12,6 +12,8 @@ export type ConfirmDialogProps = {
   /** danger for cancel, delete and remove; primary for anything else. */
   tone?: 'danger' | 'primary';
   icon?: LucideIcon;
+  /** A statement staff must tick before Continue works, e.g. accepting prices are fixed. */
+  acknowledge?: string;
   busy?: boolean;
   busyLabel?: string;
   onClose: () => void;
@@ -55,11 +57,14 @@ export default function ConfirmDialog({
   closeLabel = 'Close',
   tone = 'primary',
   icon: Icon,
+  acknowledge,
   busy = false,
   busyLabel,
   onClose,
   onConfirm,
 }: ConfirmDialogProps) {
+  const [acknowledged, setAcknowledged] = useState(false);
+  const blocked = Boolean(acknowledge) && !acknowledged;
   const backdropRef = useModalFocus<HTMLDivElement>(true, () => { if (!busy) onClose(); });
   return createPortal(
     <div ref={backdropRef} className="confirm-dialog-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose(); }}>
@@ -68,10 +73,16 @@ export default function ConfirmDialog({
         <div>
           <h2 id="confirm-dialog-title">{title}</h2>
           <p id="confirm-dialog-body">{body}</p>
+          {acknowledge ? (
+            <label className="confirm-dialog__acknowledge">
+              <input type="checkbox" checked={acknowledged} disabled={busy} onChange={event => setAcknowledged(event.target.checked)} />
+              <span>{acknowledge}</span>
+            </label>
+          ) : null}
         </div>
         <footer>
           <button type="button" className="btn btn-secondary" disabled={busy} onClick={onClose}>{closeLabel}</button>
-          <button type="button" className={`btn ${tone === 'danger' ? 'btn-danger' : 'btn-primary'}`} disabled={busy} onClick={onConfirm}>
+          <button type="button" className={`btn ${tone === 'danger' ? 'btn-danger' : 'btn-primary'}`} disabled={busy || blocked} onClick={onConfirm}>
             {busy && busyLabel ? busyLabel : confirmLabel}
           </button>
         </footer>

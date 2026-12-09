@@ -1,38 +1,31 @@
 /** Client copy of the commercial rules. Keep in step with services/api-sql/src/domain/commercial/rules.ts. */
 
-/** Gross margin ceiling: (patient price − wholesale) / patient price. */
-export const MAX_GROSS_MARGIN = 0.35;
+/**
+ * Pharmacies set their own prices: no margin ceiling and no wholesale floor (client,
+ * 9 Dec 2026). A price more than double the wholesale cost (profit above 100% of cost)
+ * only shows a warning; nothing is blocked.
+ */
+export const HIGH_MARGIN_MARKUP = 1;
 export const INACTIVE_AFTER_MS = 56 * 24 * 60 * 60 * 1000;
 
-/** Highest whole-pence price whose gross margin is still within 35%. */
-export function maxPatientPricePence(wholesalePence: number) {
-  const wholesale = Math.max(0, Math.round(wholesalePence));
-  if (wholesale === 0) return 0;
-  return Math.floor(wholesale / (1 - MAX_GROSS_MARGIN));
+/** True when the price's profit is more than 100% of the wholesale cost. False when cost is unknown. */
+export function marginSeemsHigh(pricePence: number, wholesalePence: number) {
+  const wholesale = Math.round(wholesalePence);
+  if (!(wholesale > 0)) return false;
+  return Math.round(pricePence) - wholesale > wholesale * HIGH_MARGIN_MARKUP;
 }
 
-export function linePriceError(pricePence: number, wholesalePence: number) {
-  const price = Math.round(pricePence);
-  const floor = Math.max(0, Math.round(wholesalePence));
-  const cap = maxPatientPricePence(floor);
-  if (price > cap) return 'Price cannot take the margin above 35%.';
-  if (price < floor) return 'Price cannot be below wholesale cost.';
-  return null;
+/** A patient price is any whole-pence amount from 1p up. */
+export function clampPatientPricePence(pricePence: number) {
+  return Math.max(1, Math.round(pricePence));
 }
 
-/** Pull a patient price into the band: wholesale cost up to the 35% margin cap. */
-export function clampPatientPricePence(pricePence: number, wholesalePence: number) {
-  const floor = Math.max(0, Math.round(wholesalePence));
-  const cap = maxPatientPricePence(floor);
-  return Math.min(cap, Math.max(floor, Math.round(pricePence)));
-}
-
-/**
- * Move a patient price by whole pounds, then stop on the wholesale floor and
- * the 35% margin cap. A step never invents a wider band.
- */
-export function nudgePatientPricePence(currentPence: number, deltaPounds: number, wholesalePence: number) {
-  return clampPatientPricePence(Math.round(currentPence) + Math.round(deltaPounds) * 100, wholesalePence);
+/** Move a patient price by whole pounds. The minus button stops at £1.00. */
+export function nudgePatientPricePence(currentPence: number, deltaPounds: number) {
+  const current = Math.round(currentPence);
+  const next = current + Math.round(deltaPounds) * 100;
+  if (deltaPounds < 0) return next >= 100 ? next : current;
+  return next;
 }
 
 /**
@@ -46,8 +39,9 @@ export function parsePatientPricePence(typed: string) {
   return Number.isFinite(pence) ? pence : null;
 }
 
-export function prefillPatientPricePence(savedPence: number | null, rrpPence: number, wholesalePence: number) {
-  return clampPatientPricePence(savedPence == null ? rrpPence : savedPence, wholesalePence);
+/** The pharmacy's last price for the product, otherwise the RRP. No band. */
+export function prefillPatientPricePence(savedPence: number | null, rrpPence: number) {
+  return clampPatientPricePence(savedPence == null ? rrpPence : savedPence);
 }
 
 /** The parts of an order the pharmacy's own price is read from. */
@@ -90,8 +84,7 @@ export function pharmacyPricePence(
  * A paid replacement takes the quote's patient price as it is: the server charges it
  * at the quote and ignores staff prices, so anything else makes the carry-over check
  * here disagree with the server's. Any other line keeps a price staff set, or starts
- * from the pharmacy's own price (or the RRP); either way it is kept within the
- * wholesale-to-35% band.
+ * from the pharmacy's own price (or the RRP).
  */
 export function quotedDraftLineRetail(
   orders: ReadonlyArray<PharmacyPriceOrder>,
@@ -100,13 +93,11 @@ export function quotedDraftLineRetail(
   quote: { patientPrice: number; wholesalePrice: number },
 ): number {
   if (draft.redoContext?.isPaidRedo) return quote.patientPrice;
-  // A kept price (typed, or carried over by Cancel and redraft) stays, but within the new
-  // quote's band: wholesale may have moved since, and the server rejects a price outside it.
-  if (line.priceOverridden) return clampPatientPricePence(Math.round(line.retail * 100), Math.round(quote.wholesalePrice * 100)) / 100;
+  // A kept price (typed, or carried over by Cancel and redraft) stays as it is.
+  if (line.priceOverridden) return clampPatientPricePence(Math.round(line.retail * 100)) / 100;
   return prefillPatientPricePence(
     pharmacyPricePence(orders, draft.organisationId, line.productId, draft.id),
     Math.round(quote.patientPrice * 100),
-    Math.round(quote.wholesalePrice * 100),
   ) / 100;
 }
 
@@ -138,25 +129,18 @@ export function discountPence(medicinesPence: number, discount: { mode: 'amount'
   return Math.min(medicines, Math.round(discount.amount));
 }
 
-export function discountFloorError(medicinesPence: number, discountAmount: number, wholesalePence: number) {
-  if (Math.max(0, medicinesPence) - Math.max(0, discountAmount) < Math.max(0, wholesalePence)) {
-    return 'Discount would take medicines below wholesale cost.';
-  }
-  return null;
-}
-
-export function basketMarginTone(marginPct: number | null): 'is-good' | 'is-amber' | 'is-muted' | '' {
-  if (marginPct === null || !Number.isFinite(marginPct)) return '';
-  if (marginPct >= 25) return 'is-good';
-  if (marginPct >= 15) return 'is-amber';
-  return 'is-muted';
+/** Not a margin rule: a payment link or card payment can't be for £0. */
+export function orderTotalError(totalPence: number) {
+  return Math.round(totalPence) > 0 ? null : 'The order total must be above £0.';
 }
 
 export function formatGlanceMargin(profitPounds: number, medicinePounds: number) {
-  if (!(medicinePounds > 0)) return `£${profitPounds.toFixed(2)}`;
+  // A price below cost is allowed now, so a loss reads "−£22.00", not "£-22.00".
+  const amount = `${profitPounds < 0 ? '−' : ''}£${Math.abs(profitPounds).toFixed(2)}`;
+  if (!(medicinePounds > 0)) return amount;
   const percent = Math.round((profitPounds / medicinePounds) * 1000) / 10;
-  const label = Number.isInteger(percent) ? String(percent) : percent.toFixed(1);
-  return `£${profitPounds.toFixed(2)} · ${label}% margin`;
+  const label = Number.isInteger(percent) ? String(Math.abs(percent)) : Math.abs(percent).toFixed(1);
+  return `${amount} · ${percent < 0 ? '−' : ''}${label}% margin`;
 }
 
 export function patientTotalBreakdown(medicinePounds: number, discountPounds: number, deliveryPounds: number) {

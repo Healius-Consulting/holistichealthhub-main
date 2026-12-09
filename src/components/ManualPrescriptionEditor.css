@@ -81,7 +81,6 @@
 .manual-pack-pricing > div.manual-pack-pricing__total { background: var(--tenant-primary-soft); }
 .manual-pack-pricing dd { overflow: hidden; margin: 5px 0 0; color: var(--text-primary); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
 .manual-pack-pricing__total dd { color: var(--tenant-primary-strong); font-size: 17px; }
-.manual-pack-pricing > div.is-negative dd { color: var(--color-danger); }
 /* Same is-good / is-warn tone vocabulary as the rail, the Step 4 ledger and the
    fulfilment cards, so a thin margin looks the same wherever staff meet it. */
 .manual-pack-pricing > div.is-warn dd,

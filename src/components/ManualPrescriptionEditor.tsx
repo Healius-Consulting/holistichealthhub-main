@@ -3,7 +3,7 @@ import { normalisePrescriptionDateParts, prescriptionDateWindowStatus, prescript
 import { Check, ChevronLeft, ChevronRight, Minus, Package, Plus, Search, Trash2 } from 'lucide-react';
 import MedicineLabel from './MedicineLabel';
 import type { CatalogueItem, LineItem, Prescription } from '../context/AppContext';
-import { PATIENT_PRICE_LABEL, WHOLESALE_LABEL, WHOLESALE_LABEL_SHORT, formatMargin, marginToneClass, money, useApp } from '../context/AppContext';
+import { PATIENT_PRICE_LABEL, WHOLESALE_LABEL, WHOLESALE_LABEL_SHORT, formatMargin, money, useApp } from '../context/AppContext';
 import { catalogueStockLabel, catalogueStockPillClass, catalogueStockStatus, catalogueStockToneClass } from '../utils/catalogueStock';
 import './ManualPrescriptionEditor.css';
 import { getPrescriberDirectory, isApiConfigured } from '../shared/api';
@@ -359,7 +359,6 @@ export default function ManualPrescriptionEditor({
               const patientTotal = item.retail * item.qty;
               const wholesaleTotal = item.cost === null ? null : item.cost * item.qty;
               const contribution = wholesaleTotal === null ? null : patientTotal - wholesaleTotal;
-              const margin = wholesaleTotal === null || patientTotal <= 0 ? null : Math.round((contribution! / patientTotal) * 100);
               const stock = product ? catalogueStockStatus(product) : 'unknown';
               return (
                 <article className="manual-pack-card" key={item.productId}>
@@ -391,7 +390,7 @@ export default function ManualPrescriptionEditor({
                     <dl className="manual-pack-pricing">
                       <div><dt>{PATIENT_PRICE_LABEL}</dt><dd>{money(item.retail)}</dd></div>
                       <div><dt>{WHOLESALE_LABEL}</dt><dd>{item.cost === null ? 'Quote required' : money(wholesaleTotal!)}</dd><small>{item.cost === null ? 'Returned on quote' : `${money(item.cost)} / pack`}</small></div>
-                      <div className={contribution !== null && contribution < 0 ? 'is-negative' : marginToneClass(margin)}><dt>Gross Margin</dt><dd>{formatMargin(contribution, patientTotal)}</dd></div>
+                      <div><dt>Gross Margin</dt><dd>{formatMargin(contribution, patientTotal)}</dd></div>
                       <div className="manual-pack-pricing__total"><dt>Patient Total</dt><dd>{money(patientTotal)}</dd><small>{item.qty} × {money(item.retail)}</small></div>
                     </dl>
                   </div>

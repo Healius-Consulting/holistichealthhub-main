@@ -124,23 +124,8 @@ export function validOptionalChargePence(value: number) {
 }
 
 /**
- * Gross margin is healthy from this percentage upward (inclusive). Below it,
- * surfaces use the warn tone so staff notice thin or negative margins.
- */
-export const MARGIN_HEALTHY_PCT = 20;
-
-/**
- * Tone class for a margin percentage. `null` when the margin is unknown
- * (no wholesale yet) — callers leave the value unstyled.
- */
-export function marginToneClass(marginPct: number | null): 'is-good' | 'is-warn' | '' {
-  if (marginPct === null || !Number.isFinite(marginPct)) return '';
-  return marginPct >= MARGIN_HEALTHY_PCT ? 'is-good' : 'is-warn';
-}
-
-/**
  * Percentage of `basis` that `contribution` represents. Null when either side
- * is unknown so tone helpers do not treat an unquoted basket as 0%.
+ * is unknown so an unquoted basket is not read as 0%.
  */
 export function marginPercent(contribution: number | null, basis: number): number | null {
   if (contribution === null || !Number.isFinite(contribution) || !(basis > 0)) return null;

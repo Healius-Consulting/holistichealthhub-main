@@ -42,7 +42,7 @@ export default function FormularyPricing() {
   const rangeEnd = Math.min(rangeStart + PAGE_SIZE, products.length);
   const pageProducts = products.slice(rangeStart, rangeEnd);
   // The pharmacy's own price per product, from its latest order. New orders start from it,
-  // pulled into the wholesale-to-35%-margin band (prefillPatientPricePence), as the notice says.
+  // as typed: the price is the pharmacy's call.
   const yourPricePence = useMemo(() => new Map(products.slice(rangeStart, rangeEnd).map(product => [
     product.id,
     pharmacyPricePence(state.orders, state.currentOrganisationId, product.id),
@@ -85,7 +85,7 @@ export default function FormularyPricing() {
           <span>
             <small>Curaleaf-Managed Catalogue</small>
             <strong>RRP is supplied by Curaleaf and is read-only.</strong>
-            <em>Your Price is the price on your latest order for each medicine. New orders start from it, kept between the wholesale cost and the 35% margin limit. {WHOLESALE_LABEL} and stock availability come from the shared Curaleaf quote bank when available, and are confirmed for exact pack quantities at checkout.</em>
+            <em>Your Price is the price on your latest order for each medicine. New orders start from it. {WHOLESALE_LABEL} and stock availability come from the shared Curaleaf quote bank when available, and are confirmed for exact pack quantities at checkout.</em>
           </span>
         </div>
         <dl className="pricing-position" aria-label="Curaleaf catalogue position">
