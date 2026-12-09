@@ -598,7 +598,7 @@
 .overview-census button > span { color: var(--text-tertiary); font-size: 11px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
 .overview-census button > strong { color: var(--text-primary); font-size: 15px; font-variant-numeric: tabular-nums; }
 .overview-census button > small { color: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
-.overview-milestone { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.overview-milestone { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin: 0 0 12px; padding: 8px 8px 8px 14px; border: 1px solid color-mix(in srgb, var(--color-success, #1f7a4d) 22%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--color-success, #1f7a4d) 8%, transparent); color: var(--color-success); font-size: 13px; font-weight: 600; }
 .order-stage-pill.is-referred { background: #f3e2c2; color: #6d4b12; }
 .patient-directory-row { display: grid; grid-template-columns: minmax(0, 1.4fr) auto minmax(0, 1fr); gap: 12px; width: 100%; min-height: 44px; align-items: center; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--border); background: transparent; text-align: left; }
 @media (max-width: 640px) { .patient-directory-row { grid-template-columns: 1fr; } }

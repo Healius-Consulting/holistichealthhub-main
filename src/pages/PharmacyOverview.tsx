@@ -122,7 +122,7 @@ function MonthGlance({
       {notes.map(note => (
         <p key={note} className="overview-milestone" role="status">
           <span>{note}</span>
-          <button type="button" onClick={() => dismiss(note)}>Dismiss</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => dismiss(note)}>Dismiss</button>
         </p>
       ))}
       <dl className="overview-finance__figures">
