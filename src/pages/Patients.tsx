@@ -400,7 +400,7 @@ export default function Patients() {
         hasCrmRecord: Boolean(patient.crmPatient),
         hasOpenOrder: patientHasOpenOrder(patient),
         needsAction: patientNeedsAction(patient),
-        readyForCollection: status.label === 'Ready for collection',
+        readyForCollection: status.label === 'Ready to Collect',
         overdueCollection: hasOverdueCollection(patient.orders),
       };
     });

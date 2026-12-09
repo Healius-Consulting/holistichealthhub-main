@@ -149,6 +149,9 @@ interface OrderRecord {
 
 const DEFAULT_MANUAL_FORM: ManualPaymentForm = { tender: 'epos-card', reference: '', notes: '', confirmed: false };
 
+/** One typed refund reference per refund: an order can owe a refund per prescription. */
+const refundReferenceKey = (orderId: number, refundId: string) => `${orderId}:${refundId}`;
+
 const STAGE_META: Record<OrderStage, { label: string; description: string; tone: string; icon: LucideIcon }> = {
   'awaiting-payment': { label: 'Awaiting Payment', description: 'Waiting for the patient to pay', tone: 'warning', icon: Clock3 },
   paid: { label: 'Awaiting Placement', description: 'Payment cleared; ready for Curaleaf placement', tone: 'paid', icon: CreditCard },
@@ -454,7 +457,9 @@ export default function Orders() {
   const [fulfilmentBusyRxId, setFulfilmentBusyRxId] = useState<number | null>(null);
   const [refundBusyOrderId, setRefundBusyOrderId] = useState<number | null>(null);
   const [quoteReviewBusyOrderId, setQuoteReviewBusyOrderId] = useState<number | null>(null);
-  const [refundReferences, setRefundReferences] = useState<Record<number, string>>({});
+  // Typed refund references, one per refund (see refundReferenceKey): a second prescription's
+  // refund on the same order starts empty, not with the first one's reference.
+  const [refundReferences, setRefundReferences] = useState<Record<string, string>>({});
   const [cancelOrderId, setCancelOrderId] = useState<number | null>(null);
   const [cancelNote, setCancelNote] = useState('');
   const [cancellationBusyOrderId, setCancellationBusyOrderId] = useState<number | null>(null);
@@ -794,8 +799,10 @@ export default function Orders() {
 
   // `target` is the refund the task shows: the order's own, or one prescription's.
   const confirmRefund = async (order: PatientOrder, target: OrderRefundState | undefined = order.refund) => {
-    const externalReference = refundReferences[order.id]?.trim();
-    if (!target || !externalReference || refundBusyOrderId) return;
+    if (!target) return;
+    const referenceKey = refundReferenceKey(order.id, target.id);
+    const externalReference = refundReferences[referenceKey]?.trim();
+    if (!externalReference || refundBusyOrderId) return;
     setRefundBusyOrderId(order.id);
     try {
       let recordedStatus: NonNullable<PatientOrder['refund']>['status'] = 'completed';
@@ -829,6 +836,12 @@ export default function Orders() {
             ? `Refund reference recorded for ${orderReference(order)}, but finance reconciliation is required.`
             : `Refund reference recorded for ${orderReference(order)} and is being verified.`,
         toastType: recordedStatus === 'completed' ? 'success' : 'warning',
+      });
+      // Recorded: this refund's typed reference is spent. A failed attempt keeps it for a retry.
+      setRefundReferences(current => {
+        const next = { ...current };
+        delete next[referenceKey];
+        return next;
       });
     } catch (error) {
       dispatch({ type: 'ADD_TOAST', message: error instanceof Error ? error.message : 'The refund could not be confirmed.', toastType: 'error' });
@@ -1159,8 +1172,8 @@ export default function Orders() {
               onManualPlace={prescription => void handleManualPlace(record.order, prescription)}
               onPaymentLinkResend={() => void handlePaymentLinkResend(record.order)}
               paymentLinkBusy={paymentLinkBusyOrderId === record.order.id}
-              refundReference={refundReferences[record.order.id] ?? ''}
-              onRefundReferenceChange={value => setRefundReferences(current => ({ ...current, [record.order.id]: value }))}
+              refundReferenceFor={refundId => refundReferences[refundReferenceKey(record.order.id, refundId)] ?? ''}
+              onRefundReferenceChange={(refundId, value) => setRefundReferences(current => ({ ...current, [refundReferenceKey(record.order.id, refundId)]: value }))}
               onRequestRefund={composition => requestRefund(record.order, composition)}
               onConfirmRefund={refund => void confirmRefund(record.order, refund)}
               refundBusy={refundBusyOrderId === record.order.id}
@@ -1430,13 +1443,45 @@ function LaneHeader({ laneKey, label, detail, note, count }: { laneKey: string; 
   const tipId = useId();
   const headerRef = useRef<HTMLElement>(null);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  const openTimer = useRef<number | undefined>(undefined);
   const show = () => setAnchor(headerRef.current?.getBoundingClientRect() ?? null);
-  const hide = () => setAnchor(null);
-  // The card is placed once; if the page or a lane scrolls under it, it goes.
+  const hide = () => {
+    window.clearTimeout(openTimer.current);
+    setAnchor(null);
+  };
+  // Hover waits a moment, so a pointer crossing the headers on its way to a card or the
+  // filters doesn't flash a card over them.
+  const showSoon = () => {
+    window.clearTimeout(openTimer.current);
+    openTimer.current = window.setTimeout(show, 300);
+  };
+  // Keyboard focus shows it at once. A mouse click also focuses the header, and the browser
+  // hands that focus back when the tab is reopened; neither should open the card.
+  const showOnKeyboardFocus = (target: HTMLElement) => {
+    let keyboard = true;
+    try {
+      keyboard = target.matches(':focus-visible');
+    } catch {
+      // An engine without :focus-visible: keep the old behaviour.
+    }
+    if (keyboard) show();
+  };
+  useEffect(() => {
+    const timer = openTimer;
+    return () => window.clearTimeout(timer.current);
+  }, []);
+  // The card is placed once; if the page or a lane scrolls under it, the window resizes or
+  // the browser tab loses focus, it goes.
   useEffect(() => {
     if (!anchor) return undefined;
     window.addEventListener('scroll', hide, true);
-    return () => window.removeEventListener('scroll', hide, true);
+    window.addEventListener('resize', hide);
+    window.addEventListener('blur', hide);
+    return () => {
+      window.removeEventListener('scroll', hide, true);
+      window.removeEventListener('resize', hide);
+      window.removeEventListener('blur', hide);
+    };
   }, [anchor]);
   const width = anchor ? Math.max(anchor.width, 240) : 0;
   return (
@@ -1445,9 +1490,9 @@ function LaneHeader({ laneKey, label, detail, note, count }: { laneKey: string; 
       className="crm-lane__header"
       tabIndex={0}
       aria-describedby={tipId}
-      onMouseEnter={show}
+      onMouseEnter={showSoon}
       onMouseLeave={hide}
-      onFocus={show}
+      onFocus={event => showOnKeyboardFocus(event.currentTarget)}
       onBlur={hide}
       onKeyDown={event => {
         if (event.key === 'Escape' && anchor) {
@@ -1602,7 +1647,7 @@ function ReplacementLineage({ order, allOrders }: { order: PatientOrder; allOrde
   );
 }
 
-function OrderDetail({ record, selectedPrescriptionId, onSelectPrescription, now, placementConfirmation, handoutBusy, onOpenHandout, manualForm, onManualFormChange, onRecordManual, onRedo, busy, fulfilmentBusyRxId, onConfirmDelivery, onCallCuraleaf, onManualPlace, onPaymentLinkResend, paymentLinkBusy, refundReference, onRefundReferenceChange, onRequestRefund, onConfirmRefund, refundBusy, quoteReviewBusy, onQuoteReviewResolve, cancellationEditorOpen, cancellationNote, cancellationBusy, onOpenCancellation, onCloseCancellation, onCancellationNoteChange, onRequestCancellation, onRequestRedraft, onChaseDelivery }: {
+function OrderDetail({ record, selectedPrescriptionId, onSelectPrescription, now, placementConfirmation, handoutBusy, onOpenHandout, manualForm, onManualFormChange, onRecordManual, onRedo, busy, fulfilmentBusyRxId, onConfirmDelivery, onCallCuraleaf, onManualPlace, onPaymentLinkResend, paymentLinkBusy, refundReferenceFor, onRefundReferenceChange, onRequestRefund, onConfirmRefund, refundBusy, quoteReviewBusy, onQuoteReviewResolve, cancellationEditorOpen, cancellationNote, cancellationBusy, onOpenCancellation, onCloseCancellation, onCancellationNoteChange, onRequestCancellation, onRequestRedraft, onChaseDelivery }: {
   record: OrderRecord;
   selectedPrescriptionId: number | null;
   onSelectPrescription: (prescriptionId: number) => void;
@@ -1621,8 +1666,8 @@ function OrderDetail({ record, selectedPrescriptionId, onSelectPrescription, now
   onManualPlace: (prescription: Prescription) => void;
   onPaymentLinkResend: () => void;
   paymentLinkBusy: boolean;
-  refundReference: string;
-  onRefundReferenceChange: (value: string) => void;
+  refundReferenceFor: (refundId: string) => string;
+  onRefundReferenceChange: (refundId: string, value: string) => void;
   onRequestRefund: (composition: RefundRequestInput) => Promise<boolean>;
   onConfirmRefund: (refund?: OrderRefundState) => void;
   refundBusy: boolean;
@@ -1906,7 +1951,7 @@ function OrderDetail({ record, selectedPrescriptionId, onSelectPrescription, now
             partialPrescription={hasUnaffectedSibling}
             onReplace={onRedo}
             refundBusy={refundBusy}
-            refundReference={refundReference}
+            refundReferenceFor={refundReferenceFor}
             onRefundReferenceChange={onRefundReferenceChange}
             onRequestRefund={onRequestRefund}
             onConfirmRefund={onConfirmRefund}
@@ -2439,8 +2484,10 @@ function PaymentBreakdown({ order, refund, heading, totalLabel, nameFor, card = 
           </tr>
         </thead>
         <tbody>
-          {rows.map(row => (
-            <tr key={row.key}>
+          {/* row.key names the medicine for refund matching, so two prescriptions with the
+              same medicine share it; the position keeps each table row distinct. */}
+          {rows.map((row, index) => (
+            <tr key={`${row.key}:${index}`}>
               <th scope="row">{row.label}</th>
               <td>{money(row.paidPence / 100)}</td>
               {refund ? (
@@ -2754,17 +2801,19 @@ function ReplaceOrRefundTask({ order, displayOrder, prescription, index, perPres
   );
 }
 
-function RefundDueTask({ order, busy, refundReference, onRefundReferenceChange, onConfirmRefund, breakdown }: {
+function RefundDueTask({ order, busy, refundReferenceFor, onRefundReferenceChange, onConfirmRefund, breakdown }: {
   order: PatientOrder;
   busy: boolean;
-  refundReference: string;
-  onRefundReferenceChange: (value: string) => void;
+  refundReferenceFor: (refundId: string) => string;
+  onRefundReferenceChange: (refundId: string, value: string) => void;
   onConfirmRefund: (refund?: OrderRefundState) => void;
   breakdown: ReactNode;
 }) {
   const confirmStep = useConfirmStep();
   const refund = order.refund;
   if (!refund) return null;
+  // The reference belongs to this refund: with one refund per prescription, each starts empty.
+  const refundReference = refundReferenceFor(refund.id);
   const worldpay = refundMethod(order) !== 'on ePOS';
   const id = `refund-due-${order.id}`;
   return (
@@ -2795,7 +2844,7 @@ function RefundDueTask({ order, busy, refundReference, onRefundReferenceChange, 
         <input
           className="input"
           value={refundReference}
-          onChange={event => onRefundReferenceChange(event.target.value)}
+          onChange={event => onRefundReferenceChange(refund.id, event.target.value)}
           placeholder={worldpay ? 'Worldpay refund ID' : 'ePOS refund reference'}
         />
       </label>
@@ -2836,8 +2885,8 @@ type OrderPhaseViewProps = {
   partialPrescription: boolean;
   onReplace: () => void;
   refundBusy: boolean;
-  refundReference: string;
-  onRefundReferenceChange: (value: string) => void;
+  refundReferenceFor: (refundId: string) => string;
+  onRefundReferenceChange: (refundId: string, value: string) => void;
   onRequestRefund: (composition: RefundRequestInput) => Promise<boolean>;
   onConfirmRefund: (refund?: OrderRefundState) => void;
 };
@@ -3216,7 +3265,7 @@ function OrderPhaseView(props: OrderPhaseViewProps) {
         <RefundDueTask
           order={displayOrder}
           busy={props.refundBusy}
-          refundReference={props.refundReference}
+          refundReferenceFor={props.refundReferenceFor}
           onRefundReferenceChange={props.onRefundReferenceChange}
           onConfirmRefund={props.onConfirmRefund}
           breakdown={breakdown('What you are refunding', { refund: true })}

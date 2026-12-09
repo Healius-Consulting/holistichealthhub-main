@@ -598,7 +598,7 @@
 .overview-census button > span { color: var(--text-tertiary); font-size: 11px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
 .overview-census button > strong { color: var(--text-primary); font-size: 15px; font-variant-numeric: tabular-nums; }
 .overview-census button > small { color: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
-.overview-milestone { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.overview-milestone { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin: 0 0 12px; padding: 8px 8px 8px 14px; border: 1px solid color-mix(in srgb, var(--color-success, #1f7a4d) 22%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--color-success, #1f7a4d) 8%, transparent); color: var(--color-success); font-size: 13px; font-weight: 600; }
 .order-stage-pill.is-referred { background: #f3e2c2; color: #6d4b12; }
 .patient-directory-row { display: grid; grid-template-columns: minmax(0, 1.4fr) auto minmax(0, 1fr); gap: 12px; width: 100%; min-height: 44px; align-items: center; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--border); background: transparent; text-align: left; }
 @media (max-width: 640px) { .patient-directory-row { grid-template-columns: 1fr; } }
@@ -1069,7 +1069,6 @@ html[data-theme='dark'] .tenant-status--demo{ background: #2e1065; color: #ede9f
 /* Resting rail: the logo alone. The pin appears once the rail opens. */
 .sidebar.is-collapsed:not(:hover):not(:has(:focus-visible)) .sidebar-brand-copy,
 .sidebar.is-collapsed:not(:hover):not(:has(:focus-visible)) .sidebar-collapse,
-.sidebar.is-collapsed:not(:hover):not(:has(:focus-visible)) .sidebar-menu-label,
 .sidebar.is-collapsed:not(:hover):not(:has(:focus-visible)) .sidebar-item-content > span:not(.sidebar-item-icon),
 .sidebar.is-collapsed:not(:hover):not(:has(:focus-visible)) .nav-fresh-count,
 .sidebar.is-collapsed:not(:hover):not(:has(:focus-visible)) .nav-queue-count,
@@ -1082,6 +1081,14 @@ html[data-theme='dark'] .tenant-status--demo{ background: #2e1065; color: #ede9f
 .sidebar.is-collapsed:not(:hover):not(:has(:focus-visible)) .sidebar-brand{
   justify-content: center;
   gap: 0;
+}
+
+/* Section labels keep their space at rest, so the icons sit where they will be when the
+ * rail opens. Taking them out of the flow moved every item down under the cursor. */
+.sidebar.is-collapsed:not(:hover):not(:has(:focus-visible)) .sidebar-menu-label{
+  visibility: hidden;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .sidebar.is-collapsed:not(:hover):not(:has(:focus-visible)) .sidebar-menu{
@@ -4310,7 +4317,10 @@ body{ background: var(--bg-app); }
 
 .page-body{ width: min(100%, 1370px); }
 
-.page-body > *{ animation: operationsRise 420ms cubic-bezier(.22, 1, .36, 1) both; }
+/* backwards, not both: the start state covers the stagger delay, and once the rise ends
+   the section drops the animation's transform. A kept transform made every section its
+   own stacking context, so a dropdown in one section could open under the next. */
+.page-body > *{ animation: operationsRise 420ms cubic-bezier(.22, 1, .36, 1) backwards; }
 
 .page-body > :nth-child(2){ animation-delay: 45ms; }
 
@@ -8582,6 +8592,14 @@ html.modal-open .page-container{ overflow: hidden; }
   font-weight: 600;
   text-align: left;
 }
+/* A row's item name is a <th scope="row"> for screen readers, not a column heading:
+ * undo the global th look (shaded, uppercase) that would otherwise reach it. */
+.patient-order-lines tbody th[scope='row']{
+  background: transparent !important;
+  text-transform: none !important;
+  letter-spacing: normal !important;
+  font-size: 12px !important;
+}
 .patient-order-lines tbody tr:last-child :is(th, td){ border-bottom: 0; }
 .patient-order-lines__margin{ color: var(--text-primary); font-weight: 700; }
 /* Shared margin tone vocabulary — healthy from MARGIN_HEALTHY_PCT up, warn below. */
@@ -10891,6 +10909,19 @@ td{
     padding-inline: 11px !important;
     font-size: 11px;
   }
+}
+
+/* Laptop and tablet widths: the breadcrumb, "Find Anything" and the status pill wrapped
+   mid-label and "Workspace" was cut short. Each label now stays on one line. The two
+   labels that repeat what sits beside them are dropped: the search button keeps its
+   icon, shortcut and accessible name, and the pill still says the workspace state. */
+@media (min-width: 761px) and (max-width: 1180px){
+  .workspace-page-header .app-header__eyebrow{ flex-wrap: wrap; white-space: nowrap; }
+  .workspace-page-header .workspace-breadcrumb-link,
+  .workspace-page-header .tenant-status{ white-space: nowrap; }
+  .workspace-page-header .header-context > span:first-of-type,
+  .workspace-page-header .header-command-launcher span{ display: none; }
+  .workspace-page-header .header-command-launcher{ padding-left: 9px; }
 }
 
 /* Unified HHH admin layout system */
@@ -13935,6 +13966,16 @@ a.eligibility-brand__identity:focus-visible strong{ color: var(--green); }
   background: transparent !important;
   box-shadow: none !important;
 }
+/* The same everywhere else the search pill is used (admin Overview, Intake, Patients,
+ * Finance), which otherwise drew a second bordered box inside the pill. */
+.order-crm-search input,
+.order-crm-search input:focus{
+  min-height: 0;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
 .order-crm-search input::placeholder{ color: var(--text-tertiary); }
 
 .order-crm-filters{
@@ -15889,6 +15930,10 @@ table.order-crm-record__lines{ overflow: visible !important; }
   background: var(--bg-surface);
   box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.08);
   animation: curaleafModalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  /* Short screens and zoomed pages: scroll inside rather than lose the close and footer buttons. */
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
 }
 
 @keyframes curaleafModalPop {
@@ -22138,6 +22183,12 @@ html[data-reduced-motion='true'] .rx-order-summary-rail__continue.is-ready{
   .admin-header-summary .order-crm-metric{ flex: 0 0 auto; padding-right: 16px; }
   .admin-header-summary .order-crm-metric em{ display: none; }
 }
+/* Below 1440px the detail line ("9 first dispenses · £50 + £40 annual") was cut short
+   beside the number. It now sits on its own line under it and wraps. */
+@media (min-width: 761px) and (max-width: 1439px){
+  .admin-header-summary .order-crm-metric > span:last-child{ white-space: normal; }
+  .admin-header-summary .order-crm-metric em{ display: block; margin-top: 2px; white-space: normal; }
+}
 /* On a phone the header stacks in one column; the strip goes last, under the actions. */
 @media (max-width: 760px){
   .workspace-page-header.has-summary{ flex-wrap: nowrap; }
@@ -22384,7 +22435,7 @@ strong.has-fresh-dot > .row-fresh-dot{ margin: 0; }
 .wpa-stepper .is-current .wpa-stepper__name{ color: var(--ink); font-weight: 700; }
 .wpa-stepper button:not(:disabled):hover .wpa-stepper__dot{ border-color: color-mix(in srgb, var(--green) 45%, #d9ded9); }
 
-.wpa-body{ flex: 1 1 auto; overflow-y: auto; }
+.wpa-body{ position: relative; flex: 1 1 auto; overflow-y: auto; }
 .wpa-content{ max-width: 760px; margin: 0 auto; padding: 28px 24px 40px; color: var(--ink); font-size: 14.5px; line-height: 1.55; }
 .wpa-content > h4{ margin: 26px 0 12px; color: var(--green); font-family: var(--serif); font-size: 20px; font-weight: 500; }
 .wpa-intro{ margin: 0 0 22px; }

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { PharmacyPrescriptionFinanceReport } from '../../shared/contracts';
+import { usePlotWidth } from '../../components/usePlotWidth';
 import { columnPath, niceScale } from '../admin/FeeChart';
 import { financeTrendBuckets } from '../../utils/financeTrend';
 
@@ -19,18 +20,12 @@ export function FinanceTrendChart({ rows, range, today, periodLabel, formatPence
   formatPence: (pence: number) => string;
 }) {
   const plotRef = useRef<HTMLDivElement>(null);
-  const [measured, setMeasured] = useState(960);
-  useEffect(() => {
-    const el = plotRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(([entry]) => { if (entry) setMeasured(Math.max(280, Math.round(entry.contentRect.width))); });
-    observer.observe(el);
-    return () => observer.disconnect();
-  });
   const [hover, setHover] = useState<number | null>(null);
   const [asTable, setAsTable] = useState(false);
   const { unit, buckets } = useMemo(() => financeTrendBuckets(rows, range, today), [rows, range, today]);
   const anything = buckets.some(bucket => bucket.orders || bucket.revenuePence || bucket.grossProfitPence);
+  // The plot is only on the page when there is data and the table view is off.
+  const measured = usePlotWidth(plotRef, `${anything}:${asTable}`);
 
   // Axis in whole pounds. A day can go below zero: a refund issued with no sales that
   // day, or an order sold under cost.

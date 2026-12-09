@@ -398,7 +398,7 @@ function HomePage() {
         <section className="hhh-hero">
           <div className="hhh-section-inner hhh-hero__inner">
             <div className="hhh-hero__copy hhh-rise-copy">
-              <p className="hhh-kicker">Personalised specialist healthcare · UK</p>
+              <p className="hhh-kicker">Personalised specialist healthcare&nbsp;·&nbsp;UK</p>
               <h1>Feel heard.<br />Find a way forward.</h1>
               <p className="hhh-hero__lede">
                 Access specialist therapies, including medical cannabis (CBPM) treatment programmes, through Holistic Health Hub and our network of trusted partnered pharmacies and specialist clinic.

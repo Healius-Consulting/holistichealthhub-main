@@ -122,7 +122,7 @@ function MonthGlance({
       {notes.map(note => (
         <p key={note} className="overview-milestone" role="status">
           <span>{note}</span>
-          <button type="button" onClick={() => dismiss(note)}>Dismiss</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => dismiss(note)}>Dismiss</button>
         </p>
       ))}
       <dl className="overview-finance__figures">
@@ -170,7 +170,9 @@ export default function PharmacyOverview() {
   const [liveOverview, setOverview] = useState<PharmacyOverviewContract | null>(null);
   const [demoAsOf, setDemoAsOf] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
+  // Starts true: the first paint is "loading", not "Overview Unavailable" while the
+  // first request is still in flight.
+  const [refreshing, setRefreshing] = useState(true);
   const organisation = state.organisations.find(org => org.id === state.currentOrganisationId) ?? state.organisations[0];
   const sandboxOverview = usesSandboxDummyPack({ demo: state.demoMode, localPreview: isLocalPortalPreview });
 
@@ -343,7 +345,7 @@ export default function PharmacyOverview() {
             <div>
               <p className="section-label">Needs You</p>
               <h2 id="overview-needs-you">
-                <ListChecks size={18} aria-hidden="true" />
+                <ListChecks size={18} aria-hidden="true" />{' '}
                 {overview.priorityItems.length === 0
                   ? 'Nothing waiting on you'
                   : `${overview.priorityItems.length} item${overview.priorityItems.length === 1 ? '' : 's'} need attention`}
@@ -432,7 +434,9 @@ export default function PharmacyOverview() {
             <li>
               <button type="button" onClick={() => openOrders('awaiting-fulfilment')}>
                 <strong>{overview.summary.supplierFulfilment}</strong>
-                <span>With Curaleaf</span>
+                {/* Counts every order the Orders "Awaiting Fulfilment" filter shows: with
+                    Curaleaf and out for delivery. The board's "With Curaleaf" lane is narrower. */}
+                <span>Awaiting Fulfilment</span>
               </button>
             </li>
             <li>

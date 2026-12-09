@@ -136,9 +136,13 @@ export function PrescriptionRefundDialog({ order, prescription, index, onClose }
       const refund = demo
         ? demoPrescriptionRefund(order, prescription, preview, input)
         : await createPrescriptionRefund(orderId, prescriptionId, input);
+      const reservedNotice = `${money(refund.amountPence / 100)} reserved against this payment for ${label}.`;
       dispatch({ type: 'SET_ORDER_REFUND', orderId: order.id, refund });
+      // The new refund moves the order on, which can close this dialog before the notice
+      // below is seen, so say it in a toast as well.
+      dispatch({ type: 'ADD_TOAST', message: reservedNotice, toastType: 'success' });
       setPendingRequest(null);
-      setNotice(`${money(refund.amountPence / 100)} reserved against this payment for ${label}.`);
+      setNotice(reservedNotice);
       setRefresh(value => value + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not submit the refund.');
@@ -163,6 +167,7 @@ export function PrescriptionRefundDialog({ order, prescription, index, onClose }
         ? { ...reserved, status: 'completed' as const, externalReference: reference, confirmedAt: new Date().toISOString() }
         : await confirmPrescriptionRefund(orderId, prescriptionId, id, reference);
       dispatch({ type: 'SET_ORDER_REFUND', orderId: order.id, refund });
+      dispatch({ type: 'ADD_TOAST', message: `${label} refund confirmed.`, toastType: 'success' });
       setNotice('The refund is confirmed and the remaining balance is updated.');
       setRefresh(value => value + 1);
     } catch (err) {
