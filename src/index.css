@@ -199,40 +199,49 @@
   background: #fff8e8;
 }
 
-.overview-enquiry-notice {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.875rem;
-  padding: 1rem;
-  border-color: #afd1ef;
-  background: #f4f9ff;
-}
-
-.overview-enquiry-notice__icon {
-  display: grid;
-  place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 50%;
-  color: #154f82;
-  background: #dceeff;
-}
-
-.overview-enquiry-notice__actions {
+/* A new enquiry: a slim strip like the Training banner, so it tells staff without taking
+   a card's worth of the Overview. */
+.overview-enquiry-banner{
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.625rem;
-  justify-self: end;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 8px 10px 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--color-info, #2f6fb3) 35%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-info, #2f6fb3) 8%, var(--bg-surface));
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.4;
 }
-
-.overview-enquiry-notice__actions .btn {
-  min-height: 44px;
+.overview-enquiry-banner > strong{
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm, 4px);
+  background: color-mix(in srgb, var(--color-info, #2f6fb3) 18%, var(--bg-surface));
+  color: color-mix(in srgb, var(--color-info, #2f6fb3) 70%, var(--text-primary));
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .05em;
+  text-transform: uppercase;
 }
-
-.overview-enquiry-notice h2 { margin: 0.125rem 0 0.25rem; font-size: 1rem; }
-.overview-enquiry-notice p:last-child { margin: 0; color: var(--text-muted, #526157); font-size: 0.875rem; }
+.overview-enquiry-banner > span{ flex: 1 1 auto; min-width: 0; color: var(--text-secondary); }
+.overview-enquiry-banner > button{
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.overview-enquiry-banner > button:hover{ background: color-mix(in srgb, var(--color-info, #2f6fb3) 12%, transparent); }
 
 .overview-view-switcher {
   display: grid;
@@ -328,11 +337,15 @@
   text-align: center;
 }
 
-.overview-priority-group--cancellation,
-.overview-priority-group--collection{ --overview-kind-tone: var(--color-danger); }
-.overview-priority-group--supplier,
-.overview-priority-group--payment{ --overview-kind-tone: var(--color-warning); }
-.overview-priority-group--repeat{ --overview-kind-tone: var(--text-tertiary); }
+/* Red: the patient's money or medicine is stuck until the pharmacy acts. Amber: a chase or
+   a decision. Grey: waiting on someone else, shown so nothing on Orders is missing here. */
+:is(.overview-priority-group--cancel-pending, .overview-priority-group--refund-due, .overview-priority-group--replace-or-refund,
+  .overview-priority-group--refund-reconcile, .overview-priority-group--rejected, .overview-priority-group--curaleaf-needs-copy,
+  .overview-priority-group--placement-stuck){ --overview-kind-tone: var(--color-danger); }
+:is(.overview-priority-group--quote-review, .overview-priority-group--place-manually, .overview-priority-group--check-overdue,
+  .overview-priority-group--delivery-overdue, .overview-priority-group--collection-overdue,
+  .overview-priority-group--payment-overdue){ --overview-kind-tone: var(--color-warning); }
+:is(.overview-priority-group--refund-checking, .overview-priority-group--follow-up){ --overview-kind-tone: var(--text-tertiary); }
 
 .overview-priority-list li + li{
   border-top: 1px solid var(--border-subtle, var(--border));
@@ -340,7 +353,7 @@
 
 .overview-priority-row{
   display: grid;
-  grid-template-columns: minmax(7rem, auto) minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr) auto;
   align-items: center;
   gap: 4px 12px;
   width: 100%;
@@ -388,20 +401,29 @@
 }
 
 .overview-priority-row__summary{
-  overflow: hidden;
   min-width: 0;
   color: var(--text-secondary);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 12.5px;
+  line-height: 1.4;
 }
 
-.overview-priority-row__age{
-  color: var(--text-tertiary);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+.overview-queue .section-heading{ align-items: center; }
+.overview-queue__all{
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tenant-primary-strong, var(--text-primary));
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
 }
+.overview-queue__all:hover{ background: var(--bg-elevated); }
+.overview-queue__all{ flex: 0 0 auto; white-space: nowrap; }
 
 .overview-priority-row__go{
   color: var(--text-tertiary);
@@ -662,7 +684,7 @@
   /* Narrow: identity and age share the top line, the summary wraps under them,
      and the whole row keeps a 44px target. */
   .overview-priority-row {
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     min-height: 44px;
   }
   .overview-priority-row__summary {
@@ -671,8 +693,9 @@
   }
   .integration-health li { grid-template-columns: 1fr auto; }
   .integration-health li small { grid-column: 1 / -1; text-align: left; }
-  .overview-enquiry-notice { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
-  .overview-enquiry-notice__actions { grid-column: 2; justify-self: start; }
+  /* A phone keeps it to one short line: the detail is on Patients. */
+  .overview-enquiry-banner { gap: 8px; font-size: 12.5px; }
+  .overview-enquiry-banner__more { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

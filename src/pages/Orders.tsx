@@ -101,6 +101,7 @@ import { buildOrderTimelineEvents, buildPreOrderSteps, buildPrescriptionStageRai
 import RecordDialog, { allocateRecordLayer, RecordDialogClose } from '../components/RecordDialog';
 import ConfirmDialog, { useConfirmStep } from '../components/ConfirmDialog';
 import { findTargetOrder } from '../utils/orderTarget';
+import { deliveryGuidanceForOrder, londonDateKey } from '../utils/needsYou';
 import {
   collectOrderConsignments,
   orderCourierLabel,
@@ -1983,22 +1984,6 @@ function OrderDetail({ record, selectedPrescriptionId, onSelectPrescription, now
       </div>
     </article>
   );
-}
-
-function londonDateKey(value: Date | string) {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(new Date(value)).map(part => [part.type, part.value]));
-  return `${parts.year}-${parts.month}-${parts.day}`;
-}
-
-function deliveryGuidanceForOrder(order: PatientOrder) {
-  const inTransitAt = order.prescriptions.map(prescription => prescription.latestShipmentAt).find(Boolean);
-  const placedAt = order.prescriptions.map(prescription => prescription.placedAt).find(Boolean)
-    || order.payment.paidAt
-    || order.date
-    || new Date();
-  return curaleafDeliveryGuidance(inTransitAt || placedAt);
 }
 
 function deliveryRange(guidance: NonNullable<ReturnType<typeof curaleafDeliveryGuidance>>) {

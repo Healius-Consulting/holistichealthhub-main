@@ -29,7 +29,7 @@ export const WORKSPACE_TOUR_STEPS: WorkspaceTourStep[] = [
     screen: 'home',
     targets: ['overview-daily'],
     title: 'Work That Needs You Today',
-    body: 'Payments, aged collections, and cancellations appear here as case references. Opening a row takes you to the order or patient. You cannot take payment, refund, or message a patient from this screen.',
+    body: 'Every order where the next move is yours: refunds, cancellations, price reviews, prescription problems, late parcels, overdue payments and uncollected orders. It follows the same rules as the Orders board, so anything in its Needs Action lane is here too. Opening a row takes you to the order; you cannot take payment or refund from this screen.',
   },
   {
     id: 'overview-pipeline',

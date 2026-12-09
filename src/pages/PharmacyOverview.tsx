@@ -1,49 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, ArrowRight, CheckCircle2, Coins, ListChecks, RefreshCw, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CheckCircle2, Coins, ListChecks, RefreshCw } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { getPharmacyOverview } from '../shared/api';
 import type { PharmacyOverview as PharmacyOverviewContract } from '../shared/contracts';
 import { isLocalPortalPreview } from '../dev/localPortalPreview';
 import { pharmacyWorkspaceStatusLabel, usesSandboxDummyPack } from '../training/workspace';
 import { sandboxOverview as buildSandboxOverview } from '../utils/sandboxOverview';
-
-type PriorityItem = PharmacyOverviewContract['priorityItems'][number];
-type PriorityKind = PriorityItem['kind'];
-
-const kindLabels: Record<PriorityKind, string> = {
-  payment: 'Awaiting Payment',
-  collection: 'Collection Follow-Up',
-  cancellation: 'Cancellation',
-  repeat: 'Repeat Prescription',
-  supplier: 'Supplier',
-};
-
-/**
- * Worst first. The queue groups by kind, so this is the order staff work down:
- * a supplier cancellation costs the patient their medicine, an aged collection is
- * stock sitting on a shelf, and a repeat is a nudge that can wait until lunchtime.
- */
-const KIND_ORDER: PriorityKind[] = ['cancellation', 'collection', 'supplier', 'payment', 'repeat'];
-
-/**
- * One list per kind, in KIND_ORDER, keeping the server's ordering inside a group.
- * Groups the API sent nothing for do not appear at all.
- */
-function groupByKind(items: PriorityItem[]): Array<{ kind: PriorityKind; items: PriorityItem[] }> {
-  return KIND_ORDER
-    .map(kind => ({ kind, items: items.filter(item => item.kind === kind) }))
-    .filter(group => group.items.length > 0);
-}
-
-function ageLabel(kind: PriorityKind, ageDays: number) {
-  if (kind === 'payment') {
-    return ageDays === 0 ? 'Sent today' : `${ageDays} day${ageDays === 1 ? '' : 's'} awaiting payment`;
-  }
-  if (kind === 'repeat') {
-    return `Last order ${ageDays} day${ageDays === 1 ? '' : 's'} ago`;
-  }
-  return `${ageDays} day${ageDays === 1 ? '' : 's'} in queue`;
-}
+import { needsYouGroups } from '../utils/needsYou';
 
 /** Whole pounds on the Overview: the pence belong on the Finance page. */
 function pounds(pence: number | null | undefined) {
@@ -180,10 +143,8 @@ export default function PharmacyOverview() {
     setRefreshing(true);
     setError(null);
     try {
-      if (sandboxOverview && organisation) {
-        setDemoAsOf(Date.now());
-        return;
-      }
+      setDemoAsOf(Date.now());
+      if (sandboxOverview && organisation) return;
       setOverview(await getPharmacyOverview());
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'The operational overview is unavailable.');
@@ -229,15 +190,21 @@ export default function PharmacyOverview() {
     dispatch({ type: 'SET_SCREEN', screen: 'orders' });
   };
 
-  const openRecord = (target: PriorityItem['recordTarget']) => {
-    if (target.kind === 'order') {
-      dispatch({ type: 'SET_NAVIGATION_TARGET', target: { kind: 'order', key: target.id } });
-      dispatch({ type: 'SET_SCREEN', screen: 'orders' });
-      return;
-    }
-    dispatch({ type: 'SET_NAVIGATION_TARGET', target: { kind: 'patient', id: target.id } });
-    dispatch({ type: 'SET_SCREEN', screen: 'patients' });
+  const openOrder = (key: string) => {
+    dispatch({ type: 'SET_NAVIGATION_TARGET', target: { kind: 'order', key } });
+    dispatch({ type: 'SET_SCREEN', screen: 'orders' });
   };
+
+  // Worked out here from the orders the Orders board shows, on the board's own rules, so
+  // the two screens always agree. The clock moves on each refresh.
+  const needsYou = useMemo(() => needsYouGroups({
+    orders: state.orders,
+    patients: state.crm,
+    organisationId: state.currentOrganisationId,
+    now: demoAsOf,
+  }), [demoAsOf, state.crm, state.currentOrganisationId, state.orders]);
+  // One order can need two things (a late parcel and a refund), so the heading counts orders.
+  const needsYouCount = new Set(needsYou.flatMap(group => group.items.map(item => item.orderKey))).size;
 
   if (!overview && refreshing) {
     return (
@@ -303,27 +270,18 @@ export default function PharmacyOverview() {
       )}
 
       {overview.enquiries.pendingCount > 0 && (
-        <section className="card overview-enquiry-notice" role="status" aria-label="HHH-managed eligibility enquiries" data-tour="overview-enquiry">
-          <span className="overview-enquiry-notice__icon"><ShieldCheck size={20} aria-hidden="true" /></span>
-          <div>
-            <p className="section-label">Eligibility Enquiry</p>
-            <h2>
-              {overview.enquiries.pendingCount === 1
-                ? 'A new enquiry has been received'
-                : `${overview.enquiries.pendingCount} new enquiries have been received`}
-            </h2>
-            <p>
-              HHH admin may accept this pharmacy or move the enquiry.
-              Open Patients to see who is currently assigned to you. Referral marks them referred.
-            </p>
-          </div>
-          <div className="overview-enquiry-notice__actions">
-            <span className="status-badge status-badge--intake_live">With HHH Admin</span>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={openPatientsHub}>
-              Open Patients <ArrowRight size={14} aria-hidden="true" />
-            </button>
-          </div>
-        </section>
+        <div className="overview-enquiry-banner" role="status" aria-label="HHH-managed eligibility enquiries" data-tour="overview-enquiry">
+          <strong>Enquiry</strong>
+          <span>
+            {overview.enquiries.pendingCount === 1
+              ? 'A new eligibility enquiry is with HHH.'
+              : `${overview.enquiries.pendingCount} new eligibility enquiries are with HHH.`}{' '}
+            <span className="overview-enquiry-banner__more">They may assign it to you or move it; once referred, the patient shows on Patients.</span>
+          </span>
+          <button type="button" onClick={openPatientsHub}>
+            Open Patients <ArrowRight size={13} aria-hidden="true" />
+          </button>
+        </div>
       )}
 
       {overview.finance ? (
@@ -337,39 +295,40 @@ export default function PharmacyOverview() {
       )}
 
       <section className="overview-panel overview-today" aria-label="Today">
-        {/* Needs you comes first and owns the attention count. The separate
-            "N items need attention today" strip said the same thing one line above
-            the list that already showed each item, so it is gone. */}
+        {/* Needs You comes first: every order whose next move is the pharmacy's, on the
+            Orders board's own rules, grouped by what the move is. */}
         <section className="card overview-queue" aria-labelledby="overview-needs-you" data-tour="overview-daily">
           <div className="section-heading">
             <div>
               <p className="section-label">Needs You</p>
               <h2 id="overview-needs-you">
                 <ListChecks size={18} aria-hidden="true" />{' '}
-                {overview.priorityItems.length === 0
-                  ? 'Nothing waiting on you'
-                  : `${overview.priorityItems.length} item${overview.priorityItems.length === 1 ? '' : 's'} need attention`}
+                {needsYouCount === 0
+                  ? 'Nothing needs you right now'
+                  : `${needsYouCount} order${needsYouCount === 1 ? '' : 's'} need${needsYouCount === 1 ? 's' : ''} you`}
               </h2>
             </div>
+            <button type="button" className="overview-queue__all" onClick={() => openScreen('orders')}>
+              Open Orders <ArrowRight size={13} aria-hidden="true" />
+            </button>
           </div>
-          {overview.priorityItems.length === 0 ? (
+          {needsYouCount === 0 ? (
             <p className="overview-queue__clear">
               <CheckCircle2 size={16} aria-hidden="true" />
-              <span>Nothing waiting — no awaiting payments or aged collections in this summary.</span>
+              <span>No refunds, price reviews, late parcels, overdue payments or uncollected orders.</span>
             </p>
           ) : (
-            /* Grouped by kind so the kind is said once, in the group heading, instead
-               of shouted on every row. Each row is one hit target: the whole row is
-               the button, and the action label is its accessible name. */
+            /* Grouped by what to do, so it is said once in the heading. Each row is one
+               button that opens the order. */
             <div className="overview-queue__groups">
-              {groupByKind(overview.priorityItems).map(group => (
+              {needsYou.map(group => (
                 <section
                   key={group.kind}
                   className={`overview-priority-group overview-priority-group--${group.kind}`}
-                  aria-label={`${kindLabels[group.kind]} (${group.items.length})`}
+                  aria-label={`${group.label} (${group.items.length})`}
                 >
                   <p className="overview-priority-group__head">
-                    <span className="overview-priority-group__label">{kindLabels[group.kind]}</span>
+                    <span className="overview-priority-group__label">{group.label}</span>
                     <span className="overview-priority-group__count">{group.items.length}</span>
                   </p>
                   <ul className="overview-priority-list">
@@ -378,17 +337,14 @@ export default function PharmacyOverview() {
                         <button
                           type="button"
                           className="overview-priority-row"
-                          onClick={() => openRecord(item.recordTarget)}
-                          aria-label={`${item.actionLabel}: ${item.maskedPatientLabel}${item.orderReference ? `, ${item.orderReference}` : ''}. ${item.summary}`}
+                          onClick={() => openOrder(item.orderKey)}
+                          aria-label={`${group.label}: ${item.patientLabel}, ${item.reference}. ${item.summary} Open the order.`}
                         >
                           <span className="overview-priority-row__identity">
-                            <strong>{item.maskedPatientLabel}</strong>
-                            {item.orderReference ? (
-                              <span className="overview-priority-row__ref">{item.orderReference}</span>
-                            ) : null}
+                            <strong>{item.patientLabel}</strong>
+                            <span className="overview-priority-row__ref">{item.reference}</span>
                           </span>
                           <span className="overview-priority-row__summary">{item.summary}</span>
-                          <span className="overview-priority-row__age">{ageLabel(item.kind, item.ageDays)}</span>
                           <ArrowRight size={14} className="overview-priority-row__go" aria-hidden="true" />
                         </button>
                       </li>
