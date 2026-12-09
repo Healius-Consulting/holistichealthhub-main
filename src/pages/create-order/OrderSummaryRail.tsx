@@ -273,7 +273,7 @@ export default function OrderSummaryRail({
                     {(() => {
                       const rrp = rrpFor(item.productId);
                       if (rrp == null) return null;
-                      return <p className="rx-line-price__rrp">RRP {money(rrp)}</p>;
+                      return <p className="rx-line-price__rrp">Suggested {money(rrp)}</p>;
                     })()}
                     {/* A warning only, with no figure to aim for: the price is the pharmacy's call. */}
                     {item.cost != null && marginSeemsHigh(Math.round(item.retail * 100), Math.round(item.cost * 100)) ? (

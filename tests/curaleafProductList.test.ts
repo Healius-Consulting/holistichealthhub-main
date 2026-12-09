@@ -27,8 +27,8 @@ test('Catalogue shows the list only when the pharmacy is not connected, with pri
   const page = readFileSync(new URL('../src/pages/FormularyPricing.tsx', import.meta.url), 'utf8');
   assert.match(page, /const showListed = state\.catalogueSource !== 'curaleaf' && state\.catalogueNotConnected;/);
   assert.match(page, /Prices appear when your pharmacy connects to Curaleaf live\./);
-  // RRP, Your Price and Wholesale each say Pending, with the reason on the yellow i.
-  assert.equal(page.match(/<PendingLivePrice \/>/g)?.length, 3);
+  // Your Price and Wholesale each say Pending, with the reason on the yellow i.
+  assert.equal(page.match(/<PendingLivePrice \/>/g)?.length, 2);
   assert.match(page, /'Pending until the live price arrives from Curaleaf'/);
   // SKUs are kept for the CD register, not shown to pharmacies.
   assert.doesNotMatch(page, /columnheader">SKU</);

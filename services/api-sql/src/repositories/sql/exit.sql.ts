@@ -137,6 +137,7 @@ const SCRUB_BRANCH_GQL = `
     outboxByPatient: notificationOutbox_updateMany(where: { patientId: { in: $patientIds } }, data: ${EMPTY_OUTBOX})
     outboxByEnquiry: notificationOutbox_updateMany(where: { eligibilitySubmissionId: { in: $submissionIds } }, data: ${EMPTY_OUTBOX})
     tasks: staffTask_deleteMany(where: { organisationId: { eq: $org } })
+    prices: pharmacyPrice_deleteMany(where: { organisationId: { eq: $org } })
     contactNotes: patientContactEvent_updateMany(where: { organisationId: { eq: $org } }, data: { note: null })
     enquiryConditions: eligibilityCondition_deleteMany(where: { submissionId: { in: $submissionIds } })
     enquiries: eligibilitySubmission_deleteMany(where: { id: { in: $submissionIds } })

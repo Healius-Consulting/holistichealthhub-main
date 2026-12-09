@@ -154,3 +154,19 @@ test('Cancel and redraft of SBX-101 keeps the price it was sent at', () => {
     assert.equal(quotedDraftLineRetail(sandbox.orders, redraft, line, quote), sent.retail, `${line.productId}`);
   }
 });
+
+test('the branch\'s saved price wins over the order history, and with none the history is used', () => {
+  const orders = [order({ id: 1, date: '2026-11-01T10:00:00Z', retail: 85 })];
+  assert.equal(pharmacyPricePence(orders, ORG, PRODUCT, undefined, { [PRODUCT]: 9_900 }), 9_900);
+  assert.equal(pharmacyPricePence(orders, ORG, PRODUCT, undefined, { 'another-pack': 9_900 }), 8_500);
+  assert.equal(pharmacyPricePence(orders, ORG, PRODUCT, undefined, {}), 8_500);
+  assert.equal(pharmacyPricePence([], ORG, PRODUCT, undefined, { [PRODUCT]: 0 }), null);
+});
+
+test('a new order starts from the saved price, and a price typed on the draft still wins', () => {
+  const draft = { id: 7, organisationId: ORG };
+  const quote = { patientPrice: 85, wholesalePrice: 48 };
+  assert.equal(quotedDraftLineRetail([], draft, { productId: PRODUCT, retail: 0 }, quote, { [PRODUCT]: 9_200 }), 92);
+  assert.equal(quotedDraftLineRetail([], draft, { productId: PRODUCT, retail: 101, priceOverridden: true }, quote, { [PRODUCT]: 9_200 }), 101);
+  assert.equal(quotedDraftLineRetail([], draft, { productId: PRODUCT, retail: 0 }, quote), 85);
+});

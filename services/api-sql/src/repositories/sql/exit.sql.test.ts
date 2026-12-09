@@ -33,6 +33,12 @@ test('the 60-day scrub blanks patient rows in place and never deletes them', () 
   }
 });
 
+test('the 60-day scrub deletes the branch price list; prices charged stay on the order lines', () => {
+  const scrub = block('SCRUB_BRANCH_GQL');
+  assert.match(scrub, /prices: pharmacyPrice_deleteMany\(where: \{ organisationId: \{ eq: \$org \} \}\)/);
+  assert.doesNotMatch(scrub, /\borderLine_(delete|update)(Many)?\(/);
+});
+
 test('an anonymised staff email is unique per person and cannot be delivered', () => {
   assert.equal(anonymisedStaffEmail('AbC_123-x'), 'removed-abc123-x@exit.invalid');
   assert.notEqual(anonymisedStaffEmail('uid-1'), anonymisedStaffEmail('uid-2'));
