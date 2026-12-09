@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { authoritativeQuoteLineItems, authoritativeQuotePricing, evaluateQuoteGate, quoteBasketFingerprint, quotePaymentTotalPence } from './quote-gate.js';
+import { authoritativeQuoteLineItems, authoritativeQuotePricing, evaluateQuoteGate, orderPatientTotalPence, quoteBasketFingerprint, quoteCheckInput, quotePaymentTotalPence } from './quote-gate.js';
 
 const raw = {
   shippingPrice: '5.00',
@@ -113,5 +113,70 @@ describe('quote gates', () => {
       rawQuote: null, createdAt: '2026-01-01T00:00:00Z',
     };
     assert.equal(evaluateQuoteGate({ rawQuote: raw, basket: [{ packId: 'pack-a', quantity: 2 }], baseline: invalidBaseline }).status, 'RECONCILIATION_REQUIRED');
+  });
+
+  describe('orders that carry their own price', () => {
+    // ORD-MXG85SCY-E60A9797C8: Curaleaf suggests £85 a pack, the pharmacy charged £95.
+    const single = {
+      shippingPrice: '0',
+      taxRate: '0.2',
+      items: [{ packId: 'pack-a', quantity: 1, inStock: true, wholesalePackPrice: '68.00', patientPackPrice: '85' }],
+    };
+    const basket = [{ packId: 'pack-a', quantity: 1 }];
+    const order = { totalPence: 9_500, quoteSnapshot: { pricingPolicyVersion: 2 } };
+
+    it('reads the order total for current-policy orders only', () => {
+      assert.equal(orderPatientTotalPence(order), 9_500);
+      assert.equal(orderPatientTotalPence({ totalPence: '9500', quoteSnapshot: { pricingPolicyVersion: 2 } }), 9_500);
+      assert.equal(orderPatientTotalPence({ totalPence: 9_500, quoteSnapshot: {} }), null);
+      assert.equal(orderPatientTotalPence({ totalPence: 9_500, quoteSnapshot: { pricingPolicyVersion: 1 } }), null);
+      assert.equal(orderPatientTotalPence({ totalPence: 0, quoteSnapshot: { pricingPolicyVersion: 2 } }), null);
+      assert.equal(orderPatientTotalPence({ totalPence: null, quoteSnapshot: { pricingPolicyVersion: 2 } }), null);
+    });
+
+    it("charges the pharmacy's price, not Curaleaf's suggested price, before payment", () => {
+      const check = quoteCheckInput({
+        organisationId: 'org', orderId: 'order', phase: 'PRE_PAYMENT', basket, rawQuote: single,
+        orderPatientTotalPence: orderPatientTotalPence(order),
+      });
+      assert.equal(check.status, 'MATCHED');
+      assert.equal(check.patientTotalPence, 9_500);
+      assert.equal(check.wholesaleTotalPence, 6_800);
+    });
+
+    it('charges a discounted order total below the suggested price', () => {
+      const check = evaluateQuoteGate({ rawQuote: single, basket, orderPatientTotalPence: 7_900 });
+      assert.equal(check.status, 'MATCHED');
+      assert.equal(check.patientTotalPence, 7_900);
+    });
+
+    it('still holds out-of-stock and substituted baskets', () => {
+      assert.equal(evaluateQuoteGate({
+        rawQuote: { ...single, items: [{ ...single.items[0], inStock: false }] }, basket, orderPatientTotalPence: 9_500,
+      }).status, 'OUT_OF_STOCK');
+      assert.equal(evaluateQuoteGate({
+        rawQuote: single, basket: [{ packId: 'pack-b', quantity: 1 }], orderPatientTotalPence: 9_500,
+      }).status, 'RECONCILIATION_REQUIRED');
+    });
+
+    it('keeps the patient unchanged when Curaleaf raises its cost after payment', () => {
+      const pre = quoteCheckInput({ organisationId: 'org', orderId: 'order', phase: 'PRE_PAYMENT', basket, rawQuote: single, orderPatientTotalPence: 9_500 });
+      const baseline = { ...pre, id: 'quote-1', createdAt: '2026-12-09T14:30:04Z' };
+      const unchanged = evaluateQuoteGate({ rawQuote: single, basket, baseline, orderPatientTotalPence: 9_500 });
+      assert.equal(unchanged.status, 'MATCHED');
+      assert.equal(unchanged.patientTotalPence, 9_500);
+      const risen = evaluateQuoteGate({
+        rawQuote: { ...single, items: [{ ...single.items[0], wholesalePackPrice: '70.00' }] }, basket, baseline, orderPatientTotalPence: 9_500,
+      });
+      assert.equal(risen.status, 'REVIEW_REQUIRED');
+      assert.equal(risen.comparison.type, 'supplier_cost_changed');
+      assert.equal(risen.comparison.patientDeltaPence, 0);
+      assert.equal(risen.comparison.wholesaleDeltaPence, 200);
+    });
+
+    it('leaves orders without their own total on the quote-derived amount', () => {
+      const check = evaluateQuoteGate({ rawQuote: single, basket, orderPatientTotalPence: null });
+      assert.equal(check.patientTotalPence, 8_500);
+    });
   });
 });

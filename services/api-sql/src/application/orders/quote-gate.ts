@@ -59,6 +59,19 @@ export function quotePricingPolicy(snapshot: unknown) {
   };
 }
 
+/**
+ * What the patient pays for an order priced under the current policy: the order's own
+ * total, fixed and checked when the order was created (the pharmacy's line prices, less
+ * any discount, plus Pharmacy Delivery). Curaleaf's suggested patient price only seeds
+ * those line prices, so a price check must charge this total, never re-derive it from
+ * the quote. Older orders return null and keep the quote-derived total.
+ */
+export function orderPatientTotalPence(order: { totalPence?: unknown; quoteSnapshot?: unknown }): number | null {
+  if (quotePricingPolicy(order.quoteSnapshot).version < CURRENT_PRICING_POLICY_VERSION) return null;
+  const total = Math.round(Number(order.totalPence));
+  return Number.isFinite(total) && total > 0 ? total : null;
+}
+
 export type QuoteGateEvaluation = {
   status: QuoteCheckStatus;
   quote: ParsedQuote;
@@ -109,6 +122,9 @@ export function evaluateQuoteGate(input: {
   dispensingFeePence?: number;
   pharmacyDeliveryPence?: number;
   includeCuraleafDeliveryInPatientTotal?: boolean;
+  /** The order's own patient total (see orderPatientTotalPence). When set it is the
+   * amount payment charges; the quote still gates basket, stock and supplier cost. */
+  orderPatientTotalPence?: number | null;
 }): QuoteGateEvaluation {
   const quote = parseQuote(input.rawQuote);
   if (!quote) throw new Error('Curaleaf returned an invalid quote.');
@@ -117,12 +133,14 @@ export function evaluateQuoteGate(input: {
   const basketFingerprint = quoteBasketFingerprint(expected);
   const actualFingerprint = quoteBasketFingerprint(actual);
   const fingerprint = quoteFingerprint(quote);
-  const patientTotalPence = quotePaymentTotalPence(
-    quote,
-    input.dispensingFeePence ?? 0,
-    input.pharmacyDeliveryPence ?? 0,
-    input.includeCuraleafDeliveryInPatientTotal ?? false,
-  );
+  const patientTotalPence = input.orderPatientTotalPence != null
+    ? input.orderPatientTotalPence
+    : quotePaymentTotalPence(
+      quote,
+      input.dispensingFeePence ?? 0,
+      input.pharmacyDeliveryPence ?? 0,
+      input.includeCuraleafDeliveryInPatientTotal ?? false,
+    );
   const base = {
     quote,
     quoteFingerprint: fingerprint,
@@ -201,6 +219,7 @@ export function quoteCheckInput(input: {
   dispensingFeePence?: number;
   pharmacyDeliveryPence?: number;
   includeCuraleafDeliveryInPatientTotal?: boolean;
+  orderPatientTotalPence?: number | null;
 }) {
   const evaluated = evaluateQuoteGate(input);
   return {
