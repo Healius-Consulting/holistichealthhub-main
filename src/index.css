@@ -10908,6 +10908,19 @@ td{
   }
 }
 
+/* Laptop and tablet widths: the breadcrumb, "Find Anything" and the status pill wrapped
+   mid-label and "Workspace" was cut short. Each label now stays on one line. The two
+   labels that repeat what sits beside them are dropped: the search button keeps its
+   icon, shortcut and accessible name, and the pill still says the workspace state. */
+@media (min-width: 761px) and (max-width: 1180px){
+  .workspace-page-header .app-header__eyebrow{ flex-wrap: wrap; white-space: nowrap; }
+  .workspace-page-header .workspace-breadcrumb-link,
+  .workspace-page-header .tenant-status{ white-space: nowrap; }
+  .workspace-page-header .header-context > span:first-of-type,
+  .workspace-page-header .header-command-launcher span{ display: none; }
+  .workspace-page-header .header-command-launcher{ padding-left: 9px; }
+}
+
 /* Unified HHH admin layout system */
 .unified-admin-shell .admin-page-actions{
   min-height: 38px;
@@ -22166,6 +22179,12 @@ html[data-reduced-motion='true'] .rx-order-summary-rail__continue.is-ready{
   .admin-header-summary .order-crm-summary__tiles::-webkit-scrollbar{ display: none; }
   .admin-header-summary .order-crm-metric{ flex: 0 0 auto; padding-right: 16px; }
   .admin-header-summary .order-crm-metric em{ display: none; }
+}
+/* Below 1440px the detail line ("9 first dispenses · £50 + £40 annual") was cut short
+   beside the number. It now sits on its own line under it and wraps. */
+@media (min-width: 761px) and (max-width: 1439px){
+  .admin-header-summary .order-crm-metric > span:last-child{ white-space: normal; }
+  .admin-header-summary .order-crm-metric em{ display: block; margin-top: 2px; white-space: normal; }
 }
 /* On a phone the header stacks in one column; the strip goes last, under the actions. */
 @media (max-width: 760px){
