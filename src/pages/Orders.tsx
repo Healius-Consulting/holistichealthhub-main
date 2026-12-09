@@ -2484,8 +2484,10 @@ function PaymentBreakdown({ order, refund, heading, totalLabel, nameFor, card = 
           </tr>
         </thead>
         <tbody>
-          {rows.map(row => (
-            <tr key={row.key}>
+          {/* row.key names the medicine for refund matching, so two prescriptions with the
+              same medicine share it; the position keeps each table row distinct. */}
+          {rows.map((row, index) => (
+            <tr key={`${row.key}:${index}`}>
               <th scope="row">{row.label}</th>
               <td>{money(row.paidPence / 100)}</td>
               {refund ? (
