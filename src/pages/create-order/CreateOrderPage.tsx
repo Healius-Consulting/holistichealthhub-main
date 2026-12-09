@@ -810,6 +810,16 @@ export default function CreateOrderPage() {
           if (error instanceof ApiRequestError && error.code === 'REPLACEMENT_PREVIEW_STALE') setReplacementPreviewNonce(value => value + 1);
           throw error;
         });
+        if (!activeOrder.backendId && !paidRedo) {
+          // These prices are the branch's for its next orders (the server saved them too).
+          dispatch({
+            type: 'NOTE_PHARMACY_PRICES',
+            organisationId: state.currentOrganisationId,
+            prices: 'lineItems' in persisted
+              ? persisted.lineItems.map(item => ({ packId: item.productId, patientPricePence: item.unitPricePence }))
+              : lineItems.map(item => ({ packId: item.packId, patientPricePence: item.unitPricePence })),
+          });
+        }
         if (!activeOrder.backendId) {
           dispatch({ type: 'SET_ORDER_BACKEND_ID', orderId: activeOrder.id, backendId: persisted.id, orderNumber: 'orderNumber' in persisted ? persisted.orderNumber : undefined });
           if ('lineItems' in persisted) dispatch({

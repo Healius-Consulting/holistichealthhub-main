@@ -1,6 +1,6 @@
 import { formatUkDateTime } from '../utils/ukDates';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ChevronLeft, ChevronRight, CircleDollarSign, Info, Package, RefreshCw, Search, ShieldCheck, Tags } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Info, Package, RefreshCw, Search, ShieldCheck, Tags } from 'lucide-react';
 import ProviderStatusNotice from '../components/ProviderStatusNotice';
 import MedicineLabel from '../components/MedicineLabel';
 import PriceVsRrp from '../components/PriceVsRrp';
@@ -9,7 +9,7 @@ import { isLocalPortalPreview } from '../dev/localPortalPreview';
 import { isCuraleafTestCatalogue } from '../utils/catalogueEstate';
 import { curaleafPlacementUnlocked } from '../utils/curaleafPlacement';
 import { catalogueStockLabel, catalogueStockStatus, catalogueStockToneClass } from '../utils/catalogueStock';
-import { pharmacyPricePence } from '../utils/commercial';
+import { pharmacyPricePence, savedPharmacyPrices } from '../utils/commercial';
 import { describeCatalogueMedicine } from '../utils/medicineLabel';
 import { listedMedicineAsCatalogueItem, skusForCatalogueItem, useCuraleafProductList } from '../utils/curaleafProductList';
 
@@ -77,10 +77,11 @@ export default function FormularyPricing() {
   const pageProducts = products.slice(rangeStart, rangeEnd);
   // The pharmacy's own price per product, from its latest order. New orders start from it,
   // as typed: the price is the pharmacy's call.
+  const savedPrices = savedPharmacyPrices(state);
   const yourPricePence = useMemo(() => new Map(products.slice(rangeStart, rangeEnd).map(({ product }) => [
     product.id,
-    pharmacyPricePence(state.orders, state.currentOrganisationId, product.id),
-  ])), [products, rangeStart, rangeEnd, state.orders, state.currentOrganisationId]);
+    pharmacyPricePence(state.orders, state.currentOrganisationId, product.id, undefined, savedPrices),
+  ])), [products, rangeStart, rangeEnd, state.orders, state.currentOrganisationId, savedPrices]);
 
   const inStockCount = catalogueRows.filter(({ product }) => catalogueStockStatus(product) === 'in').length;
   const pricedCount = catalogueRows.filter(({ product }) => product.retail > 0).length;
@@ -118,19 +119,19 @@ export default function FormularyPricing() {
           <span className="pricing-brief__icon"><ShieldCheck size={18} /></span>
           <span>
             <small>Curaleaf-Managed Catalogue</small>
-            <strong>RRP is supplied by Curaleaf and is read-only.</strong>
-            <em>Your Price is the price on your latest order for each medicine. New orders start from it. {WHOLESALE_LABEL} and stock availability come from the shared Curaleaf quote bank when available, and are confirmed for exact pack quantities at checkout.</em>
+            <strong>Suggested prices are supplied by Curaleaf and are read-only.</strong>
+            <em>Your Price is the price on your latest order for each medicine, or Curaleaf's suggested price until you change it. New orders start from it. {WHOLESALE_LABEL} and stock availability come from the shared Curaleaf quote bank when available, and are confirmed for exact pack quantities at checkout.</em>
           </span>
         </div>
         <dl className="pricing-position" aria-label="Curaleaf catalogue position">
           <div><dt>Products</dt><dd>{catalogueRows.length}</dd></div>
           <div><dt>In Stock</dt><dd>{inStockCount}</dd></div>
-          <div><dt>RRP</dt><dd>{pricedCount}</dd></div>
+          <div><dt>Priced</dt><dd>{pricedCount}</dd></div>
         </dl>
       </section>
 
       {state.catalogueLoading ? (
-        <ProviderStatusNotice state="loading" title="Refreshing Curaleaf catalogue" detail="The latest products and RRP are being retrieved." />
+        <ProviderStatusNotice state="loading" title="Refreshing Curaleaf catalogue" detail="The latest products and suggested prices are being retrieved." />
       ) : state.catalogueError ? (
         <ProviderStatusNotice
           title="Curaleaf information is temporarily delayed"
@@ -195,13 +196,12 @@ export default function FormularyPricing() {
         </div>
 
         {/* Focusable so a keyboard can scroll it sideways when it is wider than the ledger. */}
-        <div className="pricing-table pricing-table--readonly" role="table" aria-label="Curaleaf products: name, strength, pack size, RRP, your price and wholesale" tabIndex={0}>
+        <div className="pricing-table pricing-table--readonly" role="table" aria-label="Curaleaf products: name, strength, pack size, your price and wholesale" tabIndex={0}>
           <div className="pricing-table__head" role="row">
             <span role="columnheader">Name</span>
             <span role="columnheader">Strength</span>
             <span role="columnheader">Pack Size</span>
             <span role="columnheader">Stock Status</span>
-            <span role="columnheader">RRP</span>
             <span role="columnheader">Your Price</span>
             <span role="columnheader">{WHOLESALE_LABEL}</span>
           </div>
@@ -231,22 +231,24 @@ export default function FormularyPricing() {
               <span className={`pricing-stock ${showListed ? '' : catalogueStockToneClass(stock)}`} role="cell">
                 {showListed ? '—' : <><i aria-hidden="true" />{catalogueStockLabel(stock)}</>}
               </span>
-              <span className="pricing-patient-price" role="cell">
-                <CircleDollarSign size={14} aria-hidden="true" />
-                {showListed ? <PendingLivePrice /> : <strong>{product.retail > 0 ? money(product.retail) : 'Not supplied'}</strong>}
-              </span>
               <span className="pricing-your-price" role="cell">
                 {/* Shown on a phone only, where the column headers are hidden. */}
                 <small className="pricing-your-price__label">Your Price</small>
                 {showListed ? (
                   <PendingLivePrice />
-                ) : yourPence != null ? (
+                ) : yourPence != null && !(product.retail > 0 && yourPence === Math.round(product.retail * 100)) ? (
+                  // The pharmacy's own price, with Curaleaf's suggested price and the gap under it.
                   <>
                     <strong>{money(yourPence / 100)}</strong>
                     <PriceVsRrp price={yourPence / 100} rrp={product.retail} />
                   </>
+                ) : product.retail > 0 ? (
+                  <>
+                    <strong>{money(product.retail)}</strong>
+                    <small className="pricing-your-price__note">Suggested price</small>
+                  </>
                 ) : (
-                  <small>Uses RRP</small>
+                  <strong>Not supplied</strong>
                 )}
               </span>
               <span className="pricing-cost" role="cell">

@@ -9105,10 +9105,10 @@ html.modal-open .page-container{ overflow: hidden; }
 .pricing-brief--readonly .pricing-brief__copy em{ max-width: 760px; font-size: 11px; }
 
 .pricing-table--readonly .pricing-table__head, .pricing-table--readonly .pricing-row{
-  grid-template-columns: minmax(180px, 1.4fr) minmax(112px, .75fr) minmax(84px, .5fr) minmax(90px, .5fr) minmax(84px, .5fr) minmax(118px, .6fr) minmax(100px, .55fr);
+  grid-template-columns: minmax(180px, 1.4fr) minmax(112px, .75fr) minmax(84px, .5fr) minmax(90px, .5fr) minmax(150px, .8fr) minmax(100px, .55fr);
 }
 .pricing-table--readonly .pricing-table__head{ font-size: 11px; letter-spacing: .04em; }
-/* Seven columns: Name, Strength and Pack Size, then stock and the three prices. Where
+/* Six columns: Name, Strength and Pack Size, then stock, Your Price (with Curaleaf's suggested price under it) and wholesale. Where
    the table cannot fit (a narrow tablet with the navigation
    pinned), it scrolls sideways instead of clipping, and every row keeps the same full
    width so the columns and row borders stay aligned. Phones stack each row instead
@@ -9185,7 +9185,7 @@ html[data-theme='dark'] .pricing-pending__icon{ color: var(--amber-500, #f59e0b)
 
 @media (max-width: 1100px) {
 .pricing-table--readonly .pricing-table__head, .pricing-table--readonly .pricing-row{
-    grid-template-columns: minmax(140px, 1.3fr) minmax(104px, .7fr) minmax(76px, .5fr) minmax(80px, .5fr) minmax(76px, .5fr) minmax(104px, .6fr) minmax(92px, .55fr);
+    grid-template-columns: minmax(140px, 1.3fr) minmax(104px, .7fr) minmax(76px, .5fr) minmax(80px, .5fr) minmax(136px, .8fr) minmax(92px, .55fr);
   }
 .pricing-table--readonly .pricing-table__head > :nth-child(2), .pricing-table--readonly .pricing-row > :nth-child(2){ display: flex; }
 }
@@ -9214,7 +9214,7 @@ html[data-theme='dark'] .pricing-pending__icon{ color: var(--amber-500, #f59e0b)
 .pricing-table--readonly .pricing-product{ grid-column: 1 / -1; grid-row: auto; }
 .pricing-table--readonly .pricing-row > :nth-child(2){ display: flex; }
 .pricing-table--readonly .pricing-strength .pricing-cell-label{ display: block; margin-bottom: 2px; color: var(--text-tertiary); font-size: 11px; font-weight: 400; }
-.pricing-table--readonly .pricing-strength, .pricing-table--readonly .pricing-pack, .pricing-table--readonly .pricing-stock, .pricing-table--readonly .pricing-patient-price, .pricing-table--readonly .pricing-your-price, .pricing-table--readonly .pricing-cost{ grid-column: auto; grid-row: auto; }
+.pricing-table--readonly .pricing-strength, .pricing-table--readonly .pricing-pack, .pricing-table--readonly .pricing-stock, .pricing-table--readonly .pricing-your-price, .pricing-table--readonly .pricing-cost{ grid-column: auto; grid-row: auto; }
 .pricing-table--readonly .pricing-cost{ display: block; }
 .pricing-table--readonly .pricing-your-price .pricing-your-price__label{ display: block; margin-bottom: 2px; }
 .pricing-table--readonly .pricing-product > strong{ overflow: hidden; font-size: 13px; white-space: nowrap; }

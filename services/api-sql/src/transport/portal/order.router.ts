@@ -35,6 +35,7 @@ import { SqlNotificationRepository } from '../../repositories/sql/notification.s
 import { SqlOrganisationRepository } from '../../repositories/sql/organisation.sql.js';
 import { SqlOrderRepository } from '../../repositories/sql/order.sql.js';
 import { SqlOrderLineRepository } from '../../repositories/sql/order-line.sql.js';
+import { SqlPharmacyPriceRepository } from '../../repositories/sql/pharmacy-price.sql.js';
 import { SqlPatientFinanceRepository } from '../../repositories/sql/patient-finance.sql.js';
 import { SqlPatientRepository } from '../../repositories/sql/patient.sql.js';
 import { SqlPaymentRepository } from '../../repositories/sql/payment.sql.js';
@@ -253,6 +254,7 @@ export function createPortalOrderRouter(): Router {
   const patientFinanceRepo = new SqlPatientFinanceRepository();
   const prescriptionRepo = new SqlPrescriptionRepository();
   const serialRepo = new SqlPrescriptionSerialRepository();
+  const pharmacyPriceRepo = new SqlPharmacyPriceRepository();
   const patientFinanceDeps = { patientRepo, patientFinanceRepo };
   // A prescription copy removed because of something staff did is audited. An audit
   // failure never stops the removal.
@@ -898,6 +900,18 @@ export function createPortalOrderRouter(): Router {
         }
       }
 
+      // Each pack's price on this order becomes the branch's price for its next orders.
+      // Replacements are charged at Curaleaf's quote, not a price the pharmacy chose, so
+      // they leave it alone. The order lines above are the record of what was charged:
+      // a failure here is logged and never fails the order.
+      if (!replacement && !redoContext?.isPaidRedo) {
+        await pharmacyPriceRepo.upsertMany(scope.organisationId, authoritativeLineItems.map(item => ({
+          packId: item.packId,
+          formulaId: item.formulaId ?? null,
+          patientPricePence: item.unitPricePence,
+        })), new Date().toISOString()).catch(error => console.error('[Order create] Pharmacy price save failed:', error));
+      }
+
       if (input.draftId) {
         await orderRepo.deleteDraft(input.draftId, scope.organisationId).catch(() => undefined);
       }
@@ -948,6 +962,21 @@ export function createPortalOrderRouter(): Router {
         quoteChecks: children.quoteChecksByOrder.get(order.id) ?? [],
         paymentAllocations: children.paymentAllocationsByOrder.get(order.id) ?? [],
         replacementAllocations: children.replacementsBySourceOrder.get(order.id) ?? [],
+      })));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // GET /v1/portal/pricing - the caller's own branch prices, one per pack. Never another branch's.
+  router.get('/portal/pricing', requireStaff('pharmacy'), async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const scope = assertTenantScope(req.context!);
+      const prices = await pharmacyPriceRepo.listForBranch(scope.organisationId);
+      res.status(200).json(prices.map(price => ({
+        packId: price.packId,
+        patientPricePence: price.patientPricePence,
+        setAt: price.setAt,
       })));
     } catch (error) {
       next(error);
