@@ -1,6 +1,6 @@
 import { createContext, useContext, useReducer, useEffect, useRef, type ReactNode } from 'react';
 import { prescriptionDateIsCurrent } from '@hhh/domain/prescription-date';
-import { ApiRequestError, getCuraleafCatalogue, getCuraleafConnectionStatus, getOrderDrafts, getPortalPatientDirectory, getPortalOrders, getWorldpayConnectionStatus, isApiConfigured } from '../shared/api';
+import { ApiRequestError, getCuraleafCatalogue, getCuraleafConnectionStatus, getOrderDrafts, getPharmacyPrices, getPortalPatientDirectory, getPortalOrders, getWorldpayConnectionStatus, isApiConfigured } from '../shared/api';
 import type { CuraleafCancellationState, OrderCancellationState, OrderDraftRecord, OrderRefundState, PortalOrderRecord, PortalPendingEnquiryRecord, PrescriptionReplacementSummary, RedoPriceResolution } from '../shared/contracts';
 import { activeRedoPriceResolution } from '../shared/contracts';
 import { mapPortalEnquiryRecord, mapPortalPatientRecord } from '../utils/pharmacyPatientDirectory';
@@ -13,7 +13,7 @@ import { parseCatalogueCache, serialiseCatalogueCache, shouldDiscardCatalogueCac
 import { curaleafCatalogueEstate, type CuraleafCatalogueEstate } from '../utils/catalogueEstate';
 import { CATALOGUE_TTL_MS, catalogueIsStale } from '../utils/catalogueFreshness';
 import { mapCuraleafCatalogue } from '../utils/mapCuraleafCatalogue';
-import { discountPence, quotedDraftLineRetail } from '../utils/commercial';
+import { discountPence, quotedDraftLineRetail, savedPharmacyPrices } from '../utils/commercial';
 import { canCreateOrderForPatient } from '../utils/patientOrderEligibility';
 import { draftCopyOfOrder, replacementLineCopy } from '../utils/orderDraftCopy';
 import { portalPrescriptionStatus } from '../utils/portalPrescriptionStatus';
@@ -491,6 +491,8 @@ export interface AppState {
   catalogueError: string | null;
   /** The pharmacy has no Curaleaf connection yet: Catalogue shows Curaleaf's product list instead. */
   catalogueNotConnected: boolean;
+  /** The branch's saved price per Curaleaf pack, in pence. Null until loaded (training, demo and local preview never load it). */
+  pharmacyPrices: { organisationId: string; byPack: Record<string, number> } | null;
   catalogueUpdatedAt: string | null;
   /** Bumped by staff-triggered refreshes so the catalogue effect re-runs. */
   catalogueRefreshNonce: number;
@@ -683,6 +685,8 @@ export type Action =
   | { type: 'MARK_ENQUIRY_OPENED'; enquiryId: string }
   | { type: 'SET_PATIENT_CONDITIONS'; patientId: string; conditions: string[]; primaryCondition: string }
   | { type: 'SYNC_PORTAL_ORDERS'; organisationId: string; orders: PatientOrder[]; preferredActiveOrderId?: number }
+  | { type: 'SET_PHARMACY_PRICES'; organisationId: string; prices: Array<{ packId: string; patientPricePence: number }> }
+  | { type: 'NOTE_PHARMACY_PRICES'; organisationId: string; prices: Array<{ packId: string; patientPricePence: number }> }
   | { type: 'LOG_INTERACTION'; patientId: string; interactionType: string; detail: string }
   // Referrals
   | { type: 'ADD_SUBMISSION'; submission: EligibilitySubmission }
@@ -1207,6 +1211,7 @@ const initialState: AppState = {
   catalogueLoading: initialCachedCatalogue.items.length ? false : isApiConfigured,
   catalogueError: null,
   catalogueNotConnected: false,
+  pharmacyPrices: null,
   catalogueUpdatedAt: initialCachedCatalogue.updatedAt,
   catalogueRefreshNonce: 0,
   patientDirectoryRefreshNonce: 0,
@@ -1308,6 +1313,15 @@ function mapOrder(state: AppState, orderId: number, fn: (o: PatientOrder) => Pat
 
 function mapRx(order: PatientOrder, rxId: number, fn: (rx: Prescription) => Prescription): PatientOrder {
   return { ...order, prescriptions: order.prescriptions.map(r => r.id === rxId ? fn({ ...r }) : r) };
+}
+
+function pharmacyPriceMap(prices: ReadonlyArray<{ packId: string; patientPricePence: number }>): Record<string, number> {
+  const byPack: Record<string, number> = {};
+  for (const price of prices) {
+    const pence = Math.round(Number(price.patientPricePence));
+    if (price.packId && Number.isFinite(pence) && pence > 0) byPack[price.packId] = pence;
+  }
+  return byPack;
 }
 
 function reducer(state: AppState, action: Action): AppState {
@@ -1425,7 +1439,7 @@ function reducer(state: AppState, action: Action): AppState {
           const items = rx.items.map(line => {
             const item = quoted.get(line.productId);
             if (!item) return line;
-            const retail = quotedDraftLineRetail(state.orders, order, line, item);
+            const retail = quotedDraftLineRetail(state.orders, order, line, item, savedPharmacyPrices(state));
             if (line.cost === item.wholesalePrice && line.retail === retail) return line;
             itemsChanged = true;
             return { ...line, cost: item.wholesalePrice, retail };
@@ -1473,6 +1487,13 @@ function reducer(state: AppState, action: Action): AppState {
           ? { ...patient, conditions: action.conditions, primaryCondition: action.primaryCondition }
           : patient),
       };
+    case 'SET_PHARMACY_PRICES':
+      return { ...state, pharmacyPrices: { organisationId: action.organisationId, byPack: pharmacyPriceMap(action.prices) } };
+    case 'NOTE_PHARMACY_PRICES': {
+      // Just sent for payment: its prices are the branch's from now on, before the next sync.
+      if (state.pharmacyPrices?.organisationId !== action.organisationId) return state;
+      return { ...state, pharmacyPrices: { organisationId: action.organisationId, byPack: { ...state.pharmacyPrices.byPack, ...pharmacyPriceMap(action.prices) } } };
+    }
     case 'SYNC_PORTAL_ORDERS': {
       if (state.demoMode) return state;
       const previousActive = state.orders.find(order => order.id === state.activeOrderId && order.payment.status === 'none');
@@ -2651,8 +2672,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (cancelled || inFlight) return;
       inFlight = true;
       try {
-        const [records, draftRecords] = await Promise.all([getPortalOrders(organisationId), getOrderDrafts(organisationId)]);
+        const [records, draftRecords, prices] = await Promise.all([
+          getPortalOrders(organisationId),
+          getOrderDrafts(organisationId),
+          // Saved prices are a convenience: without them prices come from the orders, as before.
+          getPharmacyPrices(organisationId).catch(error => {
+            console.warn('Pharmacy prices unavailable; using order history:', error);
+            return null;
+          }),
+        ]);
         if (cancelled) return;
+        if (prices) dispatch({ type: 'SET_PHARMACY_PRICES', organisationId, prices });
         const persistedOrders = records
           .slice()
           .sort((left, right) => left.createdAt.localeCompare(right.createdAt))

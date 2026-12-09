@@ -2,7 +2,7 @@ import { money } from '../context/AppContext';
 
 /**
  * A small line under a price that compares it with Curaleaf's suggested patient price
- * (RRP): "RRP £85.00 · +£10.00" above it, "RRP £85.00 · −£5.00" below it. The sign and
+ * (RRP): "Suggested £85.00 · +£10.00" above it, "Suggested £85.00 · −£5.00" below it. The sign and
  * the words carry the meaning; the tint only echoes them. Nothing shows when the RRP is
  * unknown or the price matches it to the penny.
  */
@@ -21,12 +21,12 @@ export default function PriceVsRrp({ price, rrp }: {
   const suggested = money(rrpPence / 100);
   return (
     <span className={`price-vs-rrp price-vs-rrp--${above ? 'above' : 'below'}`}>
-      {/* Non-breaking spaces keep "RRP £85.00 ·" whole, so a narrow cell wraps the note
+      {/* Non-breaking spaces keep "Suggested £85.00 ·" whole, so a narrow cell wraps the note
           only before the gap. */}
       <span aria-hidden="true">
-        {`RRP\u00a0${suggested}\u00a0·`} <span className="price-vs-rrp__gap">{above ? '+' : '−'}{gap}</span>
+        {`Suggested\u00a0${suggested}\u00a0·`} <span className="price-vs-rrp__gap">{above ? '+' : '−'}{gap}</span>
       </span>
-      <span className="sr-only">, {gap} {above ? 'above' : 'below'} Curaleaf’s RRP of {suggested}</span>
+      <span className="sr-only">, {gap} {above ? 'above' : 'below'} Curaleaf’s suggested price of {suggested}</span>
     </span>
   );
 }

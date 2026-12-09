@@ -1292,6 +1292,19 @@ type CuraleafQuoteBankEntry @table(key: ["environment", "packId"]) {
   updatedAt: Timestamp! @default(expr: "request.time")
 }
 
+# A branch's current patient price for a Curaleaf pack, carried into its next orders.
+# One row per branch per pack it has priced, overwritten when it sends an order for
+# payment at a new price. No patient, order or staff data: each order line keeps the
+# price it was charged (OrderLine.fixedPatientPricePence), and that never changes.
+# Branch-only: never shown to another branch or aggregated. Deleted at the exit scrub.
+type PharmacyPrice @table(key: ["organisation", "packId"]) {
+  organisation: Organisation!
+  packId: String!
+  formulaId: String
+  patientPricePence: Int64!
+  setAt: Timestamp!
+}
+
 type CuraleafQuoteBankSync @table(key: ["environment"]) {
   environment: IntegrationEnvironment!
   sourcedConnection: IntegrationConnection @ref(fields: "sourcedConnectionId")

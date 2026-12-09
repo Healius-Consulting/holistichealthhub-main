@@ -1429,6 +1429,14 @@ export function getPortalOrders(organisationId: string, options?: { patientId?: 
   return apiRequest<PortalOrderRecord[]>(`/v1/portal/orders?${params.toString()}`);
 }
 
+/** The branch's own price for each Curaleaf pack it has sent an order for payment at. */
+export type PharmacyPriceRecord = { packId: string; patientPricePence: number; setAt: string };
+
+export function getPharmacyPrices(organisationId: string) {
+  const params = new URLSearchParams({ organisationId });
+  return apiRequest<PharmacyPriceRecord[]>(`/v1/portal/pricing?${params.toString()}`);
+}
+
 export function recordPortalGoodsReceipt(shipmentId: string, input: {
   organisationId: string;
   orderId?: string;

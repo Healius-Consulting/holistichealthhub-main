@@ -44,6 +44,14 @@ export function prefillPatientPricePence(savedPence: number | null, rrpPence: nu
   return clampPatientPricePence(savedPence == null ? rrpPence : savedPence);
 }
 
+/** The current branch's saved price per pack, or undefined when none are loaded for it. */
+export function savedPharmacyPrices(state: {
+  pharmacyPrices: { organisationId: string; byPack: Record<string, number> } | null;
+  currentOrganisationId: string;
+}): Record<string, number> | undefined {
+  return state.pharmacyPrices?.organisationId === state.currentOrganisationId ? state.pharmacyPrices.byPack : undefined;
+}
+
 /** The parts of an order the pharmacy's own price is read from. */
 export type PharmacyPriceOrder = {
   id: number;
@@ -66,7 +74,11 @@ export function pharmacyPricePence(
   organisationId: string,
   productId: string,
   exceptOrderId?: number,
+  /** The branch's saved price per pack, in pence (see savedPharmacyPrices). It wins when it has the pack. */
+  saved?: Readonly<Record<string, number>>,
 ): number | null {
+  const savedPence = saved?.[productId];
+  if (typeof savedPence === 'number' && Number.isFinite(savedPence) && savedPence > 0) return Math.round(savedPence);
   const recent = orders
     .filter(order => order.organisationId === organisationId && order.id !== exceptOrderId && order.payment.status !== 'none' && order.payment.status !== 'cancelled' && !order.redoContext?.isPaidRedo)
     .sort((left, right) => new Date(right.date).getTime() - new Date(left.date).getTime());
@@ -91,12 +103,13 @@ export function quotedDraftLineRetail(
   draft: { id: number; organisationId: string; redoContext?: { isPaidRedo?: boolean } },
   line: { productId: string; retail: number; priceOverridden?: boolean },
   quote: { patientPrice: number; wholesalePrice: number },
+  saved?: Readonly<Record<string, number>>,
 ): number {
   if (draft.redoContext?.isPaidRedo) return quote.patientPrice;
   // A kept price (typed, or carried over by Cancel and redraft) stays as it is.
   if (line.priceOverridden) return clampPatientPricePence(Math.round(line.retail * 100)) / 100;
   return prefillPatientPricePence(
-    pharmacyPricePence(orders, draft.organisationId, line.productId, draft.id),
+    pharmacyPricePence(orders, draft.organisationId, line.productId, draft.id, saved),
     Math.round(quote.patientPrice * 100),
   ) / 100;
 }
