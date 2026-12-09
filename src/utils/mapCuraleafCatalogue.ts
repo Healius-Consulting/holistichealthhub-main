@@ -2,7 +2,8 @@ import { curaleafCataloguePackIsUnsafe } from '@hhh/domain/curaleaf-catalogue-la
 import type { CatalogueItem } from '../context/AppContext';
 import type { CuraleafCatalogue } from '../shared/contracts';
 
-function catalogueType(form: string | undefined): CatalogueItem['type'] {
+/** The Catalogue's type filter for a Curaleaf formulaForm. */
+export function catalogueType(form: string | undefined): CatalogueItem['type'] {
   if (form === 'FLOS' || form === 'GRANULATE' || form === 'SHAKE' || form === 'PRE_ROLL') return 'flos';
   if (form === 'OIL' || form === 'ORAL_DROPS' || form === 'ORAL_SPRAY') return 'oil';
   if (form === 'CAPSULE') return 'capsule';
@@ -38,6 +39,7 @@ export function mapCuraleafCatalogue(catalogue: CuraleafCatalogue): CatalogueIte
         retail: patientPackPrice,
         availability,
         type: catalogueType(formula?.formulaForm),
+        form: formula?.formulaForm,
         unit: product.formulaUnit || formula?.unit,
         packSize,
         source: 'curaleaf' as const,

@@ -5,11 +5,14 @@ import {
   money,
   orderReference,
   rxRevenue,
+  useApp,
   type PatientOrder,
 } from '../../context/AppContext';
 import { rxRouteLabel, rxTabStatus, rxTabStatusLabel } from './rxTabStatus';
 import { discountFieldValue, discountFromField, patientTotalBreakdown } from '../../utils/commercial';
 import { PHARMACY_DELIVERY_LABEL } from '../../utils/pricing';
+import MedicineLabel from '../../components/MedicineLabel';
+import { catalogueEntryFor } from '../../utils/medicineFacts';
 
 type Step4CheckoutPanelProps = {
   activeOrder: PatientOrder;
@@ -132,6 +135,7 @@ export default function Step4CheckoutPanel({
   onSetPaymentRoute,
   onSubmit,
 }: Step4CheckoutPanelProps) {
+  const { state } = useApp();
   void wholesaleKnown;
   const productSubtotal = quotedPatientTotals?.medicine ?? null;
   const discount = quotedPatientTotals?.discount ?? 0;
@@ -422,7 +426,10 @@ export default function Step4CheckoutPanel({
           <summary>Order Summary</summary>
           <ul>
             {activeOrder.prescriptions.flatMap(rx => rx.items).map(item => (
-              <li key={item.productId}><span>{item.name}</span><strong>{money(item.retail * item.qty)}</strong></li>
+              <li key={item.productId}>
+                <span className="medicine-name"><MedicineLabel name={item.name} entry={catalogueEntryFor(item, state.catalogue)} static /></span>
+                <strong>{money(item.retail * item.qty)}</strong>
+              </li>
             ))}
           </ul>
         </details>

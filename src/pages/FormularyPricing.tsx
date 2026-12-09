@@ -10,6 +10,10 @@ import { isCuraleafTestCatalogue } from '../utils/catalogueEstate';
 import { curaleafPlacementUnlocked } from '../utils/curaleafPlacement';
 import { catalogueStockLabel, catalogueStockStatus, catalogueStockToneClass } from '../utils/catalogueStock';
 import { pharmacyPricePence } from '../utils/commercial';
+import { describeCatalogueMedicine } from '../utils/medicineLabel';
+import { listedMedicineAsCatalogueItem, skusForCatalogueItem, useCuraleafProductList } from '../utils/curaleafProductList';
+
+const LISTED_DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 const TYPE_FILTERS = ['All', 'oil', 'flos', 'capsule', 'lozenge', 'vape', 'other'] as const;
 const PAGE_SIZE = 25;
@@ -30,11 +34,29 @@ export default function FormularyPricing() {
     organisationId: state.currentOrganisationId,
   });
 
-  const products = useMemo(() => state.catalogue.filter(product => {
+  // Before a pharmacy has a Curaleaf connection, the Catalogue shows Curaleaf's product list:
+  // the range, with no prices. Once connected, it is exactly what Curaleaf's API returns.
+  const showListed = state.catalogueSource !== 'curaleaf' && state.catalogueNotConnected;
+  const productList = useCuraleafProductList();
+  const catalogueRows = useMemo(() => (showListed
+    ? (productList?.medicines ?? []).map(medicine => ({ product: listedMedicineAsCatalogueItem(medicine), skus: medicine.skus }))
+    : state.catalogue.map(product => ({ product, skus: skusForCatalogueItem(product, productList) }))
+  ).map(row => ({ ...row, described: describeCatalogueMedicine(row.product.name, row.product) })),
+  [productList, showListed, state.catalogue]);
+
+  // Curaleaf's API has no SKU: a live product finds its SKUs on the list by name and pack.
+  // How many don't is for us, not the pharmacy.
+  useEffect(() => {
+    if (showListed || !productList || !state.catalogue.length) return;
+    const unmatched = catalogueRows.filter(row => !row.skus.length).length;
+    if (unmatched) console.info(`Curaleaf catalogue: ${unmatched} of ${catalogueRows.length} products have no SKU match on Curaleaf's product list.`);
+  }, [catalogueRows, productList, showListed, state.catalogue.length]);
+
+  const products = useMemo(() => catalogueRows.filter(({ product, described, skus }) => {
     const needle = query.trim().toLowerCase();
-    const matchesQuery = !needle || `${product.name} ${product.unit ?? ''}`.toLowerCase().includes(needle);
-    return matchesQuery && (typeFilter === 'All' || product.type === typeFilter);
-  }), [query, state.catalogue, typeFilter]);
+    const haystack = `${product.name} ${described.strength ?? ''} ${described.pack ?? ''} ${skus.join(' ')}`.toLowerCase();
+    return (!needle || haystack.includes(needle)) && (typeFilter === 'All' || product.type === typeFilter);
+  }), [catalogueRows, query, typeFilter]);
 
   const pageCount = Math.max(1, Math.ceil(products.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
@@ -43,13 +65,13 @@ export default function FormularyPricing() {
   const pageProducts = products.slice(rangeStart, rangeEnd);
   // The pharmacy's own price per product, from its latest order. New orders start from it,
   // as typed: the price is the pharmacy's call.
-  const yourPricePence = useMemo(() => new Map(products.slice(rangeStart, rangeEnd).map(product => [
+  const yourPricePence = useMemo(() => new Map(products.slice(rangeStart, rangeEnd).map(({ product }) => [
     product.id,
     pharmacyPricePence(state.orders, state.currentOrganisationId, product.id),
   ])), [products, rangeStart, rangeEnd, state.orders, state.currentOrganisationId]);
 
-  const inStockCount = state.catalogue.filter(product => catalogueStockStatus(product) === 'in').length;
-  const pricedCount = state.catalogue.filter(product => product.retail > 0).length;
+  const inStockCount = catalogueRows.filter(({ product }) => catalogueStockStatus(product) === 'in').length;
+  const pricedCount = catalogueRows.filter(({ product }) => product.retail > 0).length;
   const updatedAt = state.catalogueUpdatedAt
     ? formatUkDateTime(state.catalogueUpdatedAt)
     : null;
@@ -89,7 +111,7 @@ export default function FormularyPricing() {
           </span>
         </div>
         <dl className="pricing-position" aria-label="Curaleaf catalogue position">
-          <div><dt>Products</dt><dd>{state.catalogue.length}</dd></div>
+          <div><dt>Products</dt><dd>{catalogueRows.length}</dd></div>
           <div><dt>In Stock</dt><dd>{inStockCount}</dd></div>
           <div><dt>RRP</dt><dd>{pricedCount}</dd></div>
         </dl>
@@ -102,6 +124,12 @@ export default function FormularyPricing() {
           title="Curaleaf information is temporarily delayed"
           detail="Try again now. If this continues, contact your HHH administrator; pharmacy staff do not need to change any connection settings."
           action={retryAction}
+        />
+      ) : showListed ? (
+        <ProviderStatusNotice
+          state="waiting"
+          title="Curaleaf's product list"
+          detail={`Curaleaf's product list${productList ? `, ${LISTED_DATE.format(new Date(`${productList.receivedAt}T00:00:00Z`))}` : ''}. Prices appear when your pharmacy connects to Curaleaf live.`}
         />
       ) : state.catalogueSource !== 'curaleaf' ? (
         <ProviderStatusNotice
@@ -136,7 +164,7 @@ export default function FormularyPricing() {
           </div>
           <label className="pricing-search">
             <Search size={15} />
-            <input className="input" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search product or strength" aria-label="Search Curaleaf catalogue" />
+            <input className="input" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search name, strength or SKU" aria-label="Search Curaleaf catalogue" />
           </label>
         </header>
 
@@ -149,10 +177,11 @@ export default function FormularyPricing() {
         </div>
 
         {/* Focusable so a keyboard can scroll it sideways when it is wider than the ledger. */}
-        <div className="pricing-table pricing-table--readonly" role="table" aria-label="Curaleaf products, RRP, your price and wholesale" tabIndex={0}>
+        <div className="pricing-table pricing-table--readonly" role="table" aria-label="Curaleaf products: name, strength, pack size, SKU, RRP, your price and wholesale" tabIndex={0}>
           <div className="pricing-table__head" role="row">
-            <span role="columnheader">Product</span>
-            <span role="columnheader">Pack</span>
+            <span role="columnheader">Name</span>
+            <span role="columnheader">Strength</span>
+            <span role="columnheader">Pack Size</span>
             <span role="columnheader">Stock Status</span>
             <span role="columnheader">SKU</span>
             <span role="columnheader">RRP</span>
@@ -164,31 +193,41 @@ export default function FormularyPricing() {
               <Search size={20} />
               <span><strong>No products match</strong><small>Change the search or product type.</small></span>
             </div>
-          ) : pageProducts.map((product, index) => {
+          ) : pageProducts.map(({ product, described, skus }, index) => {
             const stock = catalogueStockStatus(product);
             const yourPence = yourPricePence.get(product.id) ?? null;
             return (
             <div className="pricing-row pricing-row--readonly" role="row" key={product.id} style={{ '--stagger-index': index } as CSSProperties}>
               <span className="pricing-product" role="cell">
-                <MedicineLabel name={product.name} />
+                <MedicineLabel name={product.name} entry={product} nameOnly />
                 <small><Tags size={12} /> {TYPE_LABELS[product.type] || product.type}</small>
+              </span>
+              <span className="pricing-strength" role="cell" title={described.strength ?? undefined}>
+                {/* Shown on a phone only, where the column headers are hidden. */}
+                <small className="pricing-cell-label">Strength</small>
+                {described.strength ?? '—'}
               </span>
               <span className="pricing-pack" role="cell">
                 <Package size={14} aria-hidden="true" />
-                <strong>{product.packSize ?? '—'} {product.unit ?? 'units'}</strong>
+                <strong>{described.pack ?? '—'}</strong>
               </span>
-              <span className={`pricing-stock ${catalogueStockToneClass(stock)}`} role="cell">
-                <i aria-hidden="true" />{catalogueStockLabel(stock)}
+              <span className={`pricing-stock ${showListed ? '' : catalogueStockToneClass(stock)}`} role="cell">
+                {showListed ? '—' : <><i aria-hidden="true" />{catalogueStockLabel(stock)}</>}
               </span>
-              <span className="pricing-sku" role="cell">{product.sku?.trim() || '—'}</span>
+              <span className="pricing-sku" role="cell" title={skus.length > 1 ? skus.join(', ') : undefined}>
+                {skus[0] ?? '—'}
+                {skus.length > 1 ? <small> +{skus.length - 1} more</small> : null}
+              </span>
               <span className="pricing-patient-price" role="cell">
                 <CircleDollarSign size={14} aria-hidden="true" />
-                <strong>{product.retail > 0 ? money(product.retail) : 'Not supplied'}</strong>
+                <strong>{showListed ? 'On live connection' : product.retail > 0 ? money(product.retail) : 'Not supplied'}</strong>
               </span>
               <span className="pricing-your-price" role="cell">
                 {/* Shown on a phone only, where the column headers are hidden. */}
                 <small className="pricing-your-price__label">Your Price</small>
-                {yourPence != null ? (
+                {showListed ? (
+                  <small>On live connection</small>
+                ) : yourPence != null ? (
                   <>
                     <strong>{money(yourPence / 100)}</strong>
                     <PriceVsRrp price={yourPence / 100} rrp={product.retail} />
@@ -198,7 +237,7 @@ export default function FormularyPricing() {
                 )}
               </span>
               <span className="pricing-cost" role="cell">
-                <strong>{product.cost && product.cost > 0 ? money(product.cost) : 'Confirmed by quote'}</strong>
+                <strong>{showListed ? 'On live connection' : product.cost && product.cost > 0 ? money(product.cost) : 'Confirmed by quote'}</strong>
               </span>
             </div>
             );

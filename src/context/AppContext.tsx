@@ -1,6 +1,6 @@
 import { createContext, useContext, useReducer, useEffect, useRef, type ReactNode } from 'react';
 import { prescriptionDateIsCurrent } from '@hhh/domain/prescription-date';
-import { getCuraleafCatalogue, getCuraleafConnectionStatus, getDevCuraleafCatalogue, getOrderDrafts, getPortalPatientDirectory, getPortalOrders, getWorldpayConnectionStatus, isApiConfigured } from '../shared/api';
+import { ApiRequestError, getCuraleafCatalogue, getCuraleafConnectionStatus, getDevCuraleafCatalogue, getOrderDrafts, getPortalPatientDirectory, getPortalOrders, getWorldpayConnectionStatus, isApiConfigured } from '../shared/api';
 import type { CuraleafCancellationState, OrderCancellationState, OrderDraftRecord, OrderRefundState, PortalOrderRecord, PortalPendingEnquiryRecord, PrescriptionReplacementSummary, RedoPriceResolution } from '../shared/contracts';
 import { activeRedoPriceResolution } from '../shared/contracts';
 import { mapPortalEnquiryRecord, mapPortalPatientRecord } from '../utils/pharmacyPatientDirectory';
@@ -55,6 +55,8 @@ export interface CatalogueItem {
   rrpPence?: number;
   /** Empty until a live Curaleaf catalogue supplies one. Not shown on create-order. */
   sku?: string | null;
+  /** Curaleaf formulaForm (FLOS, OIL, VAPE_CARTRIDGE…), for wording the pack size. */
+  form?: string;
 }
 
 export interface CRMPatient {
@@ -484,6 +486,8 @@ export interface AppState {
   catalogueEnvironment: CuraleafCatalogueEstate;
   catalogueLoading: boolean;
   catalogueError: string | null;
+  /** The pharmacy has no Curaleaf connection yet: Catalogue shows Curaleaf's product list instead. */
+  catalogueNotConnected: boolean;
   catalogueUpdatedAt: string | null;
   /** Bumped by staff-triggered refreshes so the catalogue effect re-runs. */
   catalogueRefreshNonce: number;
@@ -669,7 +673,7 @@ export type Action =
   | { type: 'REQUEST_PATIENT_DIRECTORY_REFRESH' }
   | { type: 'PATIENT_DIRECTORY_REFRESH_SETTLED' }
   | { type: 'SET_CATALOGUE'; catalogue: CatalogueItem[]; updatedAt: string; environment: CuraleafCatalogueEstate }
-  | { type: 'SET_CATALOGUE_ERROR'; message: string }
+  | { type: 'SET_CATALOGUE_ERROR'; message: string; notConnected?: boolean }
   | { type: 'APPLY_CURALEAF_QUOTE'; items: Array<{ productId: string; wholesalePrice: number; patientPrice: number; inStock: boolean; stockStatus?: 'in_stock' | 'low_stock' | 'out_of_stock' }> }
   | { type: 'SYNC_PATIENT_DIRECTORY'; organisationId: string; patients: CRMPatient[]; enquiries: PendingEnquiry[] }
   | { type: 'MARK_ENQUIRY_OPENED'; enquiryId: string }
@@ -1198,6 +1202,7 @@ const initialState: AppState = {
   catalogueEnvironment: initialCachedCatalogue.environment,
   catalogueLoading: initialCachedCatalogue.items.length ? false : isApiConfigured,
   catalogueError: null,
+  catalogueNotConnected: false,
   catalogueUpdatedAt: initialCachedCatalogue.updatedAt,
   catalogueRefreshNonce: 0,
   patientDirectoryRefreshNonce: 0,
@@ -1351,6 +1356,7 @@ function reducer(state: AppState, action: Action): AppState {
         catalogueEnvironment: action.environment,
         catalogueLoading: false,
         catalogueError: null,
+        catalogueNotConnected: false,
         catalogueUpdatedAt: action.updatedAt,
         platformIntegrations: state.platformIntegrations.map(integration => integration.id === 'curaleaf'
           ? { ...integration, status: 'connected', description: `${action.catalogue.length} Curaleaf products loaded from the connected environment.` }
@@ -1361,7 +1367,9 @@ function reducer(state: AppState, action: Action): AppState {
       return {
         ...state,
         catalogueLoading: false,
-        catalogueError: action.message,
+        // Not being connected is not a fault: the Catalogue shows Curaleaf's product list.
+        catalogueError: action.notConnected ? null : action.message,
+        catalogueNotConnected: Boolean(action.notConnected),
         catalogueSource: state.catalogue.length ? state.catalogueSource : 'unavailable',
         platformIntegrations: state.platformIntegrations.map(integration => integration.id === 'curaleaf'
           ? { ...integration, status: 'attention', description: action.message }
@@ -2501,7 +2509,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
           console.warn('Curaleaf catalogue revalidation failed; serving the cached catalogue:', error);
           return;
         }
-        dispatch({ type: 'SET_CATALOGUE_ERROR', message: error instanceof Error ? error.message : 'Curaleaf catalogue unavailable.' });
+        dispatch({
+          type: 'SET_CATALOGUE_ERROR',
+          message: error instanceof Error ? error.message : 'Curaleaf catalogue unavailable.',
+          notConnected: error instanceof ApiRequestError && error.code === 'INTEGRATION_NOT_CONNECTED',
+        });
       }).finally(() => {
         inFlight = false;
         // Backstop for any settle path that did not dispatch a terminal action.
