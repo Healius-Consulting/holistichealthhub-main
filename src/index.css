@@ -506,8 +506,8 @@ html[data-theme='dark'] :is(.status-badge--paused, .status-badge--training){ col
   --pipeline-ready: var(--color-success);
   display: grid;
   gap: 8px;
-  margin: 4px 0 12px;
-  padding-top: 12px;
+  margin: 14px 0 0;
+  padding-top: 14px;
   border-top: 1px solid var(--border-subtle, var(--border));
 }
 .overview-pipeline__head{ display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }

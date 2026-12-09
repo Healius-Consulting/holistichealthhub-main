@@ -245,8 +245,8 @@ function MonthGlance({
           <small>{census?.activeAllTime ?? 0} all time</small>
         </button>
       </div>
-      {pipeline}
       <button type="button" className="overview-finance__link" onClick={onOpenFinance}>View Finance <ArrowRight size={13} aria-hidden="true" /></button>
+      {pipeline}
     </section>
   );
 }
@@ -430,8 +430,8 @@ export default function PharmacyOverview() {
         <section className="card overview-finance" aria-labelledby="overview-finance-title">
           <div className="section-heading"><div><h2 id="overview-finance-title"><Coins size={18} aria-hidden="true" /> This Month at a Glance</h2></div></div>
           <p className="overview-muted">Figures could not be worked out just now. Refresh, or open Finance for the full ledger.</p>
-          {pipeline}
           <button type="button" className="overview-finance__link" onClick={() => openScreen('finance')}>View Finance <ArrowRight size={13} aria-hidden="true" /></button>
+          {pipeline}
         </section>
       )}
 
