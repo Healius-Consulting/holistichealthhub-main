@@ -1,6 +1,6 @@
 import { executeCuraleafOrderPlacement, fetchCuraleafQuote } from '../integrations/curaleaf.service.js';
 import { curaleafCancellationBlocksPlacement } from '../orders/quote-review.js';
-import { quoteCheckInput, quotePricingPolicy } from '../orders/quote-gate.js';
+import { quoteCheckInput, quotePricingPolicy, orderPatientTotalPence } from '../orders/quote-gate.js';
 import { existingCuraleafPurchaseOrder } from '../orders/curaleaf-fulfilment.js';
 import { pendingPlacementRxIndexes, snapshotRxList } from '../prescriptions/snapshot-rx.js';
 import { promotePatientAfterCuraleafPlacement } from '../patient-finance/patient-finance.js';
@@ -217,6 +217,7 @@ export async function placeOrderAfterWorldpaySettlement(
     dispensingFeePence: Number(order.dispensingFeePence || 0),
     pharmacyDeliveryPence: Number(order.pharmacyDeliveryPence || 0),
     ...quotePricingPolicy(order.quoteSnapshot),
+    orderPatientTotalPence: orderPatientTotalPence(order),
   }));
   if (postCheck.status !== 'MATCHED') {
     const comparison = postCheck.comparison && typeof postCheck.comparison === 'object'
