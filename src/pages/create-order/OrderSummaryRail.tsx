@@ -87,6 +87,8 @@ function LinePriceField({ item, onCommit }: { item: BasketItem; onCommit: (pound
       cancelled.current = false;
       return;
     }
+    // Tabbing through without typing leaves the price exactly as it was.
+    if (typed === item.retail.toFixed(2)) return;
     const typedPence = parsePatientPricePence(typed);
     if (typedPence == null) return;
     const currentPence = Math.round(item.retail * 100);
@@ -120,7 +122,12 @@ function LinePriceField({ item, onCommit }: { item: BasketItem; onCommit: (pound
           onFocus={event => {
             cancelled.current = false;
             setDraft(item.retail.toFixed(2));
-            event.currentTarget.select();
+            // Select after the click lands: Safari's mouseup otherwise drops the selection,
+            // and typed digits were added to the old price instead of replacing it.
+            const input = event.currentTarget;
+            requestAnimationFrame(() => {
+              if (document.activeElement === input) input.select();
+            });
           }}
           onChange={event => setDraft(event.target.value)}
           onBlur={commit}
