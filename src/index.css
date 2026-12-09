@@ -13950,6 +13950,16 @@ a.eligibility-brand__identity:focus-visible strong{ color: var(--green); }
   background: transparent !important;
   box-shadow: none !important;
 }
+/* The same everywhere else the search pill is used (admin Overview, Intake, Patients,
+ * Finance), which otherwise drew a second bordered box inside the pill. */
+.order-crm-search input,
+.order-crm-search input:focus{
+  min-height: 0;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
 .order-crm-search input::placeholder{ color: var(--text-tertiary); }
 
 .order-crm-filters{
