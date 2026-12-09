@@ -6,6 +6,8 @@
   gap: 14px;
   width: min(820px, 100%);
   max-height: calc(100vh - 32px);
+  /* The visible height on phones, where 100vh runs under the address bar. Ignored where unsupported. */
+  max-height: calc(100dvh - 32px);
   padding: 20px;
   border: 1px solid var(--border);
   border-radius: 16px;

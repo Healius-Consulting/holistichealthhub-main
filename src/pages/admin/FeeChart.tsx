@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { usePlotWidth } from '../../components/usePlotWidth';
 
 /**
  * Referral fees over time: one stacked column per period bucket, first collected
@@ -85,16 +86,10 @@ export function FeeChart({ events, period, month, year, formatMoney, now }: {
 }) {
   const [today] = useState(() => now ?? new Date());
   const plotRef = useRef<HTMLDivElement>(null);
-  const [measured, setMeasured] = useState(960);
-  useEffect(() => {
-    const el = plotRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(([entry]) => { if (entry) setMeasured(Math.max(280, Math.round(entry.contentRect.width))); });
-    observer.observe(el);
-    return () => observer.disconnect();
-  });
   const [hover, setHover] = useState<number | null>(null);
   const [asTable, setAsTable] = useState(false);
+  // The plot is only on the page while the table view is off.
+  const measured = usePlotWidth(plotRef, asTable);
   const buckets = useMemo(() => buildBuckets(events, period, month, year, today), [events, period, month, year, today]);
   const firstTotal = buckets.reduce((sum, bucket) => sum + bucket.first, 0);
   const annualTotal = buckets.reduce((sum, bucket) => sum + bucket.annual, 0);
