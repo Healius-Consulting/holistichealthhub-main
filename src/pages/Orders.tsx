@@ -95,7 +95,6 @@ import {
   orderSplitCardDescription,
   orderSplitCardLabel,
   quoteReviewIsOpen,
-  type OrderBoardLane,
 } from '../utils/orderBoardLanes';
 import { buildOrderTimelineEvents, buildPreOrderSteps, buildPrescriptionStageRail, type OrderStageStep } from '../utils/orderTimeline';
 import RecordDialog, { allocateRecordLayer, RecordDialogClose } from '../components/RecordDialog';
@@ -605,13 +604,10 @@ export default function Orders() {
     if (callCuraleafModal && !openIds.has(callCuraleafModal.order.id)) setCallCuraleafModal(null);
     if (chaseDeliveryModal && !openIds.has(chaseDeliveryModal.order.id)) setChaseDeliveryModal(null);
   }, [openOrders, handoutOrderId, callCuraleafModal, chaseDeliveryModal]);
-  const outstandingValue = records.filter(record => orderCancellationResolution(record.order) === 'none' && record.stage === 'awaiting-payment').reduce((sum, record) => sum + record.order.payment.amount, 0);
-  // Counted over the same live set the board shows, with the same lane function the
-  // columns use, so a tile can never disagree with the column it describes.
+  // The live set the board shows, for the total above it.
   const liveRecords = records.filter(record => recordMatchesFilter(record, 'current'));
   const liveWorkItems = liveRecords.flatMap(record => buildPrescriptionWorkItems(record)).filter(prescriptionWorkItemIsLive);
   const filteredWorkItems = filtered.flatMap(record => buildPrescriptionWorkItems(record)).filter(prescriptionWorkItemIsLive);
-  const liveLaneCount = (lane: OrderBoardLane) => liveWorkItems.filter(item => orderBoardLane(item.record) === lane).length;
   const activeCount = liveRecords.length;
   const activePrescriptionCount = liveWorkItems.filter(item => item.prescription).length;
 
@@ -1029,15 +1025,6 @@ export default function Orders() {
     } finally { setFulfilmentBusyRxId(null); }
   };
 
-  // Tiles speak the lane language and only appear when they have something to report,
-  // so an empty queue costs no screen space instead of showing a decorative zero.
-  const tiles = [
-    { key: 'needs-action', label: 'Needs Action', value: String(liveLaneCount('needs-action')), icon: LANE_ICONS['needs-action']!, tone: 'warning', show: liveLaneCount('needs-action') > 0 },
-    { key: 'outstanding', label: 'Awaiting Payment', value: money(outstandingValue), icon: LANE_ICONS['awaiting-payment']!, tone: 'warning', show: liveLaneCount('awaiting-payment') > 0 },
-    { key: 'in-fulfilment', label: 'With Curaleaf', value: String(liveLaneCount('curaleaf')), icon: LANE_ICONS.curaleaf!, tone: 'primary', show: liveLaneCount('curaleaf') > 0 },
-    { key: 'delivery', label: 'Delivery', value: String(liveLaneCount('delivery')), icon: LANE_ICONS.delivery!, tone: 'primary', show: liveLaneCount('delivery') > 0 },
-    { key: 'ready', label: 'Ready to Collect', value: String(liveLaneCount('ready')), icon: LANE_ICONS.ready!, tone: 'success', show: liveLaneCount('ready') > 0 },
-  ].filter(tile => tile.show);
   const callModalPrescriptions = callCuraleafModal
     ? callCuraleafModal.scope === 'selected' && callCuraleafModal.prescriptionId !== null
       ? callCuraleafModal.order.prescriptions.filter(prescription => prescription.id === callCuraleafModal.prescriptionId)
@@ -1046,20 +1033,13 @@ export default function Orders() {
 
   return (
     <div className="page-body order-crm" data-tour="orders-board">
-      {/* One tile per lane that currently holds work, plus the money still outstanding.
-          Label and number only — the lane headings below carry the explanation. */}
+      {/* The lane headings below carry each count, and Finance carries the money, so the
+          summary is just the total. */}
       <section className="order-crm-summary order-crm-summary--compact" aria-label="Order pipeline summary">
         <p className="order-crm-summary__total">
           <strong>{activeCount}</strong> live order{activeCount === 1 ? '' : 's'}
           {activePrescriptionCount ? <span> · {activePrescriptionCount} prescription work item{activePrescriptionCount === 1 ? '' : 's'}</span> : null}
         </p>
-        {tiles.length ? (
-          <div className="order-crm-summary__tiles">
-            {tiles.map(tile => (
-              <SummaryMetric key={tile.key} label={tile.label} value={tile.value} icon={tile.icon} tone={tile.tone} />
-            ))}
-          </div>
-        ) : null}
       </section>
 
       <section className="order-crm-controls">
@@ -1419,14 +1399,7 @@ export default function Orders() {
   );
 }
 
-/* Label and number only. The board underneath already explains each lane, so a third
-   line of description per tile was the same sentence twice on one screen. */
-function SummaryMetric({ label, value, icon: Icon, tone }: { label: string; value: string; icon: LucideIcon; tone: string }) {
-  return <article className={`order-crm-metric order-crm-metric--${tone}`}><span className="order-crm-metric__icon"><Icon size={15} aria-hidden="true" /></span><span><small>{label}</small><strong>{value}</strong></span></article>;
-}
-
-/** One icon per lane, shared by the summary tiles and the lane headings so each tile
- *  and its column read as a pair. Filtered views fall back to the filter icon. */
+/** One icon per lane, for the lane headings. Filtered views fall back to the filter icon. */
 const LANE_ICONS: Record<string, LucideIcon> = {
   'needs-action': AlertTriangle,
   'awaiting-payment': CreditCard,
