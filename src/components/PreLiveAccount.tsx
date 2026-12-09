@@ -55,7 +55,7 @@ export function AwaitingSetupBanner() {
   if (!banner) return null;
   return (
     <div className="training-mode-banner awaiting-setup-banner" role="status">
-      <strong>Awaiting Curaleaf</strong>
+      <strong>Under Process</strong>
       <span>
         <b>{banner.title}</b>
         {banner.submitted ? <> · {banner.submitted}</> : null}. {banner.body}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { stockShippedPhase } from '../src/utils/stockShippedPhase.ts';
+import { parcelCheckRows, stockShippedPhase } from '../src/utils/stockShippedPhase.ts';
 import type { Prescription } from '../src/context/AppContext.tsx';
 
 function rx(overrides: { ordered?: number; shipped?: number; received?: number } & Partial<Prescription> = {}): Prescription {
@@ -60,4 +60,21 @@ test('second parcel after a part check-in: only the open consignment is arriving
 test('older records without pack lines: a dispatched order is all arriving', () => {
   const phase = stockShippedPhase(rx({ fulfilmentLines: [] } as Partial<Prescription>));
   assert.equal(phase?.arrivingPacks, 1);
+});
+
+test('the parcel check lists a medicine once, with what is in this parcel and what follows', () => {
+  assert.deepEqual(
+    parcelCheckRows({ arriving: [{ productId: 'flower', packs: 1 }], stillToCome: [{ productId: 'flower', packs: 1 }] }),
+    [{ productId: 'flower', inParcel: 1, toFollow: 1 }],
+  );
+});
+
+test('a medicine that comes only later is listed after those in this parcel', () => {
+  assert.deepEqual(
+    parcelCheckRows({
+      arriving: [{ productId: 'oil', packs: 2 }],
+      stillToCome: [{ productId: 'flower', packs: 1 }, { productId: 'oil', packs: 0 }],
+    }),
+    [{ productId: 'oil', inParcel: 2, toFollow: 0 }, { productId: 'flower', inParcel: 0, toFollow: 1 }],
+  );
 });

@@ -361,7 +361,7 @@ describe('SQL pharmacy compatibility contracts', () => {
     assert.equal(mapped.pricingQuote?.items[0]?.packId, '9f2d6958-2d76-4338-9e5f-6fd383dfff36');
   });
 
-  it('prefers the stored quote patient price over snapshot unit prices', () => {
+  it('prefers the stored quote patient price over snapshot unit prices on orders priced before the current policy', () => {
     const mapped = toPortalOrder({
       ...order,
       paymentStatus: 'PAID',

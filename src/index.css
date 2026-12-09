@@ -190,6 +190,11 @@
 .status-badge--paused { color: #7a4011; background: #fff1dc; border-color: #edc588; }
 .status-badge--onboarding { color: #154f82; background: #eaf4ff; border-color: #afd1ef; }
 .status-badge--training { color: #7a4011; background: #fff1dc; border-color: #edc588; }
+/* Dark theme: the same tones as tints on the dark surface, with light text. */
+html[data-theme='dark'] .status-badge{ color: var(--text-primary); }
+html[data-theme='dark'] .status-badge--live{ color: color-mix(in srgb, var(--color-success) 55%, var(--text-primary)); background: color-mix(in srgb, var(--color-success) 16%, var(--bg-surface)); border-color: color-mix(in srgb, var(--color-success) 45%, var(--border)); }
+html[data-theme='dark'] :is(.status-badge--test, .status-badge--intake_live, .status-badge--onboarding){ color: color-mix(in srgb, #5b9be0 60%, var(--text-primary)); background: color-mix(in srgb, #5b9be0 16%, var(--bg-surface)); border-color: color-mix(in srgb, #5b9be0 45%, var(--border)); }
+html[data-theme='dark'] :is(.status-badge--paused, .status-badge--training){ color: color-mix(in srgb, var(--amber-500, #d18416) 60%, var(--text-primary)); background: color-mix(in srgb, var(--amber-500, #d18416) 16%, var(--bg-surface)); border-color: color-mix(in srgb, var(--amber-500, #d18416) 45%, var(--border)); }
 
 .overview-advisory {
   padding: 0.75rem 1rem;
@@ -199,40 +204,49 @@
   background: #fff8e8;
 }
 
-.overview-enquiry-notice {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.875rem;
-  padding: 1rem;
-  border-color: #afd1ef;
-  background: #f4f9ff;
-}
-
-.overview-enquiry-notice__icon {
-  display: grid;
-  place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 50%;
-  color: #154f82;
-  background: #dceeff;
-}
-
-.overview-enquiry-notice__actions {
+/* A new enquiry: a slim strip like the Training banner, so it tells staff without taking
+   a card's worth of the Overview. */
+.overview-enquiry-banner{
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.625rem;
-  justify-self: end;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 8px 10px 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--color-info, #2f6fb3) 35%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-info, #2f6fb3) 8%, var(--bg-surface));
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.4;
 }
-
-.overview-enquiry-notice__actions .btn {
-  min-height: 44px;
+.overview-enquiry-banner > strong{
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm, 4px);
+  background: color-mix(in srgb, var(--color-info, #2f6fb3) 18%, var(--bg-surface));
+  color: color-mix(in srgb, var(--color-info, #2f6fb3) 70%, var(--text-primary));
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .05em;
+  text-transform: uppercase;
 }
-
-.overview-enquiry-notice h2 { margin: 0.125rem 0 0.25rem; font-size: 1rem; }
-.overview-enquiry-notice p:last-child { margin: 0; color: var(--text-muted, #526157); font-size: 0.875rem; }
+.overview-enquiry-banner > span{ flex: 1 1 auto; min-width: 0; color: var(--text-secondary); }
+.overview-enquiry-banner > button{
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.overview-enquiry-banner > button:hover{ background: color-mix(in srgb, var(--color-info, #2f6fb3) 12%, transparent); }
 
 .overview-view-switcher {
   display: grid;
@@ -328,11 +342,15 @@
   text-align: center;
 }
 
-.overview-priority-group--cancellation,
-.overview-priority-group--collection{ --overview-kind-tone: var(--color-danger); }
-.overview-priority-group--supplier,
-.overview-priority-group--payment{ --overview-kind-tone: var(--color-warning); }
-.overview-priority-group--repeat{ --overview-kind-tone: var(--text-tertiary); }
+/* Red: the patient's money or medicine is stuck until the pharmacy acts. Amber: a chase or
+   a decision. Grey: waiting on someone else, shown so nothing on Orders is missing here. */
+:is(.overview-priority-group--cancel-pending, .overview-priority-group--refund-due, .overview-priority-group--replace-or-refund,
+  .overview-priority-group--refund-reconcile, .overview-priority-group--rejected, .overview-priority-group--curaleaf-needs-copy,
+  .overview-priority-group--placement-stuck){ --overview-kind-tone: var(--color-danger); }
+:is(.overview-priority-group--quote-review, .overview-priority-group--place-manually, .overview-priority-group--check-overdue,
+  .overview-priority-group--delivery-overdue, .overview-priority-group--collection-overdue,
+  .overview-priority-group--payment-overdue){ --overview-kind-tone: var(--color-warning); }
+:is(.overview-priority-group--refund-checking, .overview-priority-group--follow-up){ --overview-kind-tone: var(--text-tertiary); }
 
 .overview-priority-list li + li{
   border-top: 1px solid var(--border-subtle, var(--border));
@@ -340,7 +358,7 @@
 
 .overview-priority-row{
   display: grid;
-  grid-template-columns: minmax(7rem, auto) minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr) auto;
   align-items: center;
   gap: 4px 12px;
   width: 100%;
@@ -388,20 +406,29 @@
 }
 
 .overview-priority-row__summary{
-  overflow: hidden;
   min-width: 0;
   color: var(--text-secondary);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 12.5px;
+  line-height: 1.4;
 }
 
-.overview-priority-row__age{
-  color: var(--text-tertiary);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+.overview-queue .section-heading{ align-items: center; }
+.overview-queue__all{
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tenant-primary-strong, var(--text-primary));
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
 }
+.overview-queue__all:hover{ background: var(--bg-elevated); }
+.overview-queue__all{ flex: 0 0 auto; white-space: nowrap; }
 
 .overview-priority-row__go{
   color: var(--text-tertiary);
@@ -469,57 +496,100 @@
  * next, where the rest of the work is, and whether the plumbing is healthy.
  */
 
-.overview-secondary {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(16rem, 0.9fr);
-  gap: 1rem;
-  align-items: start;
-}
 
-.overview-pipeline__counts {
+
+/* Orders in Progress, inside This Month at a Glance: every open order whatever month it
+   started, as one bar split by stage and a count per stage that opens Orders. */
+.overview-pipeline{
+  --pipeline-payment: var(--color-warning);
+  --pipeline-fulfilment: #4f86c6;
+  --pipeline-ready: var(--color-success);
   display: grid;
-  gap: 0.5rem;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle, var(--border));
+}
+.overview-pipeline__head{ display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.overview-pipeline__head h3{ margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--text-tertiary); }
+.overview-pipeline__head span{ color: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+.overview-pipeline__bar{ display: flex; gap: 3px; height: 8px; overflow: hidden; border-radius: 999px; }
+.overview-pipeline__bar > span{ min-width: 6px; border-radius: 999px; }
+:is(.overview-pipeline__bar > span, .overview-pipeline__dot).is-awaiting-payment{ background: var(--pipeline-payment); }
+:is(.overview-pipeline__bar > span, .overview-pipeline__dot).is-awaiting-fulfilment{ background: var(--pipeline-fulfilment); }
+:is(.overview-pipeline__bar > span, .overview-pipeline__dot).is-ready{ background: var(--pipeline-ready); }
+
+.overview-pipeline__counts{
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-
-.overview-pipeline__counts button {
-  display: flex;
+.overview-pipeline__counts button{
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
   width: 100%;
-  align-items: baseline;
-  gap: 0.75rem;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid var(--border-subtle, #d9e0da);
-  border-radius: 0.6rem;
-  background: var(--surface-elevated, #fff);
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
   cursor: pointer;
   font: inherit;
   text-align: left;
+  transition: background-color .15s ease, border-color .15s ease;
 }
-
-.overview-pipeline__counts button:hover { border-color: var(--border-strong, #b9c6bc); }
-
-.overview-pipeline__counts button:focus-visible {
-  outline: 2px solid var(--tenant-primary);
-  outline-offset: 2px;
+.overview-pipeline__counts button:hover{ background: var(--bg-elevated); border-color: var(--border-strong, var(--border)); }
+.overview-pipeline__counts button:focus-visible{ outline: 2px solid var(--tenant-primary); outline-offset: 2px; }
+.overview-pipeline__dot{ width: 8px; height: 8px; border-radius: 50%; }
+.overview-pipeline__label{ color: var(--text-secondary); font-size: 13px; }
+.overview-pipeline__counts strong{ color: var(--text-primary); font-size: 16px; font-weight: 750; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px){
+  .overview-pipeline__counts{ grid-template-columns: 1fr; gap: 6px; }
 }
+@media (prefers-reduced-motion: reduce){ .overview-pipeline__counts button{ transition: none; } }
 
-.overview-pipeline__counts strong {
-  min-width: 2ch;
-  color: var(--text-primary, #17241c);
-  font-size: 1.25rem;
-  font-variant-numeric: tabular-nums;
+/* Integrations, beside Refresh: a dot for the overall state, each connection in words inside. */
+.secure-overview__actions{ display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.overview-integrations-menu{ position: relative; }
+.overview-integrations-menu > .btn{ gap: 8px; }
+.overview-integrations-menu__dot{ width: 8px; height: 8px; border-radius: 50%; background: var(--text-tertiary); }
+.overview-integrations-menu__dot.is-connected{ background: var(--color-success); }
+.overview-integrations-menu__dot.is-degraded{ background: var(--color-warning); }
+.overview-integrations-menu__dot.is-unavailable{ background: var(--color-danger); }
+.overview-integrations-menu__chevron{ transition: transform .15s ease; }
+.overview-integrations-menu > .btn[aria-expanded='true'] .overview-integrations-menu__chevron{ transform: rotate(180deg); }
+.overview-integrations-menu__panel{
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  display: grid;
+  gap: 10px;
+  width: min(30rem, calc(100vw - 2rem));
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-surface);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 18%);
+  animation: overview-menu-in .12s ease-out;
 }
-
-.overview-pipeline__counts span { color: var(--text-muted, #526157); font-size: 0.8125rem; }
+@keyframes overview-menu-in{ from{ opacity: 0; transform: translateY(-4px); } to{ opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce){
+  .overview-integrations-menu__panel{ animation: none; }
+  .overview-integrations-menu__chevron{ transition: none; }
+}
 
 /* Quiet chips: a standing fact about the plumbing, not a task card. */
-.overview-integrations { display: grid; gap: 0.5rem; }
 
 .overview-integrations__chips {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   gap: 0.5rem;
   margin: 0;
   padding: 0;
@@ -549,6 +619,10 @@
 /* Anything not confirmed gets a visible edge as well as its words. */
 .overview-integration-chip--degraded { border-color: #e0be86; background: #fffaf2; }
 .overview-integration-chip--unavailable { border-color: #e3aaa7; background: #fff7f6; }
+html[data-theme='dark'] .overview-integration-chip--degraded { border-color: color-mix(in srgb, var(--color-warning) 45%, var(--border)); background: color-mix(in srgb, var(--color-warning) 10%, var(--bg-elevated)); }
+html[data-theme='dark'] .overview-integration-chip--unavailable { border-color: color-mix(in srgb, var(--color-danger) 45%, var(--border)); background: color-mix(in srgb, var(--color-danger) 10%, var(--bg-elevated)); }
+html[data-theme='dark'] .overview-summary-tile--urgent { border-color: color-mix(in srgb, var(--color-danger) 45%, var(--border)); background: color-mix(in srgb, var(--color-danger) 10%, var(--bg-elevated)); }
+html[data-theme='dark'] .overview-advisory { border-color: color-mix(in srgb, var(--amber-500, #d18416) 55%, var(--border)); color: var(--text-primary); background: color-mix(in srgb, var(--amber-500, #d18416) 12%, var(--bg-surface)); }
 
 /* The money block: Gross profit leads, then supporting realised and outstanding
    figures. Whole pounds; the pence belong on the Finance ledger. */
@@ -591,6 +665,8 @@
   color: var(--color-primary, #0f6e56);
   font-size: clamp(2rem, 4.5vw, 2.75rem);
 }
+/* The brand green is too dark to read on the dark surface at this size; lift it. */
+html[data-theme='dark'] .overview-finance__hero dd{ color: color-mix(in srgb, var(--color-success, #1f7a4d) 75%, var(--text-primary)); }
 .overview-compare.is-up { color: var(--color-success, #1f7a4d); }
 .overview-compare.is-down { color: var(--text-tertiary, #66756c); }
 .overview-census { display: flex; gap: 12px; margin: 12px 0; }
@@ -642,10 +718,6 @@
 }
 
 @media (max-width: 1000px) {
-  .overview-secondary { grid-template-columns: 1fr; }
-}
-
-@media (max-width: 1000px) {
   .overview-summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .overview-two-column { grid-template-columns: 1fr; }
   .pipeline-grid,
@@ -662,7 +734,7 @@
   /* Narrow: identity and age share the top line, the summary wraps under them,
      and the whole row keeps a 44px target. */
   .overview-priority-row {
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     min-height: 44px;
   }
   .overview-priority-row__summary {
@@ -671,8 +743,9 @@
   }
   .integration-health li { grid-template-columns: 1fr auto; }
   .integration-health li small { grid-column: 1 / -1; text-align: left; }
-  .overview-enquiry-notice { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
-  .overview-enquiry-notice__actions { grid-column: 2; justify-self: start; }
+  /* A phone keeps it to one short line: the detail is on Patients. */
+  .overview-enquiry-banner { gap: 8px; font-size: 12.5px; }
+  .overview-enquiry-banner__more { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3176,6 +3249,11 @@ html[data-theme='light']{
 }
 
 html[data-theme='dark']{
+  /* Older Overview rules name these; without them they fell back to white tiles and
+     dark-grey text in the dark theme. */
+  --surface-elevated: var(--bg-elevated);
+  --surface-subtle: var(--bg-elevated);
+  --text-muted: var(--text-secondary);
   --bg-root: #090f17;
   --bg-app: #0d1520;
   --bg-surface: #141f2c;
@@ -9030,9 +9108,34 @@ html.modal-open .page-container{ overflow: hidden; }
 .pricing-brief--readonly .pricing-brief__copy em{ max-width: 760px; font-size: 11px; }
 
 .pricing-table--readonly .pricing-table__head, .pricing-table--readonly .pricing-row{
-  grid-template-columns: minmax(240px, 1.5fr) minmax(110px, .6fr) minmax(110px, .5fr) minmax(88px, .4fr) minmax(120px, .55fr) minmax(130px, .6fr);
+  grid-template-columns: minmax(190px, 1.5fr) minmax(84px, .6fr) minmax(90px, .5fr) minmax(72px, .4fr) minmax(84px, .5fr) minmax(118px, .6fr) minmax(100px, .55fr);
 }
 .pricing-table--readonly .pricing-table__head{ font-size: 11px; letter-spacing: .04em; }
+/* The seven columns' minimum widths stay within what the old six needed, so the table
+   fits wherever it used to. Where it still cannot (a narrow tablet with the navigation
+   pinned), it scrolls sideways instead of clipping, and every row keeps the same full
+   width so the columns and row borders stay aligned. Phones stack each row instead
+   (max-width: 760px below), so there rows keep to the ledger's width.
+   overflow-y is hidden so the rows' entrance slide never adds a vertical scrollbar. The
+   thin scrollbar shows whenever the table overflows, not only on hover: a classic
+   scrollbar takes layout height, so a hover-only one would move the pagination below. */
+.pricing-table--readonly{
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin !important;
+  scrollbar-color: color-mix(in srgb, var(--text-tertiary) 70%, transparent) transparent !important;
+}
+.pricing-table--readonly::-webkit-scrollbar{ display: block !important; width: 8px !important; height: 8px !important; }
+.pricing-table--readonly::-webkit-scrollbar-track{ background: transparent !important; }
+.pricing-table--readonly::-webkit-scrollbar-thumb{
+  background: color-mix(in srgb, var(--text-tertiary) 70%, transparent) !important;
+  background-clip: padding-box !important;
+  border: 2px solid transparent !important;
+  border-radius: 999px !important;
+}
+/* The ledger clips anything outside it, so the keyboard focus ring sits inside. */
+.pricing-table--readonly:focus-visible{ outline-offset: -3px; }
+.pricing-table--readonly .pricing-table__head, .pricing-table--readonly .pricing-row{ min-width: min-content; }
 .pricing-sku{ color: var(--text-secondary); font-size: 13px; font-variant-numeric: tabular-nums; }
 
 .pricing-table--readonly .pricing-product > strong{ overflow: hidden; font-size: 13px; white-space: nowrap; }
@@ -9055,6 +9158,14 @@ html.modal-open .page-container{ overflow: hidden; }
 
 .pricing-table--readonly .pricing-cost strong{ font-size: 13px; line-height: 1.35; font-variant-numeric: tabular-nums; }
 
+/* Your Price: the pharmacy's price from its latest order, with the RRP note under it. */
+.pricing-your-price{ min-width: 0; }
+.pricing-your-price strong, .pricing-your-price small{ display: block; }
+.pricing-your-price strong{ color: var(--text-primary); font-size: 13px; font-variant-numeric: tabular-nums; }
+.pricing-your-price small{ color: var(--text-tertiary); font-size: 12px; }
+/* On a phone the column headers are hidden, so the cell names itself. */
+.pricing-your-price .pricing-your-price__label{ display: none; }
+
 .rx-price-flow--readonly{ grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 .rx-price-flow--readonly .rx-price-node--px{ border-color: color-mix(in srgb, var(--tenant-primary) 34%, var(--border)); background: var(--tenant-primary-soft); }
@@ -9071,7 +9182,7 @@ html.modal-open .page-container{ overflow: hidden; }
 
 @media (max-width: 1100px) {
 .pricing-table--readonly .pricing-table__head, .pricing-table--readonly .pricing-row{
-    grid-template-columns: minmax(180px, 1.4fr) minmax(96px, .6fr) minmax(96px, .5fr) minmax(72px, .4fr) minmax(100px, .55fr) minmax(110px, .6fr);
+    grid-template-columns: minmax(140px, 1.4fr) minmax(76px, .6fr) minmax(80px, .5fr) minmax(64px, .4fr) minmax(76px, .5fr) minmax(104px, .6fr) minmax(92px, .55fr);
   }
 .pricing-table--readonly .pricing-table__head > :nth-child(2), .pricing-table--readonly .pricing-row > :nth-child(2){ display: flex; }
 }
@@ -9093,13 +9204,15 @@ html.modal-open .page-container{ overflow: hidden; }
 .pricing-table--readonly .pricing-row{
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 13px;
+    min-width: 0;
     min-height: 0;
     padding-block: 16px;
   }
 .pricing-table--readonly .pricing-product{ grid-column: 1 / -1; grid-row: auto; }
 .pricing-table--readonly .pricing-row > :nth-child(2){ display: flex; }
-.pricing-table--readonly .pricing-pack, .pricing-table--readonly .pricing-stock, .pricing-table--readonly .pricing-sku, .pricing-table--readonly .pricing-patient-price, .pricing-table--readonly .pricing-cost{ grid-column: auto; grid-row: auto; }
+.pricing-table--readonly .pricing-pack, .pricing-table--readonly .pricing-stock, .pricing-table--readonly .pricing-sku, .pricing-table--readonly .pricing-patient-price, .pricing-table--readonly .pricing-your-price, .pricing-table--readonly .pricing-cost{ grid-column: auto; grid-row: auto; }
 .pricing-table--readonly .pricing-cost{ display: block; }
+.pricing-table--readonly .pricing-your-price .pricing-your-price__label{ display: block; margin-bottom: 2px; }
 .pricing-table--readonly .pricing-product > strong{ overflow: hidden; font-size: 13px; white-space: nowrap; }
 .rx-surface :is(small, label > span), .patient-record-drawer small{ font-size: 11px; line-height: 1.4; }
 .table-wrap{ margin-inline: -1px; border-inline: 1px solid var(--border); box-shadow: inset -18px 0 18px -22px rgba(15, 23, 42, .35); }
@@ -21235,6 +21348,36 @@ html[data-reduced-motion='true'] .rx-guided-active-indicator{ animation: none; }
   .rx-line-price{ min-height: 44px; }
 }
 .rx-line-price__rrp{ margin: 6px 0 0; color: var(--text-tertiary); font-size: 12px; font-variant-numeric: tabular-nums; }
+/* PriceVsRrp: the same RRP note, under a price in a table cell, with how far the price is
+   above or below it. The sign and the words carry the meaning; the tint only echoes them.
+   The gap's text leans towards --text-primary so it keeps its contrast on the tint in
+   both themes. */
+.price-vs-rrp{
+  display: block;
+  margin-top: 2px;
+  color: var(--text-tertiary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: normal;
+  text-transform: none;
+  /* Breaks only between "RRP £85.00 ·" and the gap (the component joins each half with
+     non-breaking spaces), so a narrow or nowrap table column never grows to fit it. */
+  white-space: normal;
+  font-variant-numeric: tabular-nums;
+}
+.price-vs-rrp__gap{ padding: 0 4px; border-radius: 4px; font-weight: 650; white-space: nowrap; }
+/* The payment list's Price column sits beside a wide Item column, so off a phone the note
+   keeps to one line rather than dropping its gap below. */
+@media (min-width: 761px){ .order-breakdown .price-vs-rrp{ white-space: nowrap; } }
+.price-vs-rrp--above .price-vs-rrp__gap{
+  color: color-mix(in srgb, var(--color-success) 70%, var(--text-primary));
+  background: color-mix(in srgb, var(--color-success) 10%, transparent);
+}
+.price-vs-rrp--below .price-vs-rrp__gap{
+  color: color-mix(in srgb, var(--color-warning-text) 70%, var(--text-primary));
+  background: color-mix(in srgb, var(--color-warning) 10%, transparent);
+}
 .rx-order-summary-rail__margin dd.is-amber,
 .rx-order-summary-rail__economics dd.is-amber{ color: var(--color-warning); }
 .rx-order-summary-rail__margin dd.is-muted,
@@ -22826,9 +22969,20 @@ html[data-theme='dark'] .wpa-optional.wpa-optional{ color: #c5d4cc; background: 
 .order-task__list li{ display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 12px 14px; color: var(--text-primary); font-size: 14px; font-weight: 600; }
 .order-task__list li + li{ border-top: 1px solid var(--border); }
 .order-task__list li strong{ flex: 0 0 auto; font-size: 16px; font-weight: 750; font-variant-numeric: tabular-nums; }
-.order-task__later{ border-style: dashed !important; background: transparent !important; }
-.order-task__later li{ color: var(--text-secondary); font-weight: 500; }
-.order-task__later li strong{ color: var(--text-secondary); font-size: 14px; font-weight: 650; }
+/* Goods-in check: what to look at, then each medicine once with its packs in this parcel. */
+.parcel-check__checks{ display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 0; padding: 0; list-style: none; }
+.parcel-check__checks li{ display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg-elevated); color: var(--text-secondary); font-size: 13px; font-weight: 550; }
+.parcel-check__checks svg{ flex: 0 0 auto; color: var(--text-tertiary); }
+.parcel-check{ border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elevated); }
+.parcel-check__lines > li:last-child{ border-radius: 0 0 9px 9px; }
+.parcel-check__head{ display: flex; justify-content: space-between; gap: 16px; padding: 9px 14px; border-bottom: 1px solid var(--border); color: var(--text-secondary); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.parcel-check__lines{ display: grid; margin: 0; padding: 0; list-style: none; }
+.parcel-check__lines > li{ display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 14px; color: var(--text-primary); font-size: 14px; font-weight: 600; }
+.parcel-check__lines > li + li{ border-top: 1px solid var(--border); }
+.parcel-check__name{ display: grid; gap: 2px; min-width: 0; }
+.parcel-check__name small{ color: var(--text-secondary); font-size: 12.5px; font-weight: 500; }
+.parcel-check__lines strong{ flex: 0 0 auto; font-size: 16px; font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.parcel-check__lines strong.is-none{ color: var(--text-tertiary); font-size: 14px; font-weight: 600; }
 .order-task__later-note{ margin: 0; color: var(--text-secondary); font-size: 13px; }
 .order-task__aside{ margin: 0; padding: 12px 14px; border-left: 3px solid var(--border-strong, var(--border)); color: var(--text-secondary); font-size: 13px; line-height: 1.45; }
 .order-task__changes{ display: grid; margin: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elevated); }
@@ -23003,8 +23157,9 @@ html[data-theme='dark'] .wpa-optional.wpa-optional{ color: #c5d4cc; background: 
   .confirm-dialog footer .btn{ width: 100%; justify-content: center; }
 }
 
-/* Hover or focus a medicine in an order to see its price and what it is. The card hangs
-   off the item, so moving the pointer onto it keeps it open; the padding bridges the gap. */
+/* Hover or focus a medicine in an order to see its price and what it is. Like a lane
+   card on the Orders board, the card ignores the pointer, so it goes as soon as the
+   pointer leaves the medicine, even onto the card itself. */
 .medicine-line{
   position: relative;
   min-height: 44px;
@@ -23012,9 +23167,14 @@ html[data-theme='dark'] .wpa-optional.wpa-optional{ color: #c5d4cc; background: 
   cursor: help;
   outline-offset: 2px;
 }
+.medicine-line{ transition: background-color .15s ease, border-color .15s ease; }
 .medicine-line:hover,
 .medicine-line:focus-visible{
   border-color: var(--border-strong, var(--border));
+}
+/* A list row tints under the pointer, so it's clear which medicine the card is about. */
+:is(.order-task__list, .parcel-check__lines) li.medicine-line:is(:hover, :focus-visible){
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
 }
 .medicine-tip{
   position: absolute;
@@ -23025,9 +23185,18 @@ html[data-theme='dark'] .wpa-optional.wpa-optional{ color: #c5d4cc; background: 
   width: max-content;
   max-width: min(340px, 86vw);
   padding-top: 6px;
-  cursor: default;
+  pointer-events: none;
 }
 .medicine-tip[hidden]{ display: none; }
+/* The card eases in, like a lane card on the Orders board settling into place. */
+.medicine-tip:not([hidden]) .medicine-tip__card{ animation: medicine-tip-in .16s ease-out both; }
+@keyframes medicine-tip-in{
+  from{ opacity: 0; transform: translateY(-4px) scale(.98); }
+  to{ opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce){
+  .medicine-tip:not([hidden]) .medicine-tip__card{ animation: none; }
+}
 /* In a table cell the trigger is just the medicine's name, stacked over its strength. */
 .medicine-line.medicine-line--inline{
   display: inline-flex;

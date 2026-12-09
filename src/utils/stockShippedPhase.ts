@@ -93,3 +93,23 @@ export function stockShippedPhase(prescription: Prescription): StockShippedPhase
     stillToCome,
   };
 }
+
+/** One medicine in the goods-in check: its packs in this parcel and those still to follow. */
+export type ParcelCheckRow = { productId: string; inParcel: number; toFollow: number };
+
+/**
+ * The goods-in check lists each medicine once. A split delivery puts the same medicine in
+ * this parcel and in a later one, so the two lists are merged by medicine: what is in this
+ * parcel first, in its order, then anything that comes only later.
+ */
+export function parcelCheckRows(parcel: Pick<StockShippedPhase, 'arriving' | 'stillToCome'>): ParcelCheckRow[] {
+  const rows = new Map<string, ParcelCheckRow>();
+  const row = (productId: string) => {
+    let found = rows.get(productId);
+    if (!found) rows.set(productId, (found = { productId, inParcel: 0, toFollow: 0 }));
+    return found;
+  };
+  for (const line of parcel.arriving) if (line.packs > 0) row(line.productId).inParcel += line.packs;
+  for (const line of parcel.stillToCome) if (line.packs > 0) row(line.productId).toFollow += line.packs;
+  return [...rows.values()];
+}

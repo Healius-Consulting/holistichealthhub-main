@@ -50,7 +50,7 @@ function formatLastVerified(value: Date | string | null): string {
 
 const SETTINGS_SECTIONS = [
   { id: 'organisation', label: 'Organisation' },
-  { id: 'payments', label: 'Payments' },
+  { id: 'payments', label: 'Integrations' },
   { id: 'assets', label: 'Assets' },
   { id: 'support', label: 'Support' },
 ] as const;
@@ -670,8 +670,8 @@ export default function PharmacySettings({ initialSection }: { initialSection?: 
       </section>
       <section id="settings-section-payments" className="pharmacy-settings-page__section" aria-labelledby="settings-heading-payments">
         <header className="pharmacy-settings-page__section-head">
-          <h3 id="settings-heading-payments">Payments</h3>
-          <p>How orders are paid for and priced.</p>
+          <h3 id="settings-heading-payments">Integrations</h3>
+          <p>How orders are paid for and priced, and your Curaleaf connection.</p>
         </header>
         <fieldset className="pharmacy-settings-demo-lock" disabled={state.demoMode}>
         <div className="pharmacy-details">

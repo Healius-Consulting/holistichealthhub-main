@@ -386,7 +386,7 @@ export async function submitWorldpayApplication(
   if (!existing || !sameUuid(existing.id, input.id)) throw new HttpError(404, 'This Worldpay application could not be found. Reload the page.', 'WORLDPAY_APPLICATION_NOT_FOUND');
   if (existing.status !== 'DRAFT') return existing;
   if (answers.existingAccount === 'online') {
-    throw new HttpError(409, 'This pharmacy already takes online payments with Worldpay, so there is nothing to send. Enter your API keys in Settings → Payments.', 'WORLDPAY_EXISTING_ACCOUNT');
+    throw new HttpError(409, 'This pharmacy already takes online payments with Worldpay, so there is nothing to send. Enter your API keys in Settings → Integrations.', 'WORLDPAY_EXISTING_ACCOUNT');
   }
   const problems = worldpayProblems(answers, now);
   if (problems.length) {
@@ -461,7 +461,7 @@ export async function setWorldpayApplicationStatus(
   return updated;
 }
 
-/** Account open or connected, set automatically from Settings → Payments. Only moves an application forward. */
+/** Account open or connected, set automatically from Settings → Integrations. Only moves an application forward. */
 export async function markWorldpayAccount(deps: WorldpayDeps, organisationId: string, status: 'ACCOUNT_OPEN' | 'CONNECTED') {
   const record = await deps.repo.findForOrganisation(organisationId);
   if (!record || record.status === 'DRAFT' || record.status === status || record.status === 'CONNECTED') return null;

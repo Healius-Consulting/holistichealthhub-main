@@ -23,7 +23,7 @@ export const PHARMACY_FAQ: readonly HelpQuestion[] = [
   {
     id: 'awaiting-curaleaf',
     topic: 'getting-started',
-    question: 'What does "Awaiting Curaleaf" mean?',
+    question: 'What does "Under Process" mean?',
     answer: 'Your forms are in and Curaleaf Laboratories are opening your account. We finish this step when they send your account details, and your account goes live straight after. You don\'t need to do anything for it.',
   },
   {
