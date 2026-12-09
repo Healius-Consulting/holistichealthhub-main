@@ -1069,7 +1069,6 @@ html[data-theme='dark'] .tenant-status--demo{ background: #2e1065; color: #ede9f
 /* Resting rail: the logo alone. The pin appears once the rail opens. */
 .sidebar.is-collapsed:not(:hover):not(:has(:focus-visible)) .sidebar-brand-copy,
 .sidebar.is-collapsed:not(:hover):not(:has(:focus-visible)) .sidebar-collapse,
-.sidebar.is-collapsed:not(:hover):not(:has(:focus-visible)) .sidebar-menu-label,
 .sidebar.is-collapsed:not(:hover):not(:has(:focus-visible)) .sidebar-item-content > span:not(.sidebar-item-icon),
 .sidebar.is-collapsed:not(:hover):not(:has(:focus-visible)) .nav-fresh-count,
 .sidebar.is-collapsed:not(:hover):not(:has(:focus-visible)) .nav-queue-count,
@@ -1082,6 +1081,14 @@ html[data-theme='dark'] .tenant-status--demo{ background: #2e1065; color: #ede9f
 .sidebar.is-collapsed:not(:hover):not(:has(:focus-visible)) .sidebar-brand{
   justify-content: center;
   gap: 0;
+}
+
+/* Section labels keep their space at rest, so the icons sit where they will be when the
+ * rail opens. Taking them out of the flow moved every item down under the cursor. */
+.sidebar.is-collapsed:not(:hover):not(:has(:focus-visible)) .sidebar-menu-label{
+  visibility: hidden;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .sidebar.is-collapsed:not(:hover):not(:has(:focus-visible)) .sidebar-menu{
