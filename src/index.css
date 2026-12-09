@@ -22891,9 +22891,19 @@ html[data-theme='dark'] .wpa-optional.wpa-optional{ color: #c5d4cc; background: 
 .order-task__list li{ display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 12px 14px; color: var(--text-primary); font-size: 14px; font-weight: 600; }
 .order-task__list li + li{ border-top: 1px solid var(--border); }
 .order-task__list li strong{ flex: 0 0 auto; font-size: 16px; font-weight: 750; font-variant-numeric: tabular-nums; }
-.order-task__later{ border-style: dashed !important; background: transparent !important; }
-.order-task__later li{ color: var(--text-secondary); font-weight: 500; }
-.order-task__later li strong{ color: var(--text-secondary); font-size: 14px; font-weight: 650; }
+/* Goods-in check: what to look at, then each medicine once with its packs in this parcel. */
+.parcel-check__checks{ display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 0; padding: 0; list-style: none; }
+.parcel-check__checks li{ display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg-elevated); color: var(--text-secondary); font-size: 13px; font-weight: 550; }
+.parcel-check__checks svg{ flex: 0 0 auto; color: var(--text-tertiary); }
+.parcel-check{ border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elevated); overflow: hidden; }
+.parcel-check__head{ display: flex; justify-content: space-between; gap: 16px; padding: 9px 14px; border-bottom: 1px solid var(--border); color: var(--text-secondary); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.parcel-check__lines{ display: grid; margin: 0; padding: 0; list-style: none; }
+.parcel-check__lines > li{ display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 14px; color: var(--text-primary); font-size: 14px; font-weight: 600; }
+.parcel-check__lines > li + li{ border-top: 1px solid var(--border); }
+.parcel-check__name{ display: grid; gap: 2px; min-width: 0; }
+.parcel-check__name small{ color: var(--text-secondary); font-size: 12.5px; font-weight: 500; }
+.parcel-check__lines strong{ flex: 0 0 auto; font-size: 16px; font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.parcel-check__lines strong.is-none{ color: var(--text-tertiary); font-size: 14px; font-weight: 600; }
 .order-task__later-note{ margin: 0; color: var(--text-secondary); font-size: 13px; }
 .order-task__aside{ margin: 0; padding: 12px 14px; border-left: 3px solid var(--border-strong, var(--border)); color: var(--text-secondary); font-size: 13px; line-height: 1.45; }
 .order-task__changes{ display: grid; margin: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elevated); }

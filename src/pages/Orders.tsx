@@ -79,7 +79,7 @@ import {
   type OrderStage,
   type StageFilter,
 } from '../utils/orderStage';
-import type { StockShippedPhase } from '../utils/stockShippedPhase';
+import { parcelCheckRows, type StockShippedPhase } from '../utils/stockShippedPhase';
 import { paymentBreakdownRows } from '../utils/paymentBreakdown';
 import { discountPence } from '../utils/commercial';
 import { orderPhase, supplierCancelledAfterCall, type OrderPhase, type OrderPhaseKind } from '../utils/orderPhase';
@@ -2250,11 +2250,11 @@ function PhaseIdle({ children, action }: { children: ReactNode; action?: ReactNo
 /** `key` is the product id, so a line can be matched to what was ordered and priced. */
 type PackListLine = { key: string; name: string; packs: number };
 
-function PackList({ id, heading, lines, items, later = false }: { id: string; heading: string; lines: PackListLine[]; items?: readonly LineItem[]; later?: boolean }) {
+function PackList({ id, heading, lines, items }: { id: string; heading: string; lines: PackListLine[]; items?: readonly LineItem[] }) {
   return (
     <>
       <h4 id={id}>{heading}</h4>
-      <ul className={later ? 'order-task__later' : undefined} aria-labelledby={id}>
+      <ul aria-labelledby={id}>
         {lines.map(line => (
           <MedicineLine key={line.key} name={line.name} packs={packLabel(line.packs)} item={items?.find(item => item.productId === line.key)} />
         ))}
@@ -2380,6 +2380,9 @@ function shippedSentence(parcel: StockShippedPhase, expectedBy: string | null, o
   ].filter(Boolean).join(' ');
 }
 
+/** The goods-in check, shown above the parcel's medicines. */
+const PARCEL_CHECKS = ['Each medicine is on this list', 'The pack count matches', 'Packaging is sealed and undamaged'] as const;
+
 function ParcelTask({ prescription, parcel, now, overdue, busy, nameFor, onAccept, onReportProblem, primary = true }: {
   prescription: Prescription;
   parcel: StockShippedPhase;
@@ -2400,7 +2403,7 @@ function ParcelTask({ prescription, parcel, now, overdue, busy, nameFor, onAccep
       title={overdue ? 'Has the parcel arrived?' : primary ? 'When the parcel arrives, check it' : 'When the next parcel arrives, check it'}
       detail={overdue
         ? 'If it has, check it against this list before you accept it. If not, chase Curaleaf.'
-        : 'The medicine and number of packs should match this list, and the packaging should be sealed and undamaged.'}
+        : 'Check it against this list before you accept it.'}
       note={`When you accept, the patient is emailed ${collectionEmailWhen(now)} that ${parcel.arrivingPacks === 1 ? 'it is' : 'they are'} ready to collect.`}
       actions={(
         <>
@@ -2426,28 +2429,37 @@ function ParcelTask({ prescription, parcel, now, overdue, busy, nameFor, onAccep
         </>
       )}
     >
-      <div className="order-task__list">
-        <PackList
-          id={`parcel-in-${prescription.id}`}
-          heading="In This Parcel"
-          items={prescription.items}
-          lines={parcel.arriving.map(line => ({ key: line.productId, name: nameFor(line.productId), packs: line.packs }))}
-        />
-        {parcel.stillToCome.length ? (
-          <>
-            <PackList
-              id={`parcel-later-${prescription.id}`}
-              heading="Not in This Parcel"
-              later
-              items={prescription.items}
-              lines={parcel.stillToCome.map(line => ({ key: line.productId, name: nameFor(line.productId), packs: line.packs }))}
-            />
-            <p className="order-task__later-note">
-              {parcel.stillWithCuraleafPacks > 0 ? `Curaleaf will send ${itThem(later)} separately.` : `${later === 1 ? 'It is' : 'They are'} on the way in another parcel.`} This is not a short delivery.
-            </p>
-          </>
-        ) : null}
+      <ul className="parcel-check__checks" aria-label="What to check">
+        {PARCEL_CHECKS.map(check => <li key={check}><Check size={14} aria-hidden="true" />{check}</li>)}
+      </ul>
+      <div className="parcel-check">
+        <div className="parcel-check__head" aria-hidden="true"><span>Medicine</span><span>In this parcel</span></div>
+        <ul className="parcel-check__lines" aria-label="Medicines in this parcel">
+          {parcelCheckRows(parcel).map(row => {
+            const name = nameFor(row.productId);
+            return (
+              <MedicineFacts key={row.productId} element="li" name={name} item={prescription.items.find(item => item.productId === row.productId)}>
+                <span className="parcel-check__name">
+                  {name}
+                  {row.toFollow ? <small>{packLabel(row.toFollow)} to follow</small> : null}
+                </span>
+                <strong className={row.inParcel ? undefined : 'is-none'}>
+                  {row.inParcel ? packLabel(row.inParcel) : 'None'}
+                  <span className="sr-only"> in this parcel</span>
+                </strong>
+              </MedicineFacts>
+            );
+          })}
+        </ul>
       </div>
+      {later ? (
+        <p className="order-task__later-note">
+          {later === 1 ? 'The pack to follow' : `The ${later} packs to follow`}{' '}
+          {parcel.stillWithCuraleafPacks > 0
+            ? `${later === 1 ? 'comes' : 'come'} separately from Curaleaf.`
+            : `${later === 1 ? 'is' : 'are'} on the way in another parcel.`} This is not a short delivery.
+        </p>
+      ) : null}
     </PhaseTask>
   );
 }
