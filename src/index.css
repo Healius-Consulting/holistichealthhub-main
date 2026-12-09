@@ -8589,6 +8589,14 @@ html.modal-open .page-container{ overflow: hidden; }
   font-weight: 600;
   text-align: left;
 }
+/* A row's item name is a <th scope="row"> for screen readers, not a column heading:
+ * undo the global th look (shaded, uppercase) that would otherwise reach it. */
+.patient-order-lines tbody th[scope='row']{
+  background: transparent !important;
+  text-transform: none !important;
+  letter-spacing: normal !important;
+  font-size: 12px !important;
+}
 .patient-order-lines tbody tr:last-child :is(th, td){ border-bottom: 0; }
 .patient-order-lines__margin{ color: var(--text-primary); font-weight: 700; }
 /* Shared margin tone vocabulary — healthy from MARGIN_HEALTHY_PCT up, warn below. */
