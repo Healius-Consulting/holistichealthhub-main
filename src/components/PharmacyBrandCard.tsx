@@ -102,7 +102,7 @@ export default function PharmacyBrandCard({
         <dl className="pharmacy-details__list">
           <div className="pharmacy-details__row">
             <dt>Brand colour</dt>
-            <dd><span className="pharmacy-brand__swatch" style={brandSwatchStyle(colour)} aria-hidden="true" /> {colour.toLowerCase()}</dd>
+            <dd><span className="pharmacy-brand__value"><span className="pharmacy-brand__swatch" style={brandSwatchStyle(colour)} aria-hidden="true" />{colour.toLowerCase()}</span></dd>
           </div>
           <div className="pharmacy-details__row">
             <dt>Website domains</dt>
