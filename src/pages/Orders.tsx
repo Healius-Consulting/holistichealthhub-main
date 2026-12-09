@@ -1430,13 +1430,45 @@ function LaneHeader({ laneKey, label, detail, note, count }: { laneKey: string; 
   const tipId = useId();
   const headerRef = useRef<HTMLElement>(null);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  const openTimer = useRef<number | undefined>(undefined);
   const show = () => setAnchor(headerRef.current?.getBoundingClientRect() ?? null);
-  const hide = () => setAnchor(null);
-  // The card is placed once; if the page or a lane scrolls under it, it goes.
+  const hide = () => {
+    window.clearTimeout(openTimer.current);
+    setAnchor(null);
+  };
+  // Hover waits a moment, so a pointer crossing the headers on its way to a card or the
+  // filters doesn't flash a card over them.
+  const showSoon = () => {
+    window.clearTimeout(openTimer.current);
+    openTimer.current = window.setTimeout(show, 300);
+  };
+  // Keyboard focus shows it at once. A mouse click also focuses the header, and the browser
+  // hands that focus back when the tab is reopened; neither should open the card.
+  const showOnKeyboardFocus = (target: HTMLElement) => {
+    let keyboard = true;
+    try {
+      keyboard = target.matches(':focus-visible');
+    } catch {
+      // An engine without :focus-visible: keep the old behaviour.
+    }
+    if (keyboard) show();
+  };
+  useEffect(() => {
+    const timer = openTimer;
+    return () => window.clearTimeout(timer.current);
+  }, []);
+  // The card is placed once; if the page or a lane scrolls under it, the window resizes or
+  // the browser tab loses focus, it goes.
   useEffect(() => {
     if (!anchor) return undefined;
     window.addEventListener('scroll', hide, true);
-    return () => window.removeEventListener('scroll', hide, true);
+    window.addEventListener('resize', hide);
+    window.addEventListener('blur', hide);
+    return () => {
+      window.removeEventListener('scroll', hide, true);
+      window.removeEventListener('resize', hide);
+      window.removeEventListener('blur', hide);
+    };
   }, [anchor]);
   const width = anchor ? Math.max(anchor.width, 240) : 0;
   return (
@@ -1445,9 +1477,9 @@ function LaneHeader({ laneKey, label, detail, note, count }: { laneKey: string; 
       className="crm-lane__header"
       tabIndex={0}
       aria-describedby={tipId}
-      onMouseEnter={show}
+      onMouseEnter={showSoon}
       onMouseLeave={hide}
-      onFocus={show}
+      onFocus={event => showOnKeyboardFocus(event.currentTarget)}
       onBlur={hide}
       onKeyDown={event => {
         if (event.key === 'Escape' && anchor) {
