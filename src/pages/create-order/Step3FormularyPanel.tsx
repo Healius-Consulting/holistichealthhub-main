@@ -144,7 +144,7 @@ export default function Step3FormularyPanel({
                   <article className="rx-prescribed-item" key={item.productId}>
                     <header className="rx-prescribed-item__header">
                       <span className="rx-prescribed-item__index">Medicine {String(index + 1).padStart(2, '0')}</span>
-                      <span className="rx-prescribed-item__identity"><MedicineLabel name={item.name} /><small>Matched from the Curaleaf prescription · {item.qty} {item.qty === 1 ? 'pack' : 'packs'} · {item.unitsNeededCount ?? '—'} {product?.unit ?? 'units'}</small></span>
+                      <span className="rx-prescribed-item__identity"><MedicineLabel name={item.name} entry={product} /><small>Matched from the Curaleaf prescription · {item.qty} {item.qty === 1 ? 'pack' : 'packs'} · {item.unitsNeededCount ?? '—'} {product?.unit ?? 'units'}</small></span>
                       <span className={`pill ${catalogueStockPillClass(stock)}`}>{catalogueStockLabel(stock)}</span>
                     </header>
                   </article>

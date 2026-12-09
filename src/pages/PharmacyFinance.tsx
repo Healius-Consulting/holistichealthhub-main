@@ -12,6 +12,7 @@ import { patientInitials } from './create-order/utils';
 import { RecordCard } from '../components/admin/RecordParts';
 import { FinanceTrendChart } from './finance/FinanceTrendChart';
 import './PharmacyFinance.css';
+import MedicineLabel from '../components/MedicineLabel';
 
 type Period = 'this-month' | 'last-month' | 'last-3' | 'this-year' | 'custom';
 type FinanceRow = PharmacyPrescriptionFinanceReport['rows'][number];
@@ -450,6 +451,7 @@ export default function PharmacyFinance() {
 }
 
 function FinanceOrderRecord({ row, onOpenOrder }: { row: LedgerRow; onOpenOrder?: () => void }) {
+  const { state } = useApp();
   const status = ledgerStatus(row);
   const { revenue, medicine, medicineProfit, grossProfit, margin } = financeRowMoney(row);
   const refund = financeRowRefundPence(row);
@@ -552,7 +554,11 @@ function FinanceOrderRecord({ row, onOpenOrder }: { row: LedgerRow; onOpenOrder?
               <tbody>
                 {row.lines.map((line, index) => (
                   <tr key={`${line.packId}-${index}`}>
-                    <th scope="row">{line.name}</th>
+                    <th scope="row">
+                      <span className="medicine-name">
+                        <MedicineLabel name={line.name} entry={state.catalogue.find(entry => entry.id === line.packId)} static />
+                      </span>
+                    </th>
                     <td>{line.quantity}</td>
                     <td>{pounds(line.unitPricePence * line.quantity)}</td>
                     <td className="pharmacy-finance__cost-col">{costText(line.wholesaleUnitPence == null ? null : line.wholesaleUnitPence * line.quantity)}</td>

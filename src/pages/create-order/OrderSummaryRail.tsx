@@ -8,10 +8,12 @@ import {
   lineCost,
   lineRevenue,
   money,
+  useApp,
   type CRMPatient,
 } from '../../context/AppContext';
 import { clampPatientPricePence, formatGlanceMargin, marginSeemsHigh, nudgePatientPricePence, parsePatientPricePence } from '../../utils/commercial';
 import { PATIENT_TOTAL_LABEL, WHOLESALE_COST_LABEL } from '../../utils/pricing';
+import { catalogueEntryFor } from '../../utils/medicineFacts';
 import type { WizardProgress, WizardStep } from './types';
 import { WIZARD_STEP_LABELS } from './types';
 
@@ -158,6 +160,7 @@ export default function OrderSummaryRail({
   onRemoveItem,
   onSetLinePrice,
 }: OrderSummaryRailProps) {
+  const { state } = useApp();
   const showContinue = focusedStep < 4;
   const pendingQuote = 'Quote Pending';
   const patientPrice = quotedPatientTotals?.medicine ?? null;
@@ -241,7 +244,7 @@ export default function OrderSummaryRail({
                 return (
                   <li key={`${item.rxId}-${item.productId}`} className={issue ? `is-${issue.tone}` : undefined}>
                     <div className="rx-order-summary-rail__product">
-                      <MedicineLabel name={item.name} />
+                      <MedicineLabel name={item.name} entry={catalogueEntryFor(item, state.catalogue)} />
                     </div>
                     <div className="rx-order-summary-rail__headline">
                       {editable ? null : <span>{packLabel}</span>}

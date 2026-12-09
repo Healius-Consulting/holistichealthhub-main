@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { splitMedicineLabel } from '../utils/medicineLabel';
+import type { CatalogueItem } from '../context/AppContext';
+import { describeCatalogueMedicine, medicineDetailLine } from '../utils/medicineLabel';
 
 function prefersReducedMotion() {
   return typeof window !== 'undefined' && (
@@ -48,19 +49,37 @@ function PendulumText({ children, className, title }: { children: ReactNode; cla
 }
 
 /**
+ * A medicine as Name, then one muted line: strength and pack size ("THC 27% · CBD <1% · 10 g").
+ * The strength is read out of Curaleaf's name; the pack comes from the catalogue entry when
+ * one is given. The full Curaleaf name is the tooltip.
+ *
  * `static` drops the pendulum. Dense record tables — the patient CRM order lines
  * especially — put a dozen of these on screen at once, and a dozen names sliding
  * back and forth reads as broken rather than helpful. There the name truncates
  * and the full text lives in the tooltip instead.
+ *
+ * `nameOnly` leaves the detail line out, for tables that give strength and pack their own columns.
  */
-export default function MedicineLabel({ name, static: isStatic = false }: { name: string; static?: boolean }) {
-  const { title, strength } = splitMedicineLabel(name);
+export default function MedicineLabel({
+  name,
+  entry,
+  static: isStatic = false,
+  nameOnly = false,
+}: {
+  name: string;
+  entry?: Pick<CatalogueItem, 'packSize' | 'unit' | 'form' | 'type'> | null;
+  static?: boolean;
+  nameOnly?: boolean;
+}) {
+  const described = describeCatalogueMedicine(name, entry);
+  const detail = nameOnly ? '' : medicineDetailLine(described);
+  const tooltip = described.curaleafName || described.name;
   if (isStatic) {
     return (
       <>
-        <strong className="medicine-label__static" title={title}>{title}</strong>
-        {strength ? (
-          <span className="medicine-label__strength medicine-label__static" title={strength}>{strength}</span>
+        <strong className="medicine-label__static" title={tooltip}>{described.name}</strong>
+        {detail ? (
+          <span className="medicine-label__strength medicine-label__static" title={tooltip}>{detail}</span>
         ) : null}
       </>
     );
@@ -68,11 +87,11 @@ export default function MedicineLabel({ name, static: isStatic = false }: { name
   return (
     <>
       <strong>
-        <PendulumText title={title}>{title}</PendulumText>
+        <PendulumText title={tooltip}>{described.name}</PendulumText>
       </strong>
-      {strength ? (
+      {detail ? (
         <span className="medicine-label__strength">
-          <PendulumText title={strength}>{strength}</PendulumText>
+          <PendulumText title={tooltip}>{detail}</PendulumText>
         </span>
       ) : null}
     </>
