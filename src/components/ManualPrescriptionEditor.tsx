@@ -366,7 +366,7 @@ export default function ManualPrescriptionEditor({
                     <span className="manual-rx-medicines__number">{index + 1}</span>
                     <span className="manual-rx-medicines__identity">
                       <small>{catalogueTypeLabels[product?.type ?? 'other']} · Curaleaf pack</small>
-                      <MedicineLabel name={item.name} static />
+                      <MedicineLabel name={item.name} entry={product} static />
                     </span>
                     <span className={`pill ${catalogueStockPillClass(stock)}`}>{catalogueStockLabel(stock)}</span>
                     <button type="button" className="icon-button danger" aria-label={`Remove ${item.name}`} onClick={() => onRemoveItem(item.productId)}><Trash2 size={14} /></button>
@@ -453,7 +453,7 @@ export default function ManualPrescriptionEditor({
                 >
                   <span className="manual-rx-picker__product">
                     <small>{catalogueTypeLabels[product.type]}</small>
-                    <MedicineLabel name={product.name} static />
+                    <MedicineLabel name={product.name} entry={product} static />
                   </span>
                   <span className="manual-rx-picker__meta">
                     <span className="manual-rx-picker__pack">

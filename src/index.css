@@ -9105,11 +9105,11 @@ html.modal-open .page-container{ overflow: hidden; }
 .pricing-brief--readonly .pricing-brief__copy em{ max-width: 760px; font-size: 11px; }
 
 .pricing-table--readonly .pricing-table__head, .pricing-table--readonly .pricing-row{
-  grid-template-columns: minmax(190px, 1.5fr) minmax(84px, .6fr) minmax(90px, .5fr) minmax(72px, .4fr) minmax(84px, .5fr) minmax(118px, .6fr) minmax(100px, .55fr);
+  grid-template-columns: minmax(180px, 1.4fr) minmax(112px, .75fr) minmax(84px, .5fr) minmax(90px, .5fr) minmax(92px, .5fr) minmax(84px, .5fr) minmax(118px, .6fr) minmax(100px, .55fr);
 }
 .pricing-table--readonly .pricing-table__head{ font-size: 11px; letter-spacing: .04em; }
-/* The seven columns' minimum widths stay within what the old six needed, so the table
-   fits wherever it used to. Where it still cannot (a narrow tablet with the navigation
+/* Eight columns: Name, Strength and Pack Size, then stock, SKU and the three prices. Where
+   the table cannot fit (a narrow tablet with the navigation
    pinned), it scrolls sideways instead of clipping, and every row keeps the same full
    width so the columns and row borders stay aligned. Phones stack each row instead
    (max-width: 760px below), so there rows keep to the ledger's width.
@@ -9134,6 +9134,11 @@ html.modal-open .page-container{ overflow: hidden; }
 .pricing-table--readonly:focus-visible{ outline-offset: -3px; }
 .pricing-table--readonly .pricing-table__head, .pricing-table--readonly .pricing-row{ min-width: min-content; }
 .pricing-sku{ color: var(--text-secondary); font-size: 13px; font-variant-numeric: tabular-nums; }
+.pricing-sku small{ color: var(--text-tertiary); font-size: 11px; }
+/* Strength in Curaleaf's words, one house style: "THC 27% · CBD <1%". */
+.pricing-strength{ min-width: 0; overflow: hidden; color: var(--text-primary); font-size: 12px; font-weight: 500; line-height: 1.35; font-variant-numeric: tabular-nums; }
+/* A cell names itself only on a phone, where the column headers are hidden. */
+.pricing-strength .pricing-cell-label{ display: none; }
 
 .pricing-table--readonly .pricing-product > strong{ overflow: hidden; font-size: 13px; white-space: nowrap; }
 
@@ -9179,7 +9184,7 @@ html.modal-open .page-container{ overflow: hidden; }
 
 @media (max-width: 1100px) {
 .pricing-table--readonly .pricing-table__head, .pricing-table--readonly .pricing-row{
-    grid-template-columns: minmax(140px, 1.4fr) minmax(76px, .6fr) minmax(80px, .5fr) minmax(64px, .4fr) minmax(76px, .5fr) minmax(104px, .6fr) minmax(92px, .55fr);
+    grid-template-columns: minmax(140px, 1.3fr) minmax(104px, .7fr) minmax(76px, .5fr) minmax(80px, .5fr) minmax(84px, .5fr) minmax(76px, .5fr) minmax(104px, .6fr) minmax(92px, .55fr);
   }
 .pricing-table--readonly .pricing-table__head > :nth-child(2), .pricing-table--readonly .pricing-row > :nth-child(2){ display: flex; }
 }
@@ -9207,7 +9212,8 @@ html.modal-open .page-container{ overflow: hidden; }
   }
 .pricing-table--readonly .pricing-product{ grid-column: 1 / -1; grid-row: auto; }
 .pricing-table--readonly .pricing-row > :nth-child(2){ display: flex; }
-.pricing-table--readonly .pricing-pack, .pricing-table--readonly .pricing-stock, .pricing-table--readonly .pricing-sku, .pricing-table--readonly .pricing-patient-price, .pricing-table--readonly .pricing-your-price, .pricing-table--readonly .pricing-cost{ grid-column: auto; grid-row: auto; }
+.pricing-table--readonly .pricing-strength .pricing-cell-label{ display: block; margin-bottom: 2px; color: var(--text-tertiary); font-size: 11px; font-weight: 400; }
+.pricing-table--readonly .pricing-strength, .pricing-table--readonly .pricing-pack, .pricing-table--readonly .pricing-stock, .pricing-table--readonly .pricing-sku, .pricing-table--readonly .pricing-patient-price, .pricing-table--readonly .pricing-your-price, .pricing-table--readonly .pricing-cost{ grid-column: auto; grid-row: auto; }
 .pricing-table--readonly .pricing-cost{ display: block; }
 .pricing-table--readonly .pricing-your-price .pricing-your-price__label{ display: block; margin-bottom: 2px; }
 .pricing-table--readonly .pricing-product > strong{ overflow: hidden; font-size: 13px; white-space: nowrap; }
@@ -9230,6 +9236,9 @@ html.modal-open .page-container{ overflow: hidden; }
 .toast{ max-height: min(34vh, 240px); overflow-y: auto; padding: 12px 13px; font-size: 12px; }
 .mobile-bottom-nav > button{ font-size: 10px; }
 }
+
+/* Older rules make a row's second cell a flex row; Strength is text with a phone-only label above it. */
+.pricing-table--readonly .pricing-row > .pricing-strength{ display: block; }
 
 @media (max-width: 420px) {
 .pricing-position{ grid-template-columns: 1fr; }
@@ -22934,7 +22943,7 @@ html[data-theme='dark'] .wpa-optional.wpa-optional{ color: #c5d4cc; background: 
 .order-task__list ul{ display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elevated); }
 .order-task__list li{ display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 12px 14px; color: var(--text-primary); font-size: 14px; font-weight: 600; }
 .order-task__list li + li{ border-top: 1px solid var(--border); }
-.order-task__list li strong{ flex: 0 0 auto; font-size: 16px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.order-task__list li > strong{ flex: 0 0 auto; font-size: 16px; font-weight: 750; font-variant-numeric: tabular-nums; }
 /* Goods-in check: what to look at, then each medicine once with its packs in this parcel. */
 .parcel-check__checks{ display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 0; padding: 0; list-style: none; }
 .parcel-check__checks li{ display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg-elevated); color: var(--text-secondary); font-size: 13px; font-weight: 550; }
@@ -22947,8 +22956,12 @@ html[data-theme='dark'] .wpa-optional.wpa-optional{ color: #c5d4cc; background: 
 .parcel-check__lines > li + li{ border-top: 1px solid var(--border); }
 .parcel-check__name{ display: grid; gap: 2px; min-width: 0; }
 .parcel-check__name small{ color: var(--text-secondary); font-size: 12.5px; font-weight: 500; }
-.parcel-check__lines strong{ flex: 0 0 auto; font-size: 16px; font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.parcel-check__lines strong.is-none{ color: var(--text-tertiary); font-size: 14px; font-weight: 600; }
+/* A medicine in an order list: its name, then "THC 27% · CBD <1% · 10 g" in a quieter line. */
+.medicine-name{ display: grid; gap: 2px; min-width: 0; }
+.medicine-name > strong{ overflow: hidden; color: var(--text-primary); font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.medicine-name > .medicine-label__strength{ margin-top: 0; font-size: 12.5px; }
+.parcel-check__lines li > strong{ flex: 0 0 auto; font-size: 16px; font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.parcel-check__lines li > strong.is-none{ color: var(--text-tertiary); font-size: 14px; font-weight: 600; }
 .order-task__later-note{ margin: 0; color: var(--text-secondary); font-size: 13px; }
 .order-task__aside{ margin: 0; padding: 12px 14px; border-left: 3px solid var(--border-strong, var(--border)); color: var(--text-secondary); font-size: 13px; line-height: 1.45; }
 .order-task__changes{ display: grid; margin: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elevated); }

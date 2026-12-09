@@ -47,7 +47,9 @@ import {
 } from '../context/AppContext';
 import { useModalFocus } from '../accessibility/useModalFocus';
 import { isLocalPortalPreview } from '../dev/localPortalPreview';
-import { medicineFacts } from '../utils/medicineFacts';
+import MedicineLabel from '../components/MedicineLabel';
+import { catalogueEntryFor, medicineFacts } from '../utils/medicineFacts';
+import { skusForCatalogueItem, useCuraleafProductList } from '../utils/curaleafProductList';
 import { isOpenPharmacyWorkspace } from '../training/workspace';
 import { ApiRequestError, confirmPortalOrderRefund, confirmPrescriptionRefund, createPortalOrderRefund, getPrescriptionFileDownloadUrl, handoutPortalOrder, placePrescriptionManually, recordPortalGoodsReceipt, recordPortalManualPayment, requestPortalOrderCancellation, resolvePortalQuoteReview, resendWorldpayPaymentLink } from '../shared/api';
 import { PrescriptionRefundDialog } from './orders/PrescriptionRefundDialog';
@@ -2223,9 +2225,11 @@ function PackList({ id, heading, lines, items }: { id: string; heading: string; 
 
 /** One medicine in a list, with its facts card. */
 function MedicineLine({ name, packs, item }: { name: string; packs: string; item?: LineItem }) {
+  const { state } = useApp();
   return (
     <MedicineFacts element="li" name={name} item={item}>
-      <span>{name}</span><strong>{packs}</strong>
+      <span className="medicine-name"><MedicineLabel name={name} entry={catalogueEntryFor(item, state.catalogue)} static /></span>
+      <strong>{packs}</strong>
     </MedicineFacts>
   );
 }
@@ -2277,7 +2281,9 @@ function MedicineFacts({ element: Tag = 'span', name, item, children }: { elemen
       window.removeEventListener('blur', close);
     };
   }, [open]);
-  const facts = medicineFacts(item, state.catalogue);
+  const productList = useCuraleafProductList(Boolean(item));
+  const entry = catalogueEntryFor(item, state.catalogue);
+  const facts = medicineFacts(item, state.catalogue, entry ? skusForCatalogueItem(entry, productList) : []);
   if (!facts.length) return <Tag>{children}</Tag>;
   return (
     <Tag
@@ -2391,6 +2397,7 @@ function ParcelTask({ prescription, parcel, now, overdue, busy, nameFor, onAccep
   /** False when a handover is the main task and this parcel is the second card. */
   primary?: boolean;
 }) {
+  const { state } = useApp();
   const later = parcel.stillToCome.reduce((sum, line) => sum + line.packs, 0);
   const confirmStep = useConfirmStep();
   return (
@@ -2436,7 +2443,13 @@ function ParcelTask({ prescription, parcel, now, overdue, busy, nameFor, onAccep
             return (
               <MedicineFacts key={row.productId} element="li" name={name} item={prescription.items.find(item => item.productId === row.productId)}>
                 <span className="parcel-check__name">
-                  {name}
+                  <span className="medicine-name">
+                    <MedicineLabel
+                      name={name}
+                      entry={catalogueEntryFor(prescription.items.find(item => item.productId === row.productId), state.catalogue)}
+                      static
+                    />
+                  </span>
                   {row.toFollow ? <small>{packLabel(row.toFollow)} to follow</small> : null}
                 </span>
                 <strong className={row.inParcel ? undefined : 'is-none'}>

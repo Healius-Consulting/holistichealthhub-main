@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { PATIENT_PRICE_LABEL, WHOLESALE_LABEL, formatMargin, money, type LineItem } from '../context/AppContext';
+import { PATIENT_PRICE_LABEL, WHOLESALE_LABEL, formatMargin, money, useApp, type LineItem } from '../context/AppContext';
+import { catalogueEntryFor } from '../utils/medicineFacts';
 import MedicineLabel from './MedicineLabel';
 import PriceVsRrp from './PriceVsRrp';
 
@@ -15,7 +16,8 @@ export default function OrderLinesTable({ lines, id, labelledBy, className, rend
   className?: string;
   /** Wraps the medicine name, for example to add its facts card. */
   renderName?: (item: LineItem, label: ReactNode) => ReactNode;
-}) {
+}) {  const { state } = useApp();
+
   return (
     <table className={`patient-order-lines${className ? ` ${className}` : ''}`} id={id} aria-labelledby={labelledBy}>
       <thead>
@@ -34,7 +36,7 @@ export default function OrderLinesTable({ lines, id, labelledBy, className, rend
           // Wholesale is quote-derived; when it is missing the margin is unknown, and an
           // unknown margin is shown as unknown.
           const costKnown = typeof item.cost === 'number' && item.cost > 0;
-          const label = <MedicineLabel name={item.name} static />;
+          const label = <MedicineLabel name={item.name} entry={catalogueEntryFor(item, state.catalogue)} static />;
           return (
             <tr key={`${item.productId}-${index}`}>
               <th scope="row">{renderName ? renderName(item, label) : label}</th>

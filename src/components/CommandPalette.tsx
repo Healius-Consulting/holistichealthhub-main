@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Building2, CircleUserRound, FilePlus, Home, LifeBuoy, Package, ReceiptText, Search, Settings, Tags, UserSearch, Users, X } from 'lucide-react';
 import { useApp, type Screen } from '../context/AppContext';
 import { OPEN_COMMAND_PALETTE_EVENT } from './commandPaletteEvents';
+import { describeCatalogueMedicine, medicineDetailLine } from '../utils/medicineLabel';
 
 export interface CommandDefinition {
   label: string;
@@ -89,10 +90,11 @@ export default function CommandPalette({ commands: suppliedCommands, contextLabe
         };
       });
     const catalogueCommands = state.catalogue
-      .filter(product => `${product.name} ${product.type} ${product.unit ?? ''}`.toLowerCase().includes(needle))
-      .map((product): CommandDefinition => ({
-        label: product.name,
-        detail: `${product.packSize ?? '—'} ${product.unit ?? 'units'} · Curaleaf catalogue`,
+      .map(product => ({ product, described: describeCatalogueMedicine(product.name, product) }))
+      .filter(({ product, described }) => `${product.name} ${product.type} ${described.strength ?? ''} ${described.pack ?? ''}`.toLowerCase().includes(needle))
+      .map(({ product, described }): CommandDefinition => ({
+        label: described.name,
+        detail: [medicineDetailLine(described), 'Curaleaf catalogue'].filter(Boolean).join(' · '),
         keywords: `${product.type} product medicine`,
         group: 'Catalogue',
         searchOnly: true,

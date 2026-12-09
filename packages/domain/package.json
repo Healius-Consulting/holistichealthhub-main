@@ -31,6 +31,14 @@
     "./key-contacts": {
       "types": "./key-contacts.d.ts",
       "default": "./key-contacts.js"
+    },
+    "./curaleaf-medicine": {
+      "types": "./curaleaf-medicine.d.ts",
+      "default": "./curaleaf-medicine.js"
+    },
+    "./curaleaf-product-list": {
+      "types": "./curaleaf-product-list.d.ts",
+      "default": "./curaleaf-product-list.js"
     }
   }
 }
