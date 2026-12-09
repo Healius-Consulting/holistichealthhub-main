@@ -8680,9 +8680,6 @@ html.modal-open .page-container{ overflow: hidden; }
 }
 .patient-order-lines tbody tr:last-child :is(th, td){ border-bottom: 0; }
 .patient-order-lines__margin{ color: var(--text-primary); font-weight: 700; }
-/* Shared margin tone vocabulary — healthy from MARGIN_HEALTHY_PCT up, warn below. */
-.patient-order-lines__margin.is-good{ color: var(--color-success); }
-.patient-order-lines__margin.is-warn{ color: var(--color-warning); }
 /* The medicine label styles itself as a block chip elsewhere; in a table cell it is
    just the row's name, so it sits inline and lets the row set the rhythm. */
 .patient-order-lines .pendulum-text{ display: inline; background: none; padding: 0; }
@@ -17471,12 +17468,6 @@ table.order-crm-record__lines{ overflow: visible !important; }
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.order-fulfilment-item-card__margin.is-good{
-  color: var(--color-success);
-}
-.order-fulfilment-item-card__margin.is-warn{
-  color: var(--color-warning);
-}
 .order-fulfilment-item-card__body{
   display: grid;
   gap: 10px;
@@ -17522,12 +17513,6 @@ table.order-crm-record__lines{ overflow: visible !important; }
 }
 .order-fulfilment-item-card__metric--margin{
   color: var(--color-success);
-}
-.order-fulfilment-item-card__metric--margin.is-good{
-  color: var(--color-success);
-}
-.order-fulfilment-item-card__metric--margin.is-warn{
-  color: var(--color-warning);
 }
 .order-fulfilment-item-card__metric--margin strong{
   color: inherit;
@@ -21366,36 +21351,17 @@ html[data-reduced-motion='true'] .rx-guided-active-indicator{ animation: none; }
   white-space: normal;
   font-variant-numeric: tabular-nums;
 }
-.price-vs-rrp__gap{ padding: 0 4px; border-radius: 4px; font-weight: 650; white-space: nowrap; }
+/* Neutral either way: above or below RRP is the pharmacy's call, so no colour suggests one. */
+.price-vs-rrp__gap{ padding: 0 4px; border-radius: 4px; font-weight: 650; white-space: nowrap; color: var(--text-primary); background: var(--bg-elevated); }
 /* The payment list's Price column sits beside a wide Item column, so off a phone the note
    keeps to one line rather than dropping its gap below. */
 @media (min-width: 761px){ .order-breakdown .price-vs-rrp{ white-space: nowrap; } }
-.price-vs-rrp--above .price-vs-rrp__gap{
-  color: color-mix(in srgb, var(--color-success) 70%, var(--text-primary));
-  background: color-mix(in srgb, var(--color-success) 10%, transparent);
-}
-.price-vs-rrp--below .price-vs-rrp__gap{
-  color: color-mix(in srgb, var(--color-warning-text) 70%, var(--text-primary));
-  background: color-mix(in srgb, var(--color-warning) 10%, transparent);
-}
-.rx-order-summary-rail__margin dd.is-amber,
-.rx-order-summary-rail__economics dd.is-amber{ color: var(--color-warning); }
-.rx-order-summary-rail__margin dd.is-muted,
-.rx-order-summary-rail__economics dd.is-muted{ color: var(--text-tertiary); }
 .rx-mobile-summary{ display: none; }
 @media (max-width: 480px){
   .rx-mobile-summary{ display: block; margin: 0 0 12px; }
   .rx-mobile-summary summary{ min-height: 44px; cursor: pointer; }
   .rx-mobile-summary li{ display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; }
 }
-.rx-order-summary-rail__margin dd.is-good{
-  color: var(--tenant-primary-strong);
-}
-
-.rx-order-summary-rail__margin dd.is-warn{
-  color: #a56208;
-}
-
 .rx-order-summary-rail__alert{
   display: flex;
   align-items: flex-start;
@@ -23238,3 +23204,11 @@ html[data-theme='dark'] .wpa-optional.wpa-optional{ color: #c5d4cc; background: 
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
+
+/* Pricing is the pharmacy's call: a neutral note, never a colour, when profit is more
+   than 100% of the wholesale cost. */
+.rx-line-price__margin-note{ margin: 4px 0 0; color: var(--text-secondary); font-size: 12px; }
+
+/* A statement to tick before Continue works in a confirm dialog. */
+.confirm-dialog__acknowledge{ display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elevated); color: var(--text-primary); font-size: 14px; line-height: 1.4; cursor: pointer; }
+.confirm-dialog__acknowledge input{ flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--tenant-primary); cursor: pointer; }

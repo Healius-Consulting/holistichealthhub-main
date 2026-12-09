@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { PATIENT_PRICE_LABEL, WHOLESALE_LABEL, formatMargin, marginPercent, marginToneClass, money, type LineItem } from '../context/AppContext';
+import { PATIENT_PRICE_LABEL, WHOLESALE_LABEL, formatMargin, money, type LineItem } from '../context/AppContext';
 import MedicineLabel from './MedicineLabel';
 import PriceVsRrp from './PriceVsRrp';
 
@@ -45,7 +45,7 @@ export default function OrderLinesTable({ lines, id, labelledBy, className, rend
                 <PriceVsRrp price={patientTotal} rrp={item.suggestedRetail != null ? item.suggestedRetail * quantity : null} />
               </td>
               <td>{costKnown ? money(item.cost! * quantity) : '—'}</td>
-              <td className={`patient-order-lines__margin ${costKnown ? marginToneClass(marginPercent(patientTotal - item.cost! * quantity, patientTotal)) : ''}`.trimEnd()}>
+              <td className="patient-order-lines__margin">
                 {costKnown
                   ? formatMargin(patientTotal - item.cost! * quantity, patientTotal)
                   : <span className="patient-order-lines__unknown">Awaiting Quote</span>}

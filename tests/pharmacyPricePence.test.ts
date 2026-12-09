@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { linePriceError, pharmacyPricePence, quotedDraftLineRetail, type PharmacyPriceOrder } from '../src/utils/commercial.ts';
+import { pharmacyPricePence, quotedDraftLineRetail, type PharmacyPriceOrder } from '../src/utils/commercial.ts';
 import { draftCopyOfOrder } from '../src/utils/orderDraftCopy.ts';
 import { hydrateSandboxWorkspace, TRAINING_PRODUCT } from '../src/training/sandboxPack.ts';
 import type { PatientOrder } from '../src/context/AppContext.tsx';
@@ -97,7 +97,7 @@ test('a paid replacement is skipped: the server priced it at the quote, not the 
   assert.equal(pharmacyPricePence([source, unpaidRedo], ORG, PRODUCT), 8_500);
 });
 
-// Beach Wedding: RRP £85, wholesale £68 (the 35% margin cap is then £104.61).
+// Beach Wedding: RRP £85, wholesale £68.
 const QUOTE = { patientPrice: 85, wholesalePrice: 68 };
 const draftLine = { productId: PRODUCT, retail: 0 };
 const draft = (redoContext?: { isPaidRedo?: boolean }) => ({ id: 99, organisationId: ORG, ...(redoContext ? { redoContext } : {}) });
@@ -120,18 +120,19 @@ test('a paid replacement draft takes the quote price, whatever the pharmacy char
   assert.equal(quotedDraftLineRetail(orders, draft({ isPaidRedo: true }), { ...draftLine, retail: 95 }, QUOTE), 85);
   // The server ignores staff prices on a replacement too.
   assert.equal(quotedDraftLineRetail(orders, draft({ isPaidRedo: true }), { ...draftLine, retail: 95, priceOverridden: true }, QUOTE), 85);
-  // And it does not pull the quote into the margin band: it charges the quote as it is.
+  // It charges the quote as it is.
   assert.equal(quotedDraftLineRetail([], draft({ isPaidRedo: true }), draftLine, { patientPrice: 120, wholesalePrice: 68 }), 120);
   // A replacement that is not carrying a payment is priced like any new order.
   assert.equal(quotedDraftLineRetail(orders, draft({ isPaidRedo: false }), draftLine, QUOTE), 95);
 });
 
-test('a kept price is pulled into the new quote\'s band, as a typed one is', () => {
-  // Cap on £68 wholesale is £104.61; the floor is the wholesale itself.
-  assert.equal(quotedDraftLineRetail([], draft(), { ...draftLine, retail: 120, priceOverridden: true }, QUOTE), 104.61);
-  assert.equal(quotedDraftLineRetail([], draft(), { ...draftLine, retail: 60, priceOverridden: true }, QUOTE), 68);
-  // Wholesale drops 1p after a line was priced at the cap: the kept price follows the new cap.
-  assert.equal(quotedDraftLineRetail([], draft(), { ...draftLine, retail: 104.61, priceOverridden: true }, { patientPrice: 85, wholesalePrice: 67.99 }), 104.6);
+test('a kept price stays as set, above or below Curaleaf\'s numbers', () => {
+  // Pharmacies set their own prices (client, 9 Dec 2026): no margin cap, no wholesale floor.
+  assert.equal(quotedDraftLineRetail([], draft(), { ...draftLine, retail: 160, priceOverridden: true }, QUOTE), 160);
+  assert.equal(quotedDraftLineRetail([], draft(), { ...draftLine, retail: 60, priceOverridden: true }, QUOTE), 60);
+  // A saved price above the old cap carries into the next order unchanged.
+  const orders = [order({ id: 1, date: '2026-11-01T10:00:00Z', retail: 150 })];
+  assert.equal(quotedDraftLineRetail(orders, draft(), draftLine, QUOTE), 150);
 });
 
 const SANDBOX_ORG = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -142,13 +143,14 @@ test('in training, the catalogue\'s Your Price shows the demo order priced above
   assert.equal(pharmacyPricePence(sandbox.orders, SANDBOX_ORG, TRAINING_PRODUCT.id), (TRAINING_PRODUCT.retail + 5) * 100);
 });
 
-test('Cancel and redraft of SBX-101 comes back within the wholesale-to-35% band', () => {
+test('Cancel and redraft of SBX-101 keeps the price it was sent at', () => {
   const source = sandbox.orders.find(item => item.id === 101) as PatientOrder;
   const blank = { ...source, id: 999, prescriptions: [], payment: { ...source.payment, status: 'none' } } as PatientOrder;
   const redraft = draftCopyOfOrder(source, blank, 1);
   const quote = { patientPrice: TRAINING_PRODUCT.retail, wholesalePrice: TRAINING_PRODUCT.cost };
+  const sourceLines = source.prescriptions.flatMap(rx => rx.items);
   for (const line of redraft.prescriptions.flatMap(rx => rx.items)) {
-    const retail = quotedDraftLineRetail(sandbox.orders, redraft, line, quote);
-    assert.equal(linePriceError(Math.round(retail * 100), Math.round(quote.wholesalePrice * 100)), null, `${line.productId} at £${retail}`);
+    const sent = sourceLines.find(item => item.productId === line.productId)!;
+    assert.equal(quotedDraftLineRetail(sandbox.orders, redraft, line, quote), sent.retail, `${line.productId}`);
   }
 });

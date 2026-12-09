@@ -216,6 +216,8 @@ const createOrderInputSchema = z.object({
   })).default([]),
   dispensingFeePence: z.number().int().nonnegative().default(0),
   discountPence: z.number().int().nonnegative().optional(),
+  // The tick in the submit confirm: staff accept that these prices are fixed once sent.
+  pricesConfirmed: z.boolean().optional(),
   pharmacyDeliveryPence: pharmacyDeliveryPenceSchema.default(0),
   medicineTotalPence: z.number().int().nonnegative().optional(),
   deliveryPence: z.number().int().nonnegative().optional(),
@@ -622,6 +624,7 @@ export function createPortalOrderRouter(): Router {
         taxPence,
         totalPence,
         pricingPolicyVersion: CURRENT_PRICING_POLICY_VERSION,
+        ...(input.pricesConfirmed ? { priceConfirmation: { confirmedAt: new Date().toISOString(), staffUid: scope.uid } } : {}),
       }, authoritativeLineItems);
       if (replacement) {
         quoteSnapshot = {

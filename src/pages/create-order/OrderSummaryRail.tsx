@@ -7,11 +7,10 @@ import {
   lineContribution,
   lineCost,
   lineRevenue,
-  marginPercent,
   money,
   type CRMPatient,
 } from '../../context/AppContext';
-import { basketMarginTone, clampPatientPricePence, formatGlanceMargin, linePriceError, nudgePatientPricePence, parsePatientPricePence } from '../../utils/commercial';
+import { clampPatientPricePence, formatGlanceMargin, marginSeemsHigh, nudgePatientPricePence, parsePatientPricePence } from '../../utils/commercial';
 import { PATIENT_TOTAL_LABEL, WHOLESALE_COST_LABEL } from '../../utils/pricing';
 import type { WizardProgress, WizardStep } from './types';
 import { WIZARD_STEP_LABELS } from './types';
@@ -57,28 +56,23 @@ const STEP_ICONS = {
   4: Banknote,
 } as const;
 
-function nudgedPatientPrice(retail: number, deltaPounds: number, wholesale: number | null) {
+function nudgedPatientPrice(retail: number, deltaPounds: number) {
   const currentPence = Math.round(retail * 100);
-  const wholesalePence = wholesale == null ? 0 : Math.round(wholesale * 100);
-  const nextPence = nudgePatientPricePence(currentPence, deltaPounds, wholesalePence);
+  const nextPence = nudgePatientPricePence(currentPence, deltaPounds);
   return {
     pounds: nextPence / 100,
-    reason: nextPence === currentPence ? linePriceError(currentPence + deltaPounds * 100, wholesalePence) : null,
+    reason: nextPence === currentPence ? 'The price can’t go below £1.00 with this button.' : null,
   };
 }
 
 /**
- * The patient price as a typed field. Enter or leaving the field commits it; a
- * number outside the band snaps to the wholesale floor or the 35% margin cap and
- * says so. Escape, or anything that is not a number, keeps the current price.
+ * The patient price as a typed field. Enter or leaving the field commits it. The
+ * pharmacy sets its own price: anything from 1p is kept as typed. Escape, or
+ * anything that is not a number, keeps the current price.
  */
 function LinePriceField({ item, onCommit }: { item: BasketItem; onCommit: (pounds: number) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
-  // The note stays only while the price is still the one it snapped to.
-  const [snap, setSnap] = useState<{ pence: number; note: string } | null>(null);
   const cancelled = useRef(false);
-  const noteId = `rx-line-price-note-${item.rxId}-${item.productId}`;
-  const snapNote = snap && snap.pence === Math.round(item.retail * 100) ? snap.note : null;
 
   const commit = () => {
     const typed = draft;
@@ -92,10 +86,7 @@ function LinePriceField({ item, onCommit }: { item: BasketItem; onCommit: (pound
     const typedPence = parsePatientPricePence(typed);
     if (typedPence == null) return;
     const currentPence = Math.round(item.retail * 100);
-    const nextPence = item.cost == null ? Math.max(0, typedPence) : clampPatientPricePence(typedPence, Math.round(item.cost * 100));
-    if (nextPence > typedPence) setSnap({ pence: nextPence, note: `Raised to ${money(nextPence / 100)}, the wholesale cost.` });
-    else if (nextPence < typedPence) setSnap({ pence: nextPence, note: `Lowered to ${money(nextPence / 100)}, the 35% margin limit.` });
-    else setSnap(null);
+    const nextPence = clampPatientPricePence(typedPence);
     if (nextPence !== currentPence) onCommit(nextPence / 100);
   };
 
@@ -118,7 +109,6 @@ function LinePriceField({ item, onCommit }: { item: BasketItem; onCommit: (pound
           autoComplete="off"
           spellCheck={false}
           value={draft ?? item.retail.toFixed(2)}
-          aria-describedby={snapNote ? noteId : undefined}
           onFocus={event => {
             cancelled.current = false;
             setDraft(item.retail.toFixed(2));
@@ -134,7 +124,6 @@ function LinePriceField({ item, onCommit }: { item: BasketItem; onCommit: (pound
           onKeyDown={onKeyDown}
         />
       </label>
-      {snapNote ? <p className="rx-line-price__note" id={noteId} role="status">{snapNote}</p> : null}
     </>
   );
 }
@@ -261,7 +250,7 @@ export default function OrderSummaryRail({
                       ) : (
                         <div className="rx-line-price-nudges" role="group" aria-label={`Adjust patient price for ${item.name}`}>
                           {(() => {
-                            const nudge = nudgedPatientPrice(item.retail, -1, item.cost);
+                            const nudge = nudgedPatientPrice(item.retail, -1);
                             const label = `Decrease patient price for ${item.name} by £1`;
                             return (
                               <button type="button" className="rx-line-price-nudge" aria-label={label} title={nudge.reason ?? label} disabled={nudge.reason != null} onClick={() => onSetLinePrice(item.rxId, item.productId, nudge.pounds)}><Minus size={14} aria-hidden="true" /></button>
@@ -269,7 +258,7 @@ export default function OrderSummaryRail({
                           })()}
                           <LinePriceField item={item} onCommit={pounds => onSetLinePrice(item.rxId, item.productId, pounds)} />
                           {(() => {
-                            const nudge = nudgedPatientPrice(item.retail, 1, item.cost);
+                            const nudge = nudgedPatientPrice(item.retail, 1);
                             const label = `Increase patient price for ${item.name} by £1`;
                             return (
                               <button type="button" className="rx-line-price-nudge" aria-label={label} title={nudge.reason ?? label} disabled={nudge.reason != null} onClick={() => onSetLinePrice(item.rxId, item.productId, nudge.pounds)}><Plus size={14} aria-hidden="true" /></button>
@@ -283,11 +272,10 @@ export default function OrderSummaryRail({
                       if (rrp == null) return null;
                       return <p className="rx-line-price__rrp">RRP {money(rrp)}</p>;
                     })()}
-                    {(() => {
-                      if (item.cost == null) return null;
-                      const message = linePriceError(Math.round(item.retail * 100), Math.round(item.cost * 100));
-                      return message ? <p className="rx-order-summary-rail__issue" role="alert">{message}</p> : null;
-                    })()}
+                    {/* A warning only, with no figure to aim for: the price is the pharmacy's call. */}
+                    {item.cost != null && marginSeemsHigh(Math.round(item.retail * 100), Math.round(item.cost * 100)) ? (
+                      <p className="rx-line-price__margin-note" role="status">Your margin seems quite high.</p>
+                    ) : null}
                     {issue ? (
                       <p className="rx-order-summary-rail__issue">
                         <AlertTriangle size={12} aria-hidden="true" />
@@ -301,7 +289,7 @@ export default function OrderSummaryRail({
                       </div>
                       <div>
                         <dt>Margin</dt>
-                        <dd className={basketMarginTone(marginPercent(lineContribution(item), lineRevenue(item)))}>{quotedPatientTotals && lineContribution(item) != null ? formatGlanceMargin(lineContribution(item) ?? 0, lineRevenue(item)) : 'Pending'}</dd>
+                        <dd>{quotedPatientTotals && lineContribution(item) != null ? formatGlanceMargin(lineContribution(item) ?? 0, lineRevenue(item)) : 'Pending'}</dd>
                       </div>
                     </dl>
                     {editable ? (
@@ -343,7 +331,7 @@ export default function OrderSummaryRail({
               </div>
               <div className="rx-order-summary-rail__margin">
                 <dt>Gross Profit</dt>
-                <dd className={basketMarginTone(marginPercent(grossMargin, medicineAfterDiscount ?? 0))}>
+                <dd>
                   {grossMargin == null || medicineAfterDiscount == null ? 'Pending' : formatGlanceMargin(grossMargin, medicineAfterDiscount)}
                 </dd>
               </div>

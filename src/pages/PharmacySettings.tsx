@@ -743,7 +743,7 @@ export default function PharmacySettings({ initialSection }: { initialSection?: 
                 {row('Customer ID', curaleafStatus?.customerId ?? '', curaleafStatus?.customerId ? undefined : 'Assigned by HHH once Curaleaf approve the account')}
                 {row('Estate', curaleafStatus ? curaleafCatalogueEstateLabel(curaleafStatus.environment) : 'Not yet checked')}
               </dl>
-              <p className="pharmacy-details__note">Curaleaf sets the wholesale cost and the recommended patient price. You can edit each line’s patient price, up to RRP + 10%, and add Pharmacy Delivery if it is on, while building an order.</p>
+              <p className="pharmacy-details__note">Curaleaf sets the wholesale cost and the recommended patient price. You set each line’s patient price, and add Pharmacy Delivery if it is on, while building an order.</p>
               <button type="button" className="pharmacy-details__link" onClick={() => dispatch({ type: 'SET_SCREEN', screen: 'formulary' })}>Open Curaleaf Catalogue</button>
             </section>
         </div>
