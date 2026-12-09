@@ -11,6 +11,7 @@ import {
   type CuraleafShipmentLike,
 } from '../../application/orders/curaleaf-fulfilment.js';
 import { parseQuote, type ParsedQuote, type ParsedQuoteItem } from '../../application/orders/quote-review.js';
+import { CURRENT_PRICING_POLICY_VERSION, quotePricingPolicy } from '../../application/orders/quote-gate.js';
 import { curaleafRequiresSupplierCancel, supplierCancellationAlreadyConfirmed } from '../../application/integrations/curaleaf-events.js';
 import { organisationAddressSummary } from '../../repositories/ports/directory.port.js';
 import type { OrderDraftRecord, OrderRecord } from '../../repositories/ports/order.port.js';
@@ -531,6 +532,7 @@ export function toPortalOrder(order: PortalOrderSource) {
     : (snapshot?.pricingQuote || snapshot?.quote || null);
   const rawPrescriptions = snapshot?.prescriptions || [];
   const multiRx = Array.isArray(rawPrescriptions) && rawPrescriptions.length > 1;
+  const chargesOwnLinePrices = quotePricingPolicy(snapshot).version >= CURRENT_PRICING_POLICY_VERSION;
 
   const lineItemsWithOwnership: PortalMappedLine[] = Array.isArray(rawLines) && rawLines.length > 0 ? rawLines.map((item: any): PortalMappedLine => {
     const packId = String(item.packId || item.productId || item.id || '');
@@ -549,9 +551,11 @@ export function toPortalOrder(order: PortalOrderSource) {
       item.patientPackPricePence ||
       0,
     );
+    // An order priced under the current policy charges the price saved on its line (the
+    // pharmacy's own, which may differ from Curaleaf's), so that price comes first; the
+    // quote's suggested price stays in pricingQuote. Older orders keep the quote first.
     const unitPricePence = Number(
-      quotedPatientPence ||
-      snapshotPatientPence ||
+      (chargesOwnLinePrices ? snapshotPatientPence || quotedPatientPence : quotedPatientPence || snapshotPatientPence) ||
       (rawTotal && rawLines.length === 1 && itemQty > 0 ? Math.round(rawTotal / itemQty) : 0),
     );
     const wholesalePackPricePence = lineWholesalePence(item, quote);
@@ -859,6 +863,9 @@ export function toPortalOrder(order: PortalOrderSource) {
     purchaseOrderState: null,
     ...(waitingSla ? { waitingSla } : {}),
   } : undefined;
+  // Saved at order creation; the medicine lines carry their full price, so the screen
+  // needs the discount to make them add up to the total.
+  const storedDiscountPence = Number(snapshot.orderDiscountPence);
 
   return {
     id: order.id,
@@ -870,6 +877,7 @@ export function toPortalOrder(order: PortalOrderSource) {
     prescriptionFlow,
     pricingQuote: pricingQuote ?? undefined,
     medicineTotalPence: Number(order.medicineTotalPence),
+    orderDiscountPence: Number.isFinite(storedDiscountPence) && storedDiscountPence > 0 ? Math.round(storedDiscountPence) : 0,
     dispensingFeePence: Number(order.dispensingFeePence),
     pharmacyDeliveryPence: Number(order.pharmacyDeliveryPence),
     deliveryPence: Number(order.deliveryPence),

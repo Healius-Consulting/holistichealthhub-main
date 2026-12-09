@@ -1,4 +1,16 @@
-import type { PatientOrder, Prescription } from '../context/AppContext';
+import type { LineItem, PatientOrder, Prescription } from '../context/AppContext';
+
+/**
+ * A medicine copied onto a replacement draft. Curaleaf's suggested price is dropped, as
+ * the new quote supplies the current one. A paid replacement is charged at Curaleaf's
+ * quote, never the pharmacy's own price, so it starts from that suggested price and
+ * carries no staff price; any other replacement keeps the line as it was.
+ */
+export function replacementLineCopy(item: LineItem, paidReplacement: boolean): LineItem {
+  const { suggestedRetail, priceOverridden, ...line } = item;
+  if (paidReplacement) return { ...line, retail: suggestedRetail ?? line.retail };
+  return priceOverridden ? { ...line, priceOverridden } : line;
+}
 
 /**
  * Cancel and redraft. The pharmacy can cancel only while an order awaits payment, and
@@ -38,7 +50,10 @@ function draftCopyOfPrescription(source: Prescription, id: number): Prescription
     copyFileName: source.fileId || source.copyFileName ? (source.copyFileName ?? 'Prescription copy on file') : null,
     fileId: source.fileId ?? null,
     deliveryAddress: source.deliveryAddress ?? null,
-    items: source.items.map(item => ({ ...item })),
+    // The price on the cancelled order was entered like everything else, so it is kept
+    // as the pharmacy's choice: a later quote updates cost but leaves it. Curaleaf's
+    // suggested price is dropped, as the new quote supplies the current one.
+    items: source.items.map(({ suggestedRetail: _suggestedRetail, ...item }) => ({ ...item, ...(item.retail > 0 ? { priceOverridden: true } : {}) })),
     placed: false,
     purchaseOrderId: null,
     status: 'draft',

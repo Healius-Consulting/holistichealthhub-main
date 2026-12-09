@@ -9030,9 +9030,34 @@ html.modal-open .page-container{ overflow: hidden; }
 .pricing-brief--readonly .pricing-brief__copy em{ max-width: 760px; font-size: 11px; }
 
 .pricing-table--readonly .pricing-table__head, .pricing-table--readonly .pricing-row{
-  grid-template-columns: minmax(240px, 1.5fr) minmax(110px, .6fr) minmax(110px, .5fr) minmax(88px, .4fr) minmax(120px, .55fr) minmax(130px, .6fr);
+  grid-template-columns: minmax(190px, 1.5fr) minmax(84px, .6fr) minmax(90px, .5fr) minmax(72px, .4fr) minmax(84px, .5fr) minmax(118px, .6fr) minmax(100px, .55fr);
 }
 .pricing-table--readonly .pricing-table__head{ font-size: 11px; letter-spacing: .04em; }
+/* The seven columns' minimum widths stay within what the old six needed, so the table
+   fits wherever it used to. Where it still cannot (a narrow tablet with the navigation
+   pinned), it scrolls sideways instead of clipping, and every row keeps the same full
+   width so the columns and row borders stay aligned. Phones stack each row instead
+   (max-width: 760px below), so there rows keep to the ledger's width.
+   overflow-y is hidden so the rows' entrance slide never adds a vertical scrollbar. The
+   thin scrollbar shows whenever the table overflows, not only on hover: a classic
+   scrollbar takes layout height, so a hover-only one would move the pagination below. */
+.pricing-table--readonly{
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin !important;
+  scrollbar-color: color-mix(in srgb, var(--text-tertiary) 70%, transparent) transparent !important;
+}
+.pricing-table--readonly::-webkit-scrollbar{ display: block !important; width: 8px !important; height: 8px !important; }
+.pricing-table--readonly::-webkit-scrollbar-track{ background: transparent !important; }
+.pricing-table--readonly::-webkit-scrollbar-thumb{
+  background: color-mix(in srgb, var(--text-tertiary) 70%, transparent) !important;
+  background-clip: padding-box !important;
+  border: 2px solid transparent !important;
+  border-radius: 999px !important;
+}
+/* The ledger clips anything outside it, so the keyboard focus ring sits inside. */
+.pricing-table--readonly:focus-visible{ outline-offset: -3px; }
+.pricing-table--readonly .pricing-table__head, .pricing-table--readonly .pricing-row{ min-width: min-content; }
 .pricing-sku{ color: var(--text-secondary); font-size: 13px; font-variant-numeric: tabular-nums; }
 
 .pricing-table--readonly .pricing-product > strong{ overflow: hidden; font-size: 13px; white-space: nowrap; }
@@ -9055,6 +9080,14 @@ html.modal-open .page-container{ overflow: hidden; }
 
 .pricing-table--readonly .pricing-cost strong{ font-size: 13px; line-height: 1.35; font-variant-numeric: tabular-nums; }
 
+/* Your Price: the pharmacy's price from its latest order, with the RRP note under it. */
+.pricing-your-price{ min-width: 0; }
+.pricing-your-price strong, .pricing-your-price small{ display: block; }
+.pricing-your-price strong{ color: var(--text-primary); font-size: 13px; font-variant-numeric: tabular-nums; }
+.pricing-your-price small{ color: var(--text-tertiary); font-size: 12px; }
+/* On a phone the column headers are hidden, so the cell names itself. */
+.pricing-your-price .pricing-your-price__label{ display: none; }
+
 .rx-price-flow--readonly{ grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 .rx-price-flow--readonly .rx-price-node--px{ border-color: color-mix(in srgb, var(--tenant-primary) 34%, var(--border)); background: var(--tenant-primary-soft); }
@@ -9071,7 +9104,7 @@ html.modal-open .page-container{ overflow: hidden; }
 
 @media (max-width: 1100px) {
 .pricing-table--readonly .pricing-table__head, .pricing-table--readonly .pricing-row{
-    grid-template-columns: minmax(180px, 1.4fr) minmax(96px, .6fr) minmax(96px, .5fr) minmax(72px, .4fr) minmax(100px, .55fr) minmax(110px, .6fr);
+    grid-template-columns: minmax(140px, 1.4fr) minmax(76px, .6fr) minmax(80px, .5fr) minmax(64px, .4fr) minmax(76px, .5fr) minmax(104px, .6fr) minmax(92px, .55fr);
   }
 .pricing-table--readonly .pricing-table__head > :nth-child(2), .pricing-table--readonly .pricing-row > :nth-child(2){ display: flex; }
 }
@@ -9093,13 +9126,15 @@ html.modal-open .page-container{ overflow: hidden; }
 .pricing-table--readonly .pricing-row{
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 13px;
+    min-width: 0;
     min-height: 0;
     padding-block: 16px;
   }
 .pricing-table--readonly .pricing-product{ grid-column: 1 / -1; grid-row: auto; }
 .pricing-table--readonly .pricing-row > :nth-child(2){ display: flex; }
-.pricing-table--readonly .pricing-pack, .pricing-table--readonly .pricing-stock, .pricing-table--readonly .pricing-sku, .pricing-table--readonly .pricing-patient-price, .pricing-table--readonly .pricing-cost{ grid-column: auto; grid-row: auto; }
+.pricing-table--readonly .pricing-pack, .pricing-table--readonly .pricing-stock, .pricing-table--readonly .pricing-sku, .pricing-table--readonly .pricing-patient-price, .pricing-table--readonly .pricing-your-price, .pricing-table--readonly .pricing-cost{ grid-column: auto; grid-row: auto; }
 .pricing-table--readonly .pricing-cost{ display: block; }
+.pricing-table--readonly .pricing-your-price .pricing-your-price__label{ display: block; margin-bottom: 2px; }
 .pricing-table--readonly .pricing-product > strong{ overflow: hidden; font-size: 13px; white-space: nowrap; }
 .rx-surface :is(small, label > span), .patient-record-drawer small{ font-size: 11px; line-height: 1.4; }
 .table-wrap{ margin-inline: -1px; border-inline: 1px solid var(--border); box-shadow: inset -18px 0 18px -22px rgba(15, 23, 42, .35); }
@@ -21235,6 +21270,36 @@ html[data-reduced-motion='true'] .rx-guided-active-indicator{ animation: none; }
   .rx-line-price{ min-height: 44px; }
 }
 .rx-line-price__rrp{ margin: 6px 0 0; color: var(--text-tertiary); font-size: 12px; font-variant-numeric: tabular-nums; }
+/* PriceVsRrp: the same RRP note, under a price in a table cell, with how far the price is
+   above or below it. The sign and the words carry the meaning; the tint only echoes them.
+   The gap's text leans towards --text-primary so it keeps its contrast on the tint in
+   both themes. */
+.price-vs-rrp{
+  display: block;
+  margin-top: 2px;
+  color: var(--text-tertiary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: normal;
+  text-transform: none;
+  /* Breaks only between "RRP £85.00 ·" and the gap (the component joins each half with
+     non-breaking spaces), so a narrow or nowrap table column never grows to fit it. */
+  white-space: normal;
+  font-variant-numeric: tabular-nums;
+}
+.price-vs-rrp__gap{ padding: 0 4px; border-radius: 4px; font-weight: 650; white-space: nowrap; }
+/* The payment list's Price column sits beside a wide Item column, so off a phone the note
+   keeps to one line rather than dropping its gap below. */
+@media (min-width: 761px){ .order-breakdown .price-vs-rrp{ white-space: nowrap; } }
+.price-vs-rrp--above .price-vs-rrp__gap{
+  color: color-mix(in srgb, var(--color-success) 70%, var(--text-primary));
+  background: color-mix(in srgb, var(--color-success) 10%, transparent);
+}
+.price-vs-rrp--below .price-vs-rrp__gap{
+  color: color-mix(in srgb, var(--color-warning-text) 70%, var(--text-primary));
+  background: color-mix(in srgb, var(--color-warning) 10%, transparent);
+}
 .rx-order-summary-rail__margin dd.is-amber,
 .rx-order-summary-rail__economics dd.is-amber{ color: var(--color-warning); }
 .rx-order-summary-rail__margin dd.is-muted,

@@ -54,6 +54,7 @@ import { PrescriptionRefundDialog } from './orders/PrescriptionRefundDialog';
 import type { OrderRefundState } from '../shared/contracts';
 import { prescriptionResolution } from '../utils/prescriptionRefunds';
 import OrderLinesTable from '../components/OrderLinesTable';
+import PriceVsRrp from '../components/PriceVsRrp';
 import { OrderRefundDialog } from './orders/OrderRefundDialog';
 import { catalogFromPatientOrder, type RefundRequestInput } from '../utils/orderRefundCatalog';
 import { composeRefund } from '../utils/refundComposition';
@@ -80,6 +81,7 @@ import {
 } from '../utils/orderStage';
 import type { StockShippedPhase } from '../utils/stockShippedPhase';
 import { paymentBreakdownRows } from '../utils/paymentBreakdown';
+import { discountPence } from '../utils/commercial';
 import { orderPhase, supplierCancelledAfterCall, type OrderPhase, type OrderPhaseKind } from '../utils/orderPhase';
 import {
   ORDER_BOARD_LANES,
@@ -2452,7 +2454,7 @@ function ParcelTask({ prescription, parcel, now, overdue, busy, nameFor, onAccep
 
 /**
  * What the patient's payment covers, line by line: each medicine with its packs and price,
- * then any dispensing or delivery charge. With a refund, a second column shows what goes
+ * any discount, then any dispensing or delivery charge. With a refund, a second column shows what goes
  * back for each line, so staff can see exactly what they are refunding.
  */
 function PaymentBreakdown({ order, refund, heading, totalLabel, nameFor, card = false, prescriptionId }: {
@@ -2489,10 +2491,15 @@ function PaymentBreakdown({ order, refund, heading, totalLabel, nameFor, card = 
           {rows.map((row, index) => (
             <tr key={`${row.key}:${index}`}>
               <th scope="row">{row.label}</th>
-              <td>{money(row.paidPence / 100)}</td>
+              {/* The discount row is negative: −£5.00, with a true minus sign. A medicine
+                  shows Curaleaf's RRP for its packs under its price when the two differ. */}
+              <td>
+                {row.paidPence < 0 ? `−${money(-row.paidPence / 100)}` : money(row.paidPence / 100)}
+                {row.rrpPence != null ? <PriceVsRrp price={row.paidPence / 100} rrp={row.rrpPence / 100} /> : null}
+              </td>
               {refund ? (
                 <td className={row.refundPence === 0 ? 'is-kept' : undefined}>
-                  {row.refundPence === null ? '–' : row.refundPence === 0 ? 'Not Refunded' : money(row.refundPence / 100)}
+                  {row.refundPence === null ? '–' : row.refundPence === 0 ? 'Not Refunded' : row.refundPence < 0 ? `−${money(-row.refundPence / 100)}` : money(row.refundPence / 100)}
                 </td>
               ) : null}
             </tr>
@@ -3395,6 +3402,8 @@ function OrderDetailsDrawer({ order, selectedPrescription, selectedPrescriptionI
   const courierLabel = orderCourierLabel(detailOrder);
   const deliveryDestination = orderDeliveryDestination(detailOrder, pharmacyName);
   const paymentReference = order.payment.manualReference ?? order.payment.ref ?? null;
+  const prescriptionTotal = order.prescriptions.reduce((sum, rx) => sum + rxRevenue(rx), 0);
+  const discount = discountPence(Math.round(prescriptionTotal * 100), order.discount) / 100;
   const registration = selectedPrescription?.prescriberGmcNumber
     ? `GMC ${selectedPrescription.prescriberGmcNumber}`
     : selectedPrescription?.prescriberGphcNumber
@@ -3500,7 +3509,14 @@ function OrderDetailsDrawer({ order, selectedPrescription, selectedPrescriptionI
           <section className="order-details-block">
             <h3>{order.payment.status === 'paid' ? 'Order Payment' : 'Order Amount Due'}</h3>
             <dl className="order-details-kv">
-              <div><dt>Prescription total</dt><dd><LedgerValue>{money(order.prescriptions.reduce((sum, rx) => sum + rxRevenue(rx), 0))}</LedgerValue></dd></div>
+              <div><dt>Prescription total</dt><dd><LedgerValue>{money(prescriptionTotal)}</LedgerValue></dd></div>
+              {/* The lines carry their full price, so the discount is shown to make them add up to the total. */}
+              {discount > 0 ? (
+                <div>
+                  <dt>Discount</dt>
+                  <dd><LedgerValue>−{money(discount)}</LedgerValue></dd>
+                </div>
+              ) : null}
               {order.dispensingFee ? (
                 <div>
                   <dt>Dispensing fee</dt>

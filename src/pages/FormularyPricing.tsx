@@ -3,11 +3,13 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ChevronLeft, ChevronRight, CircleDollarSign, Package, RefreshCw, Search, ShieldCheck, Tags } from 'lucide-react';
 import ProviderStatusNotice from '../components/ProviderStatusNotice';
 import MedicineLabel from '../components/MedicineLabel';
+import PriceVsRrp from '../components/PriceVsRrp';
 import { WHOLESALE_LABEL, money, TYPE_LABELS, useApp } from '../context/AppContext';
 import { isLocalPortalPreview } from '../dev/localPortalPreview';
 import { isCuraleafTestCatalogue } from '../utils/catalogueEstate';
 import { curaleafPlacementUnlocked } from '../utils/curaleafPlacement';
 import { catalogueStockLabel, catalogueStockStatus, catalogueStockToneClass } from '../utils/catalogueStock';
+import { pharmacyPricePence } from '../utils/commercial';
 
 const TYPE_FILTERS = ['All', 'oil', 'flos', 'capsule', 'lozenge', 'vape', 'other'] as const;
 const PAGE_SIZE = 25;
@@ -39,6 +41,12 @@ export default function FormularyPricing() {
   const rangeStart = products.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE;
   const rangeEnd = Math.min(rangeStart + PAGE_SIZE, products.length);
   const pageProducts = products.slice(rangeStart, rangeEnd);
+  // The pharmacy's own price per product, from its latest order. New orders start from it,
+  // pulled into the wholesale-to-35%-margin band (prefillPatientPricePence), as the notice says.
+  const yourPricePence = useMemo(() => new Map(products.slice(rangeStart, rangeEnd).map(product => [
+    product.id,
+    pharmacyPricePence(state.orders, state.currentOrganisationId, product.id),
+  ])), [products, rangeStart, rangeEnd, state.orders, state.currentOrganisationId]);
 
   const inStockCount = state.catalogue.filter(product => catalogueStockStatus(product) === 'in').length;
   const pricedCount = state.catalogue.filter(product => product.retail > 0).length;
@@ -77,7 +85,7 @@ export default function FormularyPricing() {
           <span>
             <small>Curaleaf-Managed Catalogue</small>
             <strong>RRP is supplied by Curaleaf and is read-only.</strong>
-            <em>{WHOLESALE_LABEL} and stock availability come from the shared Curaleaf quote bank when available, and are confirmed for exact pack quantities at checkout.</em>
+            <em>Your Price is the price on your latest order for each medicine. New orders start from it, kept between the wholesale cost and the 35% margin limit. {WHOLESALE_LABEL} and stock availability come from the shared Curaleaf quote bank when available, and are confirmed for exact pack quantities at checkout.</em>
           </span>
         </div>
         <dl className="pricing-position" aria-label="Curaleaf catalogue position">
@@ -140,13 +148,15 @@ export default function FormularyPricing() {
           ))}
         </div>
 
-        <div className="pricing-table pricing-table--readonly" role="table" aria-label="Curaleaf products, RRP and wholesale">
+        {/* Focusable so a keyboard can scroll it sideways when it is wider than the ledger. */}
+        <div className="pricing-table pricing-table--readonly" role="table" aria-label="Curaleaf products, RRP, your price and wholesale" tabIndex={0}>
           <div className="pricing-table__head" role="row">
             <span role="columnheader">Product</span>
             <span role="columnheader">Pack</span>
             <span role="columnheader">Stock Status</span>
             <span role="columnheader">SKU</span>
             <span role="columnheader">RRP</span>
+            <span role="columnheader">Your Price</span>
             <span role="columnheader">{WHOLESALE_LABEL}</span>
           </div>
           {products.length === 0 ? (
@@ -156,6 +166,7 @@ export default function FormularyPricing() {
             </div>
           ) : pageProducts.map((product, index) => {
             const stock = catalogueStockStatus(product);
+            const yourPence = yourPricePence.get(product.id) ?? null;
             return (
             <div className="pricing-row pricing-row--readonly" role="row" key={product.id} style={{ '--stagger-index': index } as CSSProperties}>
               <span className="pricing-product" role="cell">
@@ -173,6 +184,18 @@ export default function FormularyPricing() {
               <span className="pricing-patient-price" role="cell">
                 <CircleDollarSign size={14} aria-hidden="true" />
                 <strong>{product.retail > 0 ? money(product.retail) : 'Not supplied'}</strong>
+              </span>
+              <span className="pricing-your-price" role="cell">
+                {/* Shown on a phone only, where the column headers are hidden. */}
+                <small className="pricing-your-price__label">Your Price</small>
+                {yourPence != null ? (
+                  <>
+                    <strong>{money(yourPence / 100)}</strong>
+                    <PriceVsRrp price={yourPence / 100} rrp={product.retail} />
+                  </>
+                ) : (
+                  <small>Uses RRP</small>
+                )}
               </span>
               <span className="pricing-cost" role="cell">
                 <strong>{product.cost && product.cost > 0 ? money(product.cost) : 'Confirmed by quote'}</strong>

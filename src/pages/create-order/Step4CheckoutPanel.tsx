@@ -8,7 +8,7 @@ import {
   type PatientOrder,
 } from '../../context/AppContext';
 import { rxRouteLabel, rxTabStatus, rxTabStatusLabel } from './rxTabStatus';
-import { patientTotalBreakdown } from '../../utils/commercial';
+import { discountFieldValue, discountFromField, patientTotalBreakdown } from '../../utils/commercial';
 import { PHARMACY_DELIVERY_LABEL } from '../../utils/pricing';
 
 type Step4CheckoutPanelProps = {
@@ -245,8 +245,9 @@ export default function Step4CheckoutPanel({
           <div className="rx-step4-discount">
             <p className="section-label">Discount</p>
             <div className="rx-dispensing-presets" role="group" aria-label="Discount type">
-              <button type="button" aria-pressed={(activeOrder.discount?.mode ?? 'amount') === 'amount'} disabled={pricesLocked} onClick={() => onSetDiscount(activeOrder.discount ? { ...activeOrder.discount, mode: 'amount' } : null)}>£</button>
-              <button type="button" aria-pressed={activeOrder.discount?.mode === 'percent'} disabled={pricesLocked} onClick={() => onSetDiscount({ mode: 'percent', amount: activeOrder.discount?.amount ?? 0 })}>%</button>
+              {/* An amount is held in pence and shown in pounds. Switching keeps the number shown. */}
+              <button type="button" aria-pressed={(activeOrder.discount?.mode ?? 'amount') === 'amount'} disabled={pricesLocked} onClick={() => onSetDiscount(activeOrder.discount ? discountFromField('amount', discountFieldValue(activeOrder.discount)) : null)}>£</button>
+              <button type="button" aria-pressed={activeOrder.discount?.mode === 'percent'} disabled={pricesLocked} onClick={() => onSetDiscount(discountFromField('percent', discountFieldValue(activeOrder.discount)))}>%</button>
             </div>
             <label className="rx-dispensing-custom">
               <span className="money-input">
@@ -256,11 +257,11 @@ export default function Step4CheckoutPanel({
                   min="0"
                   step="0.01"
                   disabled={pricesLocked}
-                  value={activeOrder.discount?.amount || ''}
+                  value={discountFieldValue(activeOrder.discount) || ''}
                   aria-label="Order discount"
                   onChange={event => {
                     const amount = Number(event.target.value);
-                    onSetDiscount(event.target.value === '' || amount <= 0 ? null : { mode: activeOrder.discount?.mode ?? 'amount', amount });
+                    onSetDiscount(event.target.value === '' || amount <= 0 ? null : discountFromField(activeOrder.discount?.mode ?? 'amount', amount));
                   }}
                 />
               </span>

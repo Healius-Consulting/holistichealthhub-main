@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import { PATIENT_PRICE_LABEL, WHOLESALE_LABEL, formatMargin, marginPercent, marginToneClass, money, type LineItem } from '../context/AppContext';
 import MedicineLabel from './MedicineLabel';
+import PriceVsRrp from './PriceVsRrp';
 
 /**
- * The medicines on an order, one row each: packs, what the patient paid, wholesale and
- * margin. The patient record and the order dialog both use it, so an order reads the same
- * wherever it is opened.
+ * The medicines on an order, one row each: packs, what the patient paid (with Curaleaf's
+ * RRP under it when the price differs), wholesale and margin. The patient record and the
+ * order dialog both use it, so an order reads the same wherever it is opened.
  */
 export default function OrderLinesTable({ lines, id, labelledBy, className, renderName }: {
   lines: readonly LineItem[];
@@ -38,7 +39,11 @@ export default function OrderLinesTable({ lines, id, labelledBy, className, rend
             <tr key={`${item.productId}-${index}`}>
               <th scope="row">{renderName ? renderName(item, label) : label}</th>
               <td>{quantity}</td>
-              <td>{money(patientTotal)}</td>
+              <td>
+                {money(patientTotal)}
+                {/* Curaleaf's RRP for the same packs, when the order's quote had one. */}
+                <PriceVsRrp price={patientTotal} rrp={item.suggestedRetail != null ? item.suggestedRetail * quantity : null} />
+              </td>
               <td>{costKnown ? money(item.cost! * quantity) : '—'}</td>
               <td className={`patient-order-lines__margin ${costKnown ? marginToneClass(marginPercent(patientTotal - item.cost! * quantity, patientTotal)) : ''}`.trimEnd()}>
                 {costKnown

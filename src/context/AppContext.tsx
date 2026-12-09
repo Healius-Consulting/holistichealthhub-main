@@ -12,10 +12,11 @@ import { parseCatalogueCache, serialiseCatalogueCache, shouldDiscardCatalogueCac
 import { curaleafCatalogueEstate, type CuraleafCatalogueEstate } from '../utils/catalogueEstate';
 import { CATALOGUE_TTL_MS, catalogueIsStale } from '../utils/catalogueFreshness';
 import { mapCuraleafCatalogue } from '../utils/mapCuraleafCatalogue';
-import { discountPence, prefillPatientPricePence } from '../utils/commercial';
+import { discountPence, quotedDraftLineRetail } from '../utils/commercial';
 import { canCreateOrderForPatient } from '../utils/patientOrderEligibility';
-import { draftCopyOfOrder } from '../utils/orderDraftCopy';
+import { draftCopyOfOrder, replacementLineCopy } from '../utils/orderDraftCopy';
 import { portalPrescriptionStatus } from '../utils/portalPrescriptionStatus';
+import { portalLinePrice, portalSavedLine } from '../utils/portalLinePrice';
 import {
   fulfilmentLinesForPrescription,
   portalPrescriptionFlow,
@@ -86,6 +87,8 @@ export interface LineItem {
   unitsNeededCount?: number;
   cost: number | null;
   retail: number;
+  /** Curaleaf's suggested patient price (RRP) per pack, in pounds, from the order's saved quote. */
+  suggestedRetail?: number;
   /** Staff set this price. A later quote must not replace it. */
   priceOverridden?: boolean;
 }
@@ -849,29 +852,20 @@ function mapPortalOrder(record: PortalOrderRecord, index: number, records: Porta
   const persistedQuote = record.pricingQuote ?? record.curaleaf?.quote;
   const quoteItems = quoteItemsByPackId(persistedQuote);
   const orderItems = (items: Array<{ packId: string; formulaId: string; quantity: number; unitsNeededCount?: number }>): LineItem[] => items.map((item, itemIdx) => {
-    const persisted = record.lineItems.find(line => line.packId === item.packId || line.productId === item.packId || line.formulaId === item.formulaId) ?? record.lineItems[itemIdx];
+    const persisted = portalSavedLine(record.lineItems, item, itemIdx);
     const quote = quoteItems.get(item.packId)
       ?? (persisted?.packId ? quoteItems.get(persisted.packId) : undefined)
       ?? (persisted?.productId ? quoteItems.get(persisted.productId) : undefined);
-    let unitRetail = 0;
-    const itemQty = item.quantity || 1;
-    const basketItemsTotal = Math.max(0, (record.totalPence - (record.dispensingFeePence || 0) - (record.pharmacyDeliveryPence || 0)) / 100);
-    const quotedRetail = poundsFromQuoteMoney(quote?.patientPackPricePence, quote?.patientPackPrice ?? quote?.patientPrice);
-
-    if (quotedRetail != null) {
-      unitRetail = quotedRetail;
-    } else if (persisted && persisted.unitPricePence > 0) {
-      const candidatePrice = persisted.unitPricePence / 100;
-      // If persisted.unitPricePence was the total order basket value, calculate true unit pack price
-      if (basketItemsTotal > 0 && Math.abs(candidatePrice - basketItemsTotal) < 0.01 && itemQty > 1) {
-        unitRetail = candidatePrice / itemQty;
-      } else {
-        unitRetail = candidatePrice;
-      }
-    } else if (record.totalPence > 0) {
-      const totalQty = items.reduce((sum, it) => sum + (it.quantity || 1), 0) || 1;
-      unitRetail = basketItemsTotal > 0 ? basketItemsTotal / totalQty : (record.totalPence / 100) / totalQty;
-    }
+    // The order's own saved price first, so the line agrees with the total charged.
+    const linePrice = portalLinePrice({
+      savedUnitPricePence: persisted?.unitPricePence,
+      quotedRetail: poundsFromQuoteMoney(quote?.patientPackPricePence, quote?.patientPackPrice ?? quote?.patientPrice),
+      quantity: item.quantity,
+      orderQuantity: items.reduce((sum, it) => sum + (it.quantity || 1), 0),
+      totalPence: record.totalPence,
+      dispensingFeePence: record.dispensingFeePence,
+      pharmacyDeliveryPence: record.pharmacyDeliveryPence,
+    });
 
     const catItem = catalogue.find(c =>
       (item.packId && c.id === item.packId) ||
@@ -894,7 +888,8 @@ function mapPortalOrder(record: PortalOrderRecord, index: number, records: Porta
       qty: item.quantity,
       unitsNeededCount: item.unitsNeededCount,
       cost: lineWholesalePounds(persisted, quote, catItem?.cost != null ? Math.round(catItem.cost * 100) : undefined),
-      retail: unitRetail || (catItem?.rrpPence ? catItem.rrpPence / 100 : 0),
+      retail: linePrice.retail || (catItem?.rrpPence ? catItem.rrpPence / 100 : 0),
+      ...(linePrice.suggestedRetail != null ? { suggestedRetail: linePrice.suggestedRetail } : {}),
     };
   });
   const isPaid = ['paid', 'refund_required', 'refunded'].includes(record.paymentStatus) || Boolean(record.paidAt) || Boolean(record.curaleaf?.purchaseOrderId);
@@ -1083,6 +1078,10 @@ function mapPortalOrder(record: PortalOrderRecord, index: number, records: Porta
     dispensingFee: record.dispensingFeePence / 100,
     pharmacyDelivery: record.pharmacyDeliveryPence / 100,
     pharmacyDeliveryAllowed: record.pharmacyDeliveryPence > 0,
+    // In pence, as discountPence() reads an 'amount', so the lines add up to the total.
+    ...(record.orderDiscountPence && record.orderDiscountPence > 0
+      ? { discount: { mode: 'amount' as const, amount: Math.round(record.orderDiscountPence) } }
+      : {}),
     autoPlacementEnabled: record.autoPlacementEnabled !== false,
     payment: {
       status: paid ? 'paid' : cancelled ? 'cancelled' : 'sent',
@@ -1235,15 +1234,20 @@ function findOrder(state: AppState, orderId: number) {
 
 function applyRedoOntoDraft(draft: PatientOrder, source: PatientOrder, reason: UnresolvedOrderReason, originalPrescriptionId?: number): PatientOrder {
   const sourceRx = replacementSourcePrescriptions(source.prescriptions)[0];
+  // The paid balance carries only if this prescription's share is still on the payment.
+  const isPaidRedo = source.payment.status === 'paid'
+    && source.refund?.status !== 'completed'
+    && !sourceRx?.replacedByOrderId
+    && !(source.prescriptionRefunds ?? []).some(refund => refund.prescriptionId && refund.prescriptionId === sourceRx?.backendId);
   const cancelledRemainders = (sourceRx?.items ?? []).flatMap(item => {
     const cancelledPacks = sourceRx?.fulfilmentLines?.find(line => line.productId === item.productId)?.cancelledRemainder ?? 0;
     if (cancelledPacks <= 0) return [];
     const unitsPerPack = item.unitsNeededCount && item.qty > 0 ? item.unitsNeededCount / item.qty : undefined;
-    return [{ ...item, qty: cancelledPacks, unitsNeededCount: unitsPerPack ? Math.max(1, Math.round(unitsPerPack * cancelledPacks)) : item.unitsNeededCount }];
+    return [{ ...replacementLineCopy(item, isPaidRedo), qty: cancelledPacks, unitsNeededCount: unitsPerPack ? Math.max(1, Math.round(unitsPerPack * cancelledPacks)) : item.unitsNeededCount }];
   });
   const items = cancelledRemainders.length
     ? cancelledRemainders
-    : (sourceRx?.items ?? []).map(item => ({ ...item }));
+    : (sourceRx?.items ?? []).map(item => replacementLineCopy(item, isPaidRedo));
   const draftRx = draft.prescriptions[0] ?? blankRx(draft.id * 100 + 1);
   const copied = replacementPrescriptionCopy(sourceRx);
   return {
@@ -1257,11 +1261,7 @@ function applyRedoOntoDraft(draft: PatientOrder, source: PatientOrder, reason: U
       rootOrderId: source.redoContext?.rootOrderId ?? source.redoContext?.originalOrderId ?? source.id,
       rootBackendId: source.redoContext?.rootBackendId ?? source.redoContext?.originalBackendId ?? source.backendId,
       replacementSequence: (source.redoContext?.replacementSequence ?? 0) + 1,
-      // The paid balance carries only if this prescription's share is still on the payment.
-      isPaidRedo: source.payment.status === 'paid'
-        && source.refund?.status !== 'completed'
-        && !sourceRx?.replacedByOrderId
-        && !(source.prescriptionRefunds ?? []).some(refund => refund.prescriptionId && refund.prescriptionId === sourceRx?.backendId),
+      isPaidRedo,
       reason,
     },
     prescriptions: [{
@@ -1369,18 +1369,6 @@ function reducer(state: AppState, action: Action): AppState {
       };
     case 'APPLY_CURALEAF_QUOTE': {
       const quoted = new Map(action.items.map(item => [item.productId, item]));
-      const savedRetail = (organisationId: string, productId: string, exceptOrderId: number) => {
-        const recent = state.orders
-          .filter(order => order.organisationId === organisationId && order.id !== exceptOrderId && order.payment.status !== 'none' && order.payment.status !== 'cancelled')
-          .sort((left, right) => new Date(right.date).getTime() - new Date(left.date).getTime());
-        for (const order of recent) {
-          for (const prescription of order.prescriptions) {
-            const line = prescription.items.find(item => item.productId === productId && item.retail > 0);
-            if (line) return Math.round(line.retail * 100);
-          }
-        }
-        return null;
-      };
       // The quote is the only source of wholesale cost, so bank it on the catalogue
       // too: the medicine picker needs cost and margin before a line is ever added.
       let catalogueChanged = false;
@@ -1412,9 +1400,7 @@ function reducer(state: AppState, action: Action): AppState {
           const items = rx.items.map(line => {
             const item = quoted.get(line.productId);
             if (!item) return line;
-            const retail = line.priceOverridden
-              ? line.retail
-              : prefillPatientPricePence(savedRetail(order.organisationId, line.productId, order.id), Math.round(item.patientPrice * 100), Math.round(item.wholesalePrice * 100)) / 100;
+            const retail = quotedDraftLineRetail(state.orders, order, line, item);
             if (line.cost === item.wholesalePrice && line.retail === retail) return line;
             itemsChanged = true;
             return { ...line, cost: item.wholesalePrice, retail };
