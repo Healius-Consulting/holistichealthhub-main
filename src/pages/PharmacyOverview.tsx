@@ -237,6 +237,13 @@ export default function PharmacyOverview() {
   const ordersQueueTotal = overview.summary.awaitingPayment
     + overview.summary.supplierFulfilment
     + overview.summary.readyForCollection;
+  // In the order an order moves through them. Awaiting Fulfilment counts every order the
+  // Orders "Awaiting Fulfilment" filter shows: with Curaleaf and out for delivery.
+  const pipelineStages = [
+    { filter: 'awaiting-payment' as const, label: 'Awaiting Payment', count: overview.summary.awaitingPayment },
+    { filter: 'awaiting-fulfilment' as const, label: 'Awaiting Fulfilment', count: overview.summary.supplierFulfilment },
+    { filter: 'ready' as const, label: 'Ready to Collect', count: overview.summary.readyForCollection },
+  ];
 
   return (
     <div className="page-body secure-overview">
@@ -373,34 +380,30 @@ export default function PharmacyOverview() {
           </section>
 
         <section className="card overview-pipeline" aria-labelledby="overview-pipeline-title" data-tour="overview-pipeline">
-          <div className="section-heading">
-            <div>
-              <p className="section-label">Pipeline</p>
-              <h2 id="overview-pipeline-title">Where the Rest is Sitting</h2>
-            </div>
-            <span>{ordersQueueTotal} in the queue</span>
+          <div>
+            <p className="section-label">Pipeline</p>
+            <h2 id="overview-pipeline-title">{ordersQueueTotal} order{ordersQueueTotal === 1 ? '' : 's'} in progress</h2>
           </div>
+          {/* One bar split by stage, so the shape of the queue reads at a glance; the rows
+              under it carry the numbers and the words. */}
+          {ordersQueueTotal > 0 ? (
+            <div className="overview-pipeline__bar" aria-hidden="true">
+              {pipelineStages.map(stage => (stage.count > 0
+                ? <span key={stage.filter} className={`is-${stage.filter}`} style={{ flexGrow: stage.count }} />
+                : null))}
+            </div>
+          ) : null}
           <ul className="overview-pipeline__counts">
-            <li>
-              <button type="button" onClick={() => openOrders('awaiting-payment')}>
-                <strong>{overview.summary.awaitingPayment}</strong>
-                <span>Awaiting Payment</span>
-              </button>
-            </li>
-            <li>
-              <button type="button" onClick={() => openOrders('awaiting-fulfilment')}>
-                <strong>{overview.summary.supplierFulfilment}</strong>
-                {/* Counts every order the Orders "Awaiting Fulfilment" filter shows: with
-                    Curaleaf and out for delivery. The board's "With Curaleaf" lane is narrower. */}
-                <span>Awaiting Fulfilment</span>
-              </button>
-            </li>
-            <li>
-              <button type="button" onClick={() => openOrders('ready')}>
-                <strong>{overview.summary.readyForCollection}</strong>
-                <span>Ready to Collect</span>
-              </button>
-            </li>
+            {pipelineStages.map(stage => (
+              <li key={stage.filter}>
+                <button type="button" onClick={() => openOrders(stage.filter)} aria-label={`${stage.count} ${stage.label}. Open on Orders.`}>
+                  <span className={`overview-pipeline__dot is-${stage.filter}`} aria-hidden="true" />
+                  <span className="overview-pipeline__label">{stage.label}</span>
+                  <strong>{stage.count}</strong>
+                  <ArrowRight size={13} className="overview-pipeline__go" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
           </ul>
         </section>
         </div>

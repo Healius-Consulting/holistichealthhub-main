@@ -190,6 +190,11 @@
 .status-badge--paused { color: #7a4011; background: #fff1dc; border-color: #edc588; }
 .status-badge--onboarding { color: #154f82; background: #eaf4ff; border-color: #afd1ef; }
 .status-badge--training { color: #7a4011; background: #fff1dc; border-color: #edc588; }
+/* Dark theme: the same tones as tints on the dark surface, with light text. */
+html[data-theme='dark'] .status-badge{ color: var(--text-primary); }
+html[data-theme='dark'] .status-badge--live{ color: color-mix(in srgb, var(--color-success) 55%, var(--text-primary)); background: color-mix(in srgb, var(--color-success) 16%, var(--bg-surface)); border-color: color-mix(in srgb, var(--color-success) 45%, var(--border)); }
+html[data-theme='dark'] :is(.status-badge--test, .status-badge--intake_live, .status-badge--onboarding){ color: color-mix(in srgb, #5b9be0 60%, var(--text-primary)); background: color-mix(in srgb, #5b9be0 16%, var(--bg-surface)); border-color: color-mix(in srgb, #5b9be0 45%, var(--border)); }
+html[data-theme='dark'] :is(.status-badge--paused, .status-badge--training){ color: color-mix(in srgb, var(--amber-500, #d18416) 60%, var(--text-primary)); background: color-mix(in srgb, var(--amber-500, #d18416) 16%, var(--bg-surface)); border-color: color-mix(in srgb, var(--amber-500, #d18416) 45%, var(--border)); }
 
 .overview-advisory {
   padding: 0.75rem 1rem;
@@ -495,46 +500,79 @@
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(16rem, 0.9fr);
   gap: 1rem;
-  align-items: start;
+  align-items: stretch;
 }
+.overview-secondary > .card{ margin-bottom: 0; }
+/* Open Settings sits at the foot of the card when the row is taller than its chips. */
+.overview-integrations{ align-content: start; }
+.overview-integrations > .overview-integrations__link{ margin-top: auto; align-self: end; }
+
+/* Pipeline: a headline count, one bar split by stage, then a compact row per stage. */
+.overview-pipeline{ display: grid; align-content: start; gap: 12px; }
+.overview-pipeline h2{ margin: 2px 0 0; font-size: 1.125rem; }
+.overview-pipeline{
+  --pipeline-payment: var(--color-warning);
+  --pipeline-fulfilment: #4f86c6;
+  --pipeline-ready: var(--color-success);
+}
+.overview-pipeline__bar{
+  display: flex;
+  gap: 3px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+}
+.overview-pipeline__bar > span{ min-width: 6px; border-radius: 999px; }
+:is(.overview-pipeline__bar > span, .overview-pipeline__dot).is-awaiting-payment{ background: var(--pipeline-payment); }
+:is(.overview-pipeline__bar > span, .overview-pipeline__dot).is-awaiting-fulfilment{ background: var(--pipeline-fulfilment); }
+:is(.overview-pipeline__bar > span, .overview-pipeline__dot).is-ready{ background: var(--pipeline-ready); }
 
 .overview-pipeline__counts {
   display: grid;
-  gap: 0.5rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
+.overview-pipeline__counts li + li{ border-top: 1px solid var(--border-subtle, var(--border)); }
 
 .overview-pipeline__counts button {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
   width: 100%;
-  align-items: baseline;
-  gap: 0.75rem;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid var(--border-subtle, #d9e0da);
-  border-radius: 0.6rem;
-  background: var(--surface-elevated, #fff);
+  min-height: 40px;
+  padding: 8px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
   cursor: pointer;
   font: inherit;
   text-align: left;
+  transition: background-color .15s ease;
 }
 
-.overview-pipeline__counts button:hover { border-color: var(--border-strong, #b9c6bc); }
+.overview-pipeline__counts button:hover { background: var(--bg-elevated); }
 
 .overview-pipeline__counts button:focus-visible {
   outline: 2px solid var(--tenant-primary);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
+.overview-pipeline__dot{ width: 8px; height: 8px; border-radius: 50%; }
+.overview-pipeline__label{ color: var(--text-secondary); font-size: 13px; }
+
 .overview-pipeline__counts strong {
-  min-width: 2ch;
   color: var(--text-primary, #17241c);
-  font-size: 1.25rem;
+  font-size: 1rem;
+  font-weight: 750;
   font-variant-numeric: tabular-nums;
 }
 
-.overview-pipeline__counts span { color: var(--text-muted, #526157); font-size: 0.8125rem; }
+.overview-pipeline__go{ color: var(--text-tertiary); transition: transform .15s ease, color .15s ease; }
+.overview-pipeline__counts button:hover .overview-pipeline__go{ color: var(--text-secondary); transform: translateX(2px); }
+@media (prefers-reduced-motion: reduce){ .overview-pipeline__go{ transition: none; } }
 
 /* Quiet chips: a standing fact about the plumbing, not a task card. */
 .overview-integrations { display: grid; gap: 0.5rem; }
@@ -617,6 +655,8 @@ html[data-theme='dark'] .overview-advisory { border-color: color-mix(in srgb, va
   color: var(--color-primary, #0f6e56);
   font-size: clamp(2rem, 4.5vw, 2.75rem);
 }
+/* The brand green is too dark to read on the dark surface at this size; lift it. */
+html[data-theme='dark'] .overview-finance__hero dd{ color: color-mix(in srgb, var(--color-success, #1f7a4d) 75%, var(--text-primary)); }
 .overview-compare.is-up { color: var(--color-success, #1f7a4d); }
 .overview-compare.is-down { color: var(--text-tertiary, #66756c); }
 .overview-census { display: flex; gap: 12px; margin: 12px 0; }
