@@ -14509,6 +14509,9 @@ a.eligibility-brand__identity:focus-visible strong{ color: var(--green); }
 .pharmacy-brand__colour input[type="color"]{ flex: none; width: 40px; height: 36px; padding: 2px; background: #fff; border: 1px solid var(--border, #d8ded9); border-radius: 8px; cursor: pointer; }
 .pharmacy-brand__colour .input{ max-width: 120px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .pharmacy-brand__swatch{ display: inline-block; width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); }
+/* The row's value cell is a grid, so swatch and code need their own line box to sit side by side. */
+.pharmacy-brand__value{ display: inline-flex; align-items: center; gap: 8px; }
+.pharmacy-brand__value .pharmacy-brand__swatch{ flex: none; margin: 0; }
 .pharmacy-details__note{ margin: 0; color: var(--text-secondary); font-size: 13px; }
 
 .pharmacy-details__url{

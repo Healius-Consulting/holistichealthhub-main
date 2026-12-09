@@ -84,7 +84,7 @@ export const PHARMACY_FAQ: readonly HelpQuestion[] = [
     id: 'logo',
     topic: 'support',
     question: 'How do I add our logo?',
-    answer: 'In Settings & Support, under Assets, choose Upload logo. It goes at the top of your patient emails and on your poster and leaflet. Without one, your pharmacy name is used.',
+    answer: 'In Settings & Support, under Organisation, choose Upload on the Logo card. It goes at the top of your patient emails and on your poster and leaflet. Without one, your pharmacy name is used.',
   },
   {
     id: 'contact',

@@ -101,7 +101,7 @@ export default function ContentPacks({
     if (group.source === 'counter_print') {
       if (!counterPrint.on) return 'An A3 poster and a two-sided A5 leaflet with your logo and QR code will appear here soon.';
       return counterPrint.open
-        ? 'An A3 poster and a two-sided A5 leaflet with your logo and QR code, as print-ready PDFs to send to your printer.'
+        ? 'An A3 poster and a two-sided A5 leaflet with your logo and QR code, as print-ready PDFs to send to your printer. Your logo is set under Organisation.'
         : 'Available again once your eligibility link is back on.';
     }
     return group.filename;
