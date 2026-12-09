@@ -71,12 +71,27 @@ export function useCreateOrderWizard(options: UseCreateOrderWizardOptions) {
     previousPatientReady.current = progressInput.patientReady;
   }, [onPatientLinked, progressInput.patientReady]);
 
+  const previousFocus = useRef({ step: focusedStep, subStep: progressWithRoute.rxSubStep });
   useEffect(() => {
+    const previous = previousFocus.current;
+    previousFocus.current = { step: focusedStep, subStep: progressWithRoute.rxSubStep };
     if (skipFocusRef.current) {
       skipFocusRef.current = false;
       return;
     }
-    stageHeadingRef.current?.focus();
+    const heading = stageHeadingRef.current;
+    if (!heading) return;
+    // The upload (or Curaleaf's barcode read) finishing moves Step 2 from "upload" to
+    // "details" in the background, by which time the person may have scrolled on or be
+    // typing elsewhere. Announce the new sub-step without scrolling the page, and leave a
+    // field they are typing in alone. Every other move still scrolls to the heading.
+    const finishedInBackground = previous.step === focusedStep && previous.subStep === 'upload' && progressWithRoute.rxSubStep === 'details';
+    if (!finishedInBackground) {
+      heading.focus();
+      return;
+    }
+    if (isTypingIn(document.activeElement)) return;
+    heading.focus({ preventScroll: true });
   }, [focusedStep, progressWithRoute.rxSubStep]);
 
   const goToStep = useCallback((step: WizardStep) => {
@@ -108,4 +123,11 @@ export function useCreateOrderWizard(options: UseCreateOrderWizardOptions) {
     markSkipFocus: () => { skipFocusRef.current = true; },
     prescriptionUploaded: prescriptionUploaded(progressInput.selectedRx),
   };
+}
+
+function isTypingIn(element: Element | null): boolean {
+  if (!element) return false;
+  if (element instanceof HTMLTextAreaElement || element instanceof HTMLSelectElement) return true;
+  if (element instanceof HTMLInputElement) return !['button', 'checkbox', 'file', 'radio', 'reset', 'submit'].includes(element.type);
+  return element instanceof HTMLElement && element.isContentEditable;
 }
