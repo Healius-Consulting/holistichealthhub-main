@@ -27,7 +27,9 @@ export const TRAINING_PRODUCT = {
   packSize: 10,
   unit: 'g',
   retail: 85,
-  cost: 42,
+  // £48 keeps the £85 RRP (and the demo's £90) under the "margin seems quite high" note,
+  // which shows when profit is more than 100% of wholesale.
+  cost: 48,
   supplierState: 'ACTIVE',
 } as const;
 
@@ -450,7 +452,7 @@ function sandboxOrders(organisationId: string, now: Date): PatientOrder[] {
         status: 'required',
         type: 'patient_price_changed',
         fingerprint: 'sandbox-patient-price-changed',
-        latestQuote: quote('95.00', '42.00'),
+        latestQuote: quote('95.00', '48.00'),
         differences: [{
           category: 'patient_price',
           field: 'patientPackPrice',
