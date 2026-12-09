@@ -345,7 +345,7 @@ export default function PharmacyOverview() {
             <div>
               <p className="section-label">Needs You</p>
               <h2 id="overview-needs-you">
-                <ListChecks size={18} aria-hidden="true" />
+                <ListChecks size={18} aria-hidden="true" />{' '}
                 {overview.priorityItems.length === 0
                   ? 'Nothing waiting on you'
                   : `${overview.priorityItems.length} item${overview.priorityItems.length === 1 ? '' : 's'} need attention`}
