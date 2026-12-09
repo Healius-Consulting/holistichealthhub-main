@@ -9,7 +9,7 @@
 export const POSTER_TEMPLATES_READY = true;
 
 /**
- * The QR opens the eligibility form, which is open from Awaiting Curaleaf onwards. A
+ * The QR opens the eligibility form, which is open from Under Process (awaiting Curaleaf) onwards. A
  * suspended or on-hold pharmacy's link is off, so it gets no posters.
  */
 export function posterPackAvailable(status: string | null | undefined): boolean {

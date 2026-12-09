@@ -134,11 +134,11 @@ test('the queue is a fixed list in the brief order', () => {
   assert.deepEqual(ONBOARDING_QUEUE.map(entry => entry.id), ['awaiting_curaleaf', 'worldpay', 'demo_account', 'demo_call']);
 });
 
-test('Awaiting Curaleaf is never clickable and ticks itself at Live', () => {
+test('Under Process is never clickable and ticks itself at Live', () => {
   const waiting = queue()[0];
   assert.equal(waiting.state, 'waiting');
   assert.equal(waiting.action, null);
-  assert.equal(waiting.status, 'Awaiting Curaleaf');
+  assert.equal(waiting.status, 'Under Process');
   const done = queue({ live: true })[0];
   assert.equal(done.state, 'done');
   assert.equal(done.action, null);
@@ -180,7 +180,7 @@ test('a booking from the queue carries the portal UTM tag; other bookings do not
   assert.equal(plain.searchParams.get('utm_campaign'), null);
 });
 
-test('the portal shows one Awaiting Curaleaf banner, and the Onboarding page embeds the go-live checklist', () => {
+test('the portal shows one Under Process banner, and the Onboarding page embeds the go-live checklist', () => {
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
   assert.equal((app.match(/<AwaitingSetupBanner/g) ?? []).length, 1);
   assert.doesNotMatch(app, /'Awaiting Curaleaf' :/, 'the old Step 1 banner text is gone');
