@@ -4,7 +4,7 @@ import { HttpError } from '../../domain/common/errors.js';
 import { assertCuraleafTestPaymentAllowed } from '../../domain/organisation/curaleaf-payment-lock.js';
 import { executeCuraleafOrderPlacement } from '../../application/integrations/curaleaf.service.js';
 import { fetchCuraleafQuote } from '../../application/integrations/curaleaf.service.js';
-import { quoteCheckInput, quoteGateAllowsPayment, quotePricingPolicy } from '../../application/orders/quote-gate.js';
+import { quoteCheckInput, quoteGateAllowsPayment, quotePricingPolicy, orderPatientTotalPence } from '../../application/orders/quote-gate.js';
 import { stampPaidQuoteOnSnapshot } from '../../application/orders/finance-costing.js';
 import { promotePatientAfterCuraleafPlacement } from '../../application/patient-finance/patient-finance.js';
 import { createWorldpayHostedSession } from '../../application/integrations/worldpay.service.js';
@@ -159,6 +159,9 @@ export function createPortalPaymentRouter(): Router {
       dispensingFeePence: Number(order.dispensingFeePence || 0),
       pharmacyDeliveryPence: Number(order.pharmacyDeliveryPence || 0),
       ...quotePricingPolicy(order.quoteSnapshot),
+      // Charge the order's own price (staff prices and discount included), not
+      // Curaleaf's suggested patient price, which the screen never showed.
+      orderPatientTotalPence: orderPatientTotalPence(order),
     }));
     await orderRepo.updateQuoteSnapshot({
       id: order.id,
@@ -287,6 +290,7 @@ export function createPortalPaymentRouter(): Router {
             dispensingFeePence: Number(order.dispensingFeePence || 0),
             pharmacyDeliveryPence: Number(order.pharmacyDeliveryPence || 0),
             ...quotePricingPolicy(order.quoteSnapshot),
+            orderPatientTotalPence: orderPatientTotalPence(order),
           }));
           if (postCheck.status === 'MATCHED') {
             curaleafResult = await executeCuraleafOrderPlacement(connection, {
