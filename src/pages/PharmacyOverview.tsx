@@ -434,7 +434,9 @@ export default function PharmacyOverview() {
             <li>
               <button type="button" onClick={() => openOrders('awaiting-fulfilment')}>
                 <strong>{overview.summary.supplierFulfilment}</strong>
-                <span>With Curaleaf</span>
+                {/* Counts every order the Orders "Awaiting Fulfilment" filter shows: with
+                    Curaleaf and out for delivery. The board's "With Curaleaf" lane is narrower. */}
+                <span>Awaiting Fulfilment</span>
               </button>
             </li>
             <li>
