@@ -50,6 +50,87 @@ export function prefillPatientPricePence(savedPence: number | null, rrpPence: nu
   return clampPatientPricePence(savedPence == null ? rrpPence : savedPence, wholesalePence);
 }
 
+/** The parts of an order the pharmacy's own price is read from. */
+export type PharmacyPriceOrder = {
+  id: number;
+  organisationId: string;
+  date: Date | string | number;
+  payment: { status: string };
+  prescriptions: ReadonlyArray<{ items: ReadonlyArray<{ productId: string; retail: number }> }>;
+  redoContext?: { isPaidRedo?: boolean };
+};
+
+/**
+ * The pharmacy's own price for a product, in pence: the per-pack price on its most
+ * recent order (by date) that has gone out for payment, whether sent or paid. Drafts
+ * and cancelled orders don't count, nor do lines with no price. Paid replacements don't
+ * count either: the server charges them at Curaleaf's quote, so their price is not one
+ * the pharmacy chose. Null when there is none, so new orders fall back to Curaleaf's RRP.
+ */
+export function pharmacyPricePence(
+  orders: ReadonlyArray<PharmacyPriceOrder>,
+  organisationId: string,
+  productId: string,
+  exceptOrderId?: number,
+): number | null {
+  const recent = orders
+    .filter(order => order.organisationId === organisationId && order.id !== exceptOrderId && order.payment.status !== 'none' && order.payment.status !== 'cancelled' && !order.redoContext?.isPaidRedo)
+    .sort((left, right) => new Date(right.date).getTime() - new Date(left.date).getTime());
+  for (const order of recent) {
+    for (const prescription of order.prescriptions) {
+      const line = prescription.items.find(item => item.productId === productId && item.retail > 0);
+      if (line) return Math.round(line.retail * 100);
+    }
+  }
+  return null;
+}
+
+/**
+ * The per-pack price, in pounds, a draft line takes when a Curaleaf quote arrives.
+ * A paid replacement takes the quote's patient price as it is: the server charges it
+ * at the quote and ignores staff prices, so anything else makes the carry-over check
+ * here disagree with the server's. Any other line keeps a price staff set, or starts
+ * from the pharmacy's own price (or the RRP); either way it is kept within the
+ * wholesale-to-35% band.
+ */
+export function quotedDraftLineRetail(
+  orders: ReadonlyArray<PharmacyPriceOrder>,
+  draft: { id: number; organisationId: string; redoContext?: { isPaidRedo?: boolean } },
+  line: { productId: string; retail: number; priceOverridden?: boolean },
+  quote: { patientPrice: number; wholesalePrice: number },
+): number {
+  if (draft.redoContext?.isPaidRedo) return quote.patientPrice;
+  // A kept price (typed, or carried over by Cancel and redraft) stays, but within the new
+  // quote's band: wholesale may have moved since, and the server rejects a price outside it.
+  if (line.priceOverridden) return clampPatientPricePence(Math.round(line.retail * 100), Math.round(quote.wholesalePrice * 100)) / 100;
+  return prefillPatientPricePence(
+    pharmacyPricePence(orders, draft.organisationId, line.productId, draft.id),
+    Math.round(quote.patientPrice * 100),
+    Math.round(quote.wholesalePrice * 100),
+  ) / 100;
+}
+
+type OrderDiscount = { mode: 'amount' | 'percent'; amount: number };
+
+/**
+ * The number the Step 4 discount field shows: an amount in pounds (it is held in
+ * pence), a percentage as it is. 0 when there is no discount.
+ */
+export function discountFieldValue(discount: OrderDiscount | null | undefined): number {
+  if (!discount || !(discount.amount > 0)) return 0;
+  return discount.mode === 'amount' ? discount.amount / 100 : discount.amount;
+}
+
+/** The discount for a number in the Step 4 field: pounds become pence, a percentage stays. */
+export function discountFromField(mode: OrderDiscount['mode'], shown: number): OrderDiscount {
+  return { mode, amount: mode === 'amount' ? Math.round(shown * 100) : shown };
+}
+
+/**
+ * The order discount in pence. For mode 'amount' the amount is in PENCE, as the server
+ * stores orderDiscountPence and mapPortalOrder reads it back. The Step 4 "£" field
+ * converts what staff type in pounds (discountFromField); do not change this to read pounds.
+ */
 export function discountPence(medicinesPence: number, discount: { mode: 'amount' | 'percent'; amount: number } | null | undefined) {
   const medicines = Math.max(0, Math.round(medicinesPence));
   if (!discount || !(discount.amount > 0)) return 0;

@@ -54,6 +54,7 @@ import { PrescriptionRefundDialog } from './orders/PrescriptionRefundDialog';
 import type { OrderRefundState } from '../shared/contracts';
 import { prescriptionResolution } from '../utils/prescriptionRefunds';
 import OrderLinesTable from '../components/OrderLinesTable';
+import PriceVsRrp from '../components/PriceVsRrp';
 import { OrderRefundDialog } from './orders/OrderRefundDialog';
 import { catalogFromPatientOrder, type RefundRequestInput } from '../utils/orderRefundCatalog';
 import { composeRefund } from '../utils/refundComposition';
@@ -78,8 +79,9 @@ import {
   type OrderStage,
   type StageFilter,
 } from '../utils/orderStage';
-import type { StockShippedPhase } from '../utils/stockShippedPhase';
+import { parcelCheckRows, type StockShippedPhase } from '../utils/stockShippedPhase';
 import { paymentBreakdownRows } from '../utils/paymentBreakdown';
+import { discountPence } from '../utils/commercial';
 import { orderPhase, supplierCancelledAfterCall, type OrderPhase, type OrderPhaseKind } from '../utils/orderPhase';
 import {
   ORDER_BOARD_LANES,
@@ -99,6 +101,7 @@ import { buildOrderTimelineEvents, buildPreOrderSteps, buildPrescriptionStageRai
 import RecordDialog, { allocateRecordLayer, RecordDialogClose } from '../components/RecordDialog';
 import ConfirmDialog, { useConfirmStep } from '../components/ConfirmDialog';
 import { findTargetOrder } from '../utils/orderTarget';
+import { deliveryGuidanceForOrder, londonDateKey } from '../utils/needsYou';
 import {
   collectOrderConsignments,
   orderCourierLabel,
@@ -1983,22 +1986,6 @@ function OrderDetail({ record, selectedPrescriptionId, onSelectPrescription, now
   );
 }
 
-function londonDateKey(value: Date | string) {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(new Date(value)).map(part => [part.type, part.value]));
-  return `${parts.year}-${parts.month}-${parts.day}`;
-}
-
-function deliveryGuidanceForOrder(order: PatientOrder) {
-  const inTransitAt = order.prescriptions.map(prescription => prescription.latestShipmentAt).find(Boolean);
-  const placedAt = order.prescriptions.map(prescription => prescription.placedAt).find(Boolean)
-    || order.payment.paidAt
-    || order.date
-    || new Date();
-  return curaleafDeliveryGuidance(inTransitAt || placedAt);
-}
-
 function deliveryRange(guidance: NonNullable<ReturnType<typeof curaleafDeliveryGuidance>>) {
   return `${formatDeliveryDate(guidance.windowStart)} – ${formatDeliveryDate(guidance.windowEnd)}`;
 }
@@ -2248,11 +2235,11 @@ function PhaseIdle({ children, action }: { children: ReactNode; action?: ReactNo
 /** `key` is the product id, so a line can be matched to what was ordered and priced. */
 type PackListLine = { key: string; name: string; packs: number };
 
-function PackList({ id, heading, lines, items, later = false }: { id: string; heading: string; lines: PackListLine[]; items?: readonly LineItem[]; later?: boolean }) {
+function PackList({ id, heading, lines, items }: { id: string; heading: string; lines: PackListLine[]; items?: readonly LineItem[] }) {
   return (
     <>
       <h4 id={id}>{heading}</h4>
-      <ul className={later ? 'order-task__later' : undefined} aria-labelledby={id}>
+      <ul aria-labelledby={id}>
         {lines.map(line => (
           <MedicineLine key={line.key} name={line.name} packs={packLabel(line.packs)} item={items?.find(item => item.productId === line.key)} />
         ))}
@@ -2279,6 +2266,44 @@ function MedicineFacts({ element: Tag = 'span', name, item, children }: { elemen
   const { state } = useApp();
   const tipId = useId();
   const [open, setOpen] = useState(false);
+  const openTimer = useRef<number | undefined>(undefined);
+  const hide = () => {
+    window.clearTimeout(openTimer.current);
+    setOpen(false);
+  };
+  // As on the Orders board's lane headers: hover waits a moment, so a pointer crossing the
+  // list doesn't flash cards over it; only keyboard focus opens it at once (a mouse click
+  // focuses the item too, and the browser hands focus back when the tab is reopened).
+  const showSoon = () => {
+    window.clearTimeout(openTimer.current);
+    openTimer.current = window.setTimeout(() => setOpen(true), 300);
+  };
+  const showOnKeyboardFocus = (target: HTMLElement) => {
+    let keyboard = true;
+    try {
+      keyboard = target.matches(':focus-visible');
+    } catch {
+      // An engine without :focus-visible: keep the old behaviour.
+    }
+    if (keyboard) setOpen(true);
+  };
+  useEffect(() => {
+    const timer = openTimer;
+    return () => window.clearTimeout(timer.current);
+  }, []);
+  // A scroll, resize or leaving the browser tab closes it, as with the lane cards.
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = () => setOpen(false);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    window.addEventListener('blur', close);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+      window.removeEventListener('blur', close);
+    };
+  }, [open]);
   const facts = medicineFacts(item, state.catalogue);
   if (!facts.length) return <Tag>{children}</Tag>;
   return (
@@ -2286,14 +2311,14 @@ function MedicineFacts({ element: Tag = 'span', name, item, children }: { elemen
       className={`medicine-line${Tag === 'span' ? ' medicine-line--inline' : ''}`}
       tabIndex={0}
       aria-describedby={tipId}
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
-      onFocus={() => setOpen(true)}
-      onBlur={() => setOpen(false)}
+      onMouseEnter={showSoon}
+      onMouseLeave={hide}
+      onFocus={event => showOnKeyboardFocus(event.currentTarget)}
+      onBlur={hide}
       onKeyDown={event => {
         if (event.key === 'Escape' && open) {
           event.stopPropagation();
-          setOpen(false);
+          hide();
         }
       }}
     >
@@ -2378,6 +2403,9 @@ function shippedSentence(parcel: StockShippedPhase, expectedBy: string | null, o
   ].filter(Boolean).join(' ');
 }
 
+/** The goods-in check, shown above the parcel's medicines. */
+const PARCEL_CHECKS = ['Each medicine is on this list', 'The pack count matches', 'Packaging is sealed and undamaged'] as const;
+
 function ParcelTask({ prescription, parcel, now, overdue, busy, nameFor, onAccept, onReportProblem, primary = true }: {
   prescription: Prescription;
   parcel: StockShippedPhase;
@@ -2398,7 +2426,7 @@ function ParcelTask({ prescription, parcel, now, overdue, busy, nameFor, onAccep
       title={overdue ? 'Has the parcel arrived?' : primary ? 'When the parcel arrives, check it' : 'When the next parcel arrives, check it'}
       detail={overdue
         ? 'If it has, check it against this list before you accept it. If not, chase Curaleaf.'
-        : 'The medicine and number of packs should match this list, and the packaging should be sealed and undamaged.'}
+        : 'Check it against this list before you accept it.'}
       note={`When you accept, the patient is emailed ${collectionEmailWhen(now)} that ${parcel.arrivingPacks === 1 ? 'it is' : 'they are'} ready to collect.`}
       actions={(
         <>
@@ -2424,35 +2452,44 @@ function ParcelTask({ prescription, parcel, now, overdue, busy, nameFor, onAccep
         </>
       )}
     >
-      <div className="order-task__list">
-        <PackList
-          id={`parcel-in-${prescription.id}`}
-          heading="In This Parcel"
-          items={prescription.items}
-          lines={parcel.arriving.map(line => ({ key: line.productId, name: nameFor(line.productId), packs: line.packs }))}
-        />
-        {parcel.stillToCome.length ? (
-          <>
-            <PackList
-              id={`parcel-later-${prescription.id}`}
-              heading="Not in This Parcel"
-              later
-              items={prescription.items}
-              lines={parcel.stillToCome.map(line => ({ key: line.productId, name: nameFor(line.productId), packs: line.packs }))}
-            />
-            <p className="order-task__later-note">
-              {parcel.stillWithCuraleafPacks > 0 ? `Curaleaf will send ${itThem(later)} separately.` : `${later === 1 ? 'It is' : 'They are'} on the way in another parcel.`} This is not a short delivery.
-            </p>
-          </>
-        ) : null}
+      <ul className="parcel-check__checks" aria-label="What to check">
+        {PARCEL_CHECKS.map(check => <li key={check}><Check size={14} aria-hidden="true" />{check}</li>)}
+      </ul>
+      <div className="parcel-check">
+        <div className="parcel-check__head" aria-hidden="true"><span>Medicine</span><span>In this parcel</span></div>
+        <ul className="parcel-check__lines" aria-label="Medicines in this parcel">
+          {parcelCheckRows(parcel).map(row => {
+            const name = nameFor(row.productId);
+            return (
+              <MedicineFacts key={row.productId} element="li" name={name} item={prescription.items.find(item => item.productId === row.productId)}>
+                <span className="parcel-check__name">
+                  {name}
+                  {row.toFollow ? <small>{packLabel(row.toFollow)} to follow</small> : null}
+                </span>
+                <strong className={row.inParcel ? undefined : 'is-none'}>
+                  {row.inParcel ? packLabel(row.inParcel) : 'None'}
+                  <span className="sr-only"> in this parcel</span>
+                </strong>
+              </MedicineFacts>
+            );
+          })}
+        </ul>
       </div>
+      {later ? (
+        <p className="order-task__later-note">
+          {later === 1 ? 'The pack to follow' : `The ${later} packs to follow`}{' '}
+          {parcel.stillWithCuraleafPacks > 0
+            ? `${later === 1 ? 'comes' : 'come'} separately from Curaleaf.`
+            : `${later === 1 ? 'is' : 'are'} on the way in another parcel.`} This is not a short delivery.
+        </p>
+      ) : null}
     </PhaseTask>
   );
 }
 
 /**
  * What the patient's payment covers, line by line: each medicine with its packs and price,
- * then any dispensing or delivery charge. With a refund, a second column shows what goes
+ * any discount, then any dispensing or delivery charge. With a refund, a second column shows what goes
  * back for each line, so staff can see exactly what they are refunding.
  */
 function PaymentBreakdown({ order, refund, heading, totalLabel, nameFor, card = false, prescriptionId }: {
@@ -2489,10 +2526,15 @@ function PaymentBreakdown({ order, refund, heading, totalLabel, nameFor, card = 
           {rows.map((row, index) => (
             <tr key={`${row.key}:${index}`}>
               <th scope="row">{row.label}</th>
-              <td>{money(row.paidPence / 100)}</td>
+              {/* The discount row is negative: −£5.00, with a true minus sign. A medicine
+                  shows Curaleaf's RRP for its packs under its price when the two differ. */}
+              <td>
+                {row.paidPence < 0 ? `−${money(-row.paidPence / 100)}` : money(row.paidPence / 100)}
+                {row.rrpPence != null ? <PriceVsRrp price={row.paidPence / 100} rrp={row.rrpPence / 100} /> : null}
+              </td>
               {refund ? (
                 <td className={row.refundPence === 0 ? 'is-kept' : undefined}>
-                  {row.refundPence === null ? '–' : row.refundPence === 0 ? 'Not Refunded' : money(row.refundPence / 100)}
+                  {row.refundPence === null ? '–' : row.refundPence === 0 ? 'Not Refunded' : row.refundPence < 0 ? `−${money(-row.refundPence / 100)}` : money(row.refundPence / 100)}
                 </td>
               ) : null}
             </tr>
@@ -3395,6 +3437,8 @@ function OrderDetailsDrawer({ order, selectedPrescription, selectedPrescriptionI
   const courierLabel = orderCourierLabel(detailOrder);
   const deliveryDestination = orderDeliveryDestination(detailOrder, pharmacyName);
   const paymentReference = order.payment.manualReference ?? order.payment.ref ?? null;
+  const prescriptionTotal = order.prescriptions.reduce((sum, rx) => sum + rxRevenue(rx), 0);
+  const discount = discountPence(Math.round(prescriptionTotal * 100), order.discount) / 100;
   const registration = selectedPrescription?.prescriberGmcNumber
     ? `GMC ${selectedPrescription.prescriberGmcNumber}`
     : selectedPrescription?.prescriberGphcNumber
@@ -3500,7 +3544,14 @@ function OrderDetailsDrawer({ order, selectedPrescription, selectedPrescriptionI
           <section className="order-details-block">
             <h3>{order.payment.status === 'paid' ? 'Order Payment' : 'Order Amount Due'}</h3>
             <dl className="order-details-kv">
-              <div><dt>Prescription total</dt><dd><LedgerValue>{money(order.prescriptions.reduce((sum, rx) => sum + rxRevenue(rx), 0))}</LedgerValue></dd></div>
+              <div><dt>Prescription total</dt><dd><LedgerValue>{money(prescriptionTotal)}</LedgerValue></dd></div>
+              {/* The lines carry their full price, so the discount is shown to make them add up to the total. */}
+              {discount > 0 ? (
+                <div>
+                  <dt>Discount</dt>
+                  <dd><LedgerValue>−{money(discount)}</LedgerValue></dd>
+                </div>
+              ) : null}
               {order.dispensingFee ? (
                 <div>
                   <dt>Dispensing fee</dt>

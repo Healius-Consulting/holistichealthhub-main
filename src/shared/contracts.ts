@@ -755,6 +755,8 @@ export interface PortalOrderRecord {
   prescriptions?: PortalOrderInput['prescriptions'];
   prescriptionFlow?: Record<string, PrescriptionFlowRecord>;
   medicineTotalPence?: number;
+  /** Discount taken off the medicines when the order was created, in pence. Absent from older APIs. */
+  orderDiscountPence?: number;
   dispensingFeePence: number;
   pharmacyDeliveryPence: number;
   deliveryPence?: number;
@@ -981,7 +983,8 @@ export interface OrderRefundState {
   status: 'pending_confirmation' | 'verifying' | 'reconciliation_required' | 'completed';
   amountPence: number;
   scope?: 'full' | 'partial';
-  lines?: Array<{ key: string; kind: 'medicine' | 'dispensing' | 'delivery'; label: string; amountPence: number; percent?: number }>;
+  /** A 'discount' line is the share of the order discount kept off the refund, as a positive amount. */
+  lines?: Array<{ key: string; kind: 'medicine' | 'dispensing' | 'delivery' | 'discount'; label: string; amountPence: number; percent?: number }>;
   method: 'worldpay_api' | 'worldpay_portal' | 'pharmacy_manual';
   paymentReference: string;
   transactionReference?: string | null;

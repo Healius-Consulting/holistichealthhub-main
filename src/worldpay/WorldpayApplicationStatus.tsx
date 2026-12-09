@@ -3,7 +3,7 @@ import { worldpayStatusLine } from './statusLine';
 
 /**
  * What the pharmacy is shown about its Worldpay application once it is sent (spec §3.5).
- * Used inside the form, on the onboarding page and in Settings → Payments.
+ * Used inside the form, on the onboarding page and in Settings → Integrations.
  */
 
 const TONE: Record<WorldpayApplicationStatus, 'green' | 'amber' | 'info' | 'red'> = {
@@ -26,7 +26,7 @@ export function WorldpayApplicationStatusPanel({ view, onOpenPayments }: { view:
       {line}
       {view.reference ? <small>Reference {view.reference}</small> : null}
       {view.status === 'ACCOUNT_OPEN' && onOpenPayments ? (
-        <button type="button" className="btn btn-sm" onClick={onOpenPayments}>Open Settings → Payments</button>
+        <button type="button" className="btn btn-sm" onClick={onOpenPayments}>Open Settings → Integrations</button>
       ) : null}
     </div>
   );

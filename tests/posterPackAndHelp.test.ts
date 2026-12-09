@@ -33,7 +33,7 @@ test('the poster pack is switched on in Settings', () => {
   assert.match(packs, /An A3 poster and a two-sided A5 leaflet/);
 });
 
-test('posters are offered from Awaiting Curaleaf onwards, while the eligibility link works', () => {
+test('posters are offered from Under Process onwards, while the eligibility link works', () => {
   for (const status of ['onboarding', 'intake_live', 'live']) assert.equal(posterPackAvailable(status), true, status);
   for (const status of ['paused', 'on_hold', undefined, null]) assert.equal(posterPackAvailable(status), false, String(status));
 });

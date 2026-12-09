@@ -76,7 +76,8 @@ export const TRAINING_CATALOGUE: CatalogueItem[] = Object.values(TRAINING_PRODUC
   unit: product.unit,
   source: 'training',
 }));
-type DemoLine = [ProductKey, number?];
+/** A demo line: the medicine, its packs, and how many pounds a pack is priced above Curaleaf's RRP. */
+type DemoLine = [ProductKey, number?, number?];
 
 export const TRAINING_PRESCRIBER = {
   id: 'sandbox-prescriber',
@@ -163,7 +164,7 @@ function later(value: Date, minutes: number) {
   return new Date(value.getTime() + minutes * 60 * 1000);
 }
 
-function lineItem([key, qty = 1]: DemoLine): LineItem {
+function lineItem([key, qty = 1, aboveRrp = 0]: DemoLine): LineItem {
   const product = TRAINING_PRODUCTS[key];
   return {
     productId: product.id,
@@ -173,12 +174,14 @@ function lineItem([key, qty = 1]: DemoLine): LineItem {
     unitsNeededCount: product.packSize * qty,
     // Per-pack prices: the app multiplies by qty (lineRevenue), so a 2-pack line is £170, not £340.
     cost: product.cost,
-    retail: product.retail,
+    retail: product.retail + aboveRrp,
+    // Curaleaf's RRP, as a live order carries it from its quote, so screens can compare.
+    suggestedRetail: product.retail,
   };
 }
 
 function linesTotal(lines: DemoLine[]) {
-  return lines.reduce((total, [key, qty = 1]) => total + TRAINING_PRODUCTS[key].retail * qty, 0);
+  return lines.reduce((total, [key, qty = 1, aboveRrp = 0]) => total + (TRAINING_PRODUCTS[key].retail + aboveRrp) * qty, 0);
 }
 
 type PackCounts = Pick<PrescriptionFulfilmentLine, 'ordered' | 'allocated' | 'shipped' | 'received' | 'collected'>;
@@ -412,11 +415,15 @@ function sandboxOrders(organisationId: string, now: Date): PatientOrder[] {
   const ctx: OrderContext = { organisationId, patients, now };
   const flower = TRAINING_PRODUCT.retail;
   const tick = (days: number, time: string, minutes = 0) => later(at(now, days, time), minutes);
+  // The pharmacy prices this flower pack £5 above Curaleaf's RRP, so training shows "RRP … · +£5.00".
+  // Order 101 is the latest flower order (after 113 at 15:20), so the catalogue's Your Price
+  // reads its price too.
+  const aboveRrp: DemoLine[] = [['flower', 1, 5]];
 
   // Today's board: one order in every lane the tour points at.
   const current: PatientOrder[] = [
-    order(ctx, 101, 'jamie', tick(1, '09:05'), requested(101, tick(1, '09:05', 3), flower, 'Payment requested. Not yet received.'), [
-      rx(1011, 'draft', [['flower']], tick(1, '09:05')),
+    order(ctx, 101, 'jamie', tick(1, '15:45'), requested(101, tick(1, '15:45', 3), linesTotal(aboveRrp), 'Payment requested. Not yet received.'), [
+      rx(1011, 'draft', aboveRrp, tick(1, '15:45')),
     ]),
     order(ctx, 102, 'riley', tick(2, '11:05'), paid(102, tick(2, '11:05', 5), TRAINING_PRODUCTS.oil.retail, 'Paid. Waiting for Curaleaf prescription check.'), [
       rx(1021, 'awaiting-approval', [['oil']], tick(2, '11:05'), { curaleafPrescriptionState: 'PENDING' }),

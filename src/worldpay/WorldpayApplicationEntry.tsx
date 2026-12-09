@@ -7,7 +7,7 @@ import { WorldpayApplicationStatusPanel } from './WorldpayApplicationStatus';
 const CLOSED: ReadonlyArray<WorldpayApplicationView['status']> = ['WITHDRAWN', 'DECLINED'];
 
 /**
- * Settings → Payments: "Apply for a Worldpay account" (spec §3.1), "Continue application" for a
+ * Settings → Integrations: "Apply for a Worldpay account" (spec §3.1), "Continue application" for a
  * saved draft, or the application's status once it is sent. Same form and draft as the
  * onboarding page and the go-live checklist. FB-19: there is always a way in until the
  * application is sent, and a way to start again after a withdrawn or declined one.

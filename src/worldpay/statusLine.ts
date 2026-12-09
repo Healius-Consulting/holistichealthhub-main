@@ -16,7 +16,7 @@ export function worldpayStatusLine(view: Pick<WorldpayApplicationView, 'status' 
     case 'QUERY':
       return `Worldpay have asked a question about your application: ${view.statusNote ?? ''}`.trim();
     case 'ACCOUNT_OPEN':
-      return 'Your Worldpay account is open. Enter your details in Settings → Payments.';
+      return 'Your Worldpay account is open. Enter your details in Settings → Integrations.';
     case 'CONNECTED':
       return 'Worldpay connected. Payment links are active.';
     case 'WITHDRAWN':

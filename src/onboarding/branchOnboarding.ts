@@ -1,6 +1,6 @@
 /**
  * The pharmacy portal's onboarding rules, kept free of React so they can be tested:
- * the account status card, the Awaiting Curaleaf banner, the screens that wait for
+ * the account status card, the Under Process banner, the screens that wait for
  * go-live, and the Onboarding queue.
  */
 
@@ -143,7 +143,7 @@ export function preLiveLockedScreen(
 }
 
 // ---------------------------------------------------------------------------
-// The Awaiting Curaleaf banner (one banner; Demo mode has its own instead).
+// The Under Process banner (one banner; Demo mode has its own instead).
 
 export type AwaitingSetupBanner = { title: string; submitted: string | null; body: string };
 
@@ -196,12 +196,12 @@ export const ONBOARDING_QUEUE: readonly QueueEntry[] = [
     // Only HHH completes this: it ticks itself when the PHAR code and API key are in.
     id: 'awaiting_curaleaf',
     build: ({ live }) => ({
-      title: 'Awaiting Curaleaf',
+      title: 'Under Process',
       detail: live
         ? 'Your Curaleaf account is open and your account is live.'
         : 'Curaleaf Laboratories are opening your account. We complete this step when they send your account details.',
       state: live ? 'done' : 'waiting',
-      status: live ? 'Live' : 'Awaiting Curaleaf',
+      status: live ? 'Live' : 'Under Process',
       action: null,
     }),
   },

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { draftCopyOfOrder } from '../src/utils/orderDraftCopy.ts';
+import { draftCopyOfOrder, replacementLineCopy } from '../src/utils/orderDraftCopy.ts';
 import type { PatientOrder, Prescription } from '../src/context/AppContext.tsx';
 
 const rx = (overrides: Partial<Prescription>): Prescription => ({
@@ -95,4 +95,34 @@ test('a redraft follows what the pharmacy can offer now', () => {
   const linkSource = { ...source, paymentRoute: 'worldpay' } as PatientOrder;
   assert.equal(draftCopyOfOrder(linkSource, blankDraft({ paymentRoute: 'manual' }), 1).paymentRoute, 'manual');
   assert.equal(draftCopyOfOrder(source, blankDraft({ pharmacyDeliveryAllowed: false }), 1).pharmacyDelivery, 0);
+});
+
+test('a redraft keeps the cancelled order\'s own price, so a new quote does not replace it', () => {
+  const priced = {
+    ...source,
+    prescriptions: [rx({ items: [{ productId: 'p-1', name: 'Medicine One', qty: 1, cost: 68, retail: 95, suggestedRetail: 85 }] })],
+  } as PatientOrder;
+  const [line] = draftCopyOfOrder(priced, blankDraft(), 1).prescriptions[0].items;
+  assert.equal(line.retail, 95);
+  assert.equal(line.priceOverridden, true);
+  assert.equal('suggestedRetail' in line, false, 'the new quote supplies the current RRP');
+  // A line with no price yet takes its price from the quote as usual.
+  const unpriced = { ...source, prescriptions: [rx({ items: [{ productId: 'p-1', name: 'Medicine One', qty: 1, cost: null, retail: 0 }] })] } as PatientOrder;
+  assert.equal(draftCopyOfOrder(unpriced, blankDraft(), 1).prescriptions[0].items[0].priceOverridden, undefined);
+});
+
+test('a paid replacement starts at Curaleaf\'s suggested price, as the server charges it', () => {
+  // Paid at £95 against an £85 RRP: the server prices the replacement at the quote.
+  const line = replacementLineCopy({ productId: 'p-1', name: 'Medicine One', qty: 1, cost: 68, retail: 95, suggestedRetail: 85, priceOverridden: true }, true);
+  assert.equal(line.retail, 85);
+  assert.equal('priceOverridden' in line, false, 'the server ignores staff prices on a paid replacement');
+  assert.equal('suggestedRetail' in line, false, 'the new quote supplies the current RRP');
+  // With no suggested price on the source, the line keeps its price until the quote arrives.
+  assert.equal(replacementLineCopy({ productId: 'p-1', qty: 1, cost: 68, retail: 95 }, true).retail, 95);
+});
+
+test('any other replacement keeps the line as it was, less the old suggested price', () => {
+  const line = replacementLineCopy({ productId: 'p-1', qty: 1, cost: 68, retail: 95, suggestedRetail: 85, priceOverridden: true }, false);
+  assert.deepEqual(line, { productId: 'p-1', qty: 1, cost: 68, retail: 95, priceOverridden: true });
+  assert.deepEqual(replacementLineCopy({ productId: 'p-1', qty: 1, cost: 68, retail: 95 }, false), { productId: 'p-1', qty: 1, cost: 68, retail: 95 });
 });

@@ -31,8 +31,10 @@ test('"this month" is the London month', () => {
 test('the Overview pipeline tiles open Orders on the group they count', () => {
   const overview = readFileSync(new URL('../src/pages/PharmacyOverview.tsx', import.meta.url), 'utf8');
   for (const [count, filter] of [['awaitingPayment', 'awaiting-payment'], ['supplierFulfilment', 'awaiting-fulfilment'], ['readyForCollection', 'ready']]) {
-    assert.match(overview, new RegExp(`openOrders\\('${filter}'\\)\\}>\\s*<strong>\\{overview\\.summary\\.${count}\\}`), `${count} tile filters to ${filter}`);
+    assert.match(overview, new RegExp(`filter: '${filter}', label: '[^']+', count: overview\\.summary\\.${count} \\}`), `${count} tile filters to ${filter}`);
   }
+  assert.match(overview, /onClick=\{\(\) => onOpen\(stage\.filter\)\}/);
+  assert.match(overview, /<PipelineStrip stages=\{pipelineStages\} onOpen=\{openOrders\} \/>/);
   assert.match(overview, /census=\{overview\.patientCensus\}/);
   // The demo Overview, census included, is worked out from the demo state itself.
   assert.match(overview, /buildSandboxOverview\(\{\s*organisation,\s*patients: state\.crm,\s*orders: state\.orders,/);

@@ -43,7 +43,7 @@ import { Answered, Field, FormBottom, FormIntro, FormTop, OptionCards, RequiredK
  * The Worldpay merchant application (spec 01, 18 Nov 2026): "Before you start" and
  * five steps, saved as a draft as the pharmacy types, then submitted once. The same
  * form opens from the onboarding page (held against the onboarding request), the
- * go-live checklist and Settings → Payments (held against the branch).
+ * go-live checklist and Settings → Integrations (held against the branch).
  */
 
 const HHH_WEBSITE = 'https://www.holistichealthhub.live/';
@@ -507,7 +507,7 @@ function StartStep({ answers, view, onChoose }: { answers: WorldpayAnswers; view
         {answers.existingAccount === 'online' ? (
           <div className="wpa-banner is-green">
             <strong>You do not need to apply.</strong>
-            Get your API keys from your Worldpay dashboard and enter them in Settings → Payments. The guide there shows where to find them.
+            Get your API keys from your Worldpay dashboard and enter them in Settings → Integrations. The guide there shows where to find them.
           </div>
         ) : null}
       </Section>
@@ -1030,7 +1030,7 @@ function CheckStep({ answers, declaration, setDeclaration, problemFor, onEdit }:
           <li>We send your application to Worldpay.</li>
           <li>Worldpay may contact {b.contactName || 'your contact'} with questions. They may also ask for ID verification: photo ID and a recent proof of home address for each director and owner.</li>
           <li>Worldpay send you their agreement to sign. The contract is between your pharmacy and Worldpay.</li>
-          <li>When your account is open, Worldpay send you login details for your Worldpay dashboard. Log in, find your API keys there, and paste them into Settings → Payments on Holistic Health Hub. That completes the set-up and switches card payments on.</li>
+          <li>When your account is open, Worldpay send you login details for your Worldpay dashboard. Log in, find your API keys there, and paste them into Settings → Integrations on Holistic Health Hub. That completes the set-up and switches card payments on.</li>
         </ol>
         <small className="wpa-tiny">Until then you can keep taking payment in the pharmacy and recording it on the platform as you do now.</small>
       </div>
