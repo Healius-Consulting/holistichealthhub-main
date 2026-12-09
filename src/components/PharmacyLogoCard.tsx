@@ -4,9 +4,10 @@ import { describeApiError, getOwnLogo, removeOwnLogo, uploadOwnLogo } from '../s
 import { EMAIL_LOGO_SPEC, normalisePharmacyLogo } from '../utils/pharmacyLogo';
 
 /**
- * The pharmacy's own logo, in Settings → Assets. It heads the pharmacy's patient emails
- * and goes on its poster pack; without one, both use the pharmacy's name. HHH admin can
- * still set it too, from the pharmacy's admin page.
+ * The pharmacy's own logo, in Settings → Organisation beside Brand and Website, laid out
+ * like the cards around it. It heads the pharmacy's patient emails and goes on its poster
+ * pack; without one, both use the pharmacy's name. HHH admin can still set it too, from
+ * the pharmacy's admin page.
  *
  * `sandbox` (Demo mode or local preview) never touches the server: the chosen logo is
  * shown for this visit only.
@@ -83,41 +84,44 @@ export default function PharmacyLogoCard({
     }
   };
 
+  const idle = !busy && !loading;
   return (
-    <section className="pharmacy-details__card is-wide" aria-labelledby="settings-card-logo">
+    <section className="pharmacy-details__card pharmacy-logo" aria-labelledby="settings-card-logo">
       <header>
         <span className="pharmacy-details__icon" aria-hidden="true"><ImageIcon size={16} /></span>
         <h4 id="settings-card-logo">Logo</h4>
-      </header>
-      <div className="pharmacy-settings-page__logo">
-        <div className="pharmacy-settings-page__logo-preview" aria-live="polite">
-          {loading
-            ? <LoaderCircle size={16} aria-label="Loading your logo" />
-            : url
-              ? <img src={url} alt={`${pharmacyName} logo`} />
-              : <strong>{pharmacyName}</strong>}
-        </div>
-        <div className="pharmacy-settings-page__logo-text">
-          <p className="pharmacy-details__note">
-            {url
-              ? 'Heads your patient emails and goes on your poster and leaflet.'
-              : 'No logo yet, so your patient emails and posters show your pharmacy name.'}
-            {' '}PNG, JPEG or WebP. It is fitted to {EMAIL_LOGO_SPEC.assetWidth} × {EMAIL_LOGO_SPEC.assetHeight} pixels for you.
-          </p>
-          {error ? <p className="pharmacy-details__error" role="alert">{error}</p> : null}
-          <div className="pharmacy-details__actions is-start">
-            <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={event => void choose(event)} />
-            <button className="btn btn-primary btn-sm" type="button" disabled={busy || loading} onClick={() => input.current?.click()}>
-              <ImagePlus size={13} /> {busy ? 'Saving…' : url ? 'Replace Logo' : 'Upload Logo'}
+        <span className="pharmacy-logo__actions">
+          {url ? (
+            <button className="btn btn-sm" type="button" disabled={!idle} aria-label={idle ? 'Remove logo' : undefined} onClick={() => void remove()}>
+              <Trash2 size={13} /> Remove
             </button>
-            {url ? (
-              <button className="btn btn-sm" type="button" disabled={busy || loading} onClick={() => void remove()}>
-                <Trash2 size={13} /> Remove
-              </button>
-            ) : null}
-          </div>
+          ) : null}
+          <button className="btn btn-sm" type="button" disabled={!idle} aria-label={idle ? (url ? 'Replace logo' : 'Upload logo') : undefined} onClick={() => input.current?.click()}>
+            <ImagePlus size={13} /> {busy ? 'Saving…' : url ? 'Replace' : 'Upload'}
+          </button>
+        </span>
+      </header>
+      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={event => void choose(event)} />
+      <dl className="pharmacy-details__list">
+        <div className="pharmacy-details__row">
+          <dt>Current logo</dt>
+          <dd>
+            <span className="pharmacy-logo__preview" aria-live="polite">
+              {loading
+                ? <LoaderCircle size={16} className="spin" aria-label="Loading your logo" />
+                : url
+                  ? <img src={url} alt={`${pharmacyName} logo`} />
+                  : <strong>{pharmacyName}</strong>}
+            </span>
+            {loading ? null : <small>{url ? 'Heads your patient emails, poster and leaflet.' : 'None yet, so your pharmacy name is used.'}</small>}
+          </dd>
         </div>
-      </div>
+        <div className="pharmacy-details__row">
+          <dt>File</dt>
+          <dd>PNG, JPEG or WebP<small>Fitted to {EMAIL_LOGO_SPEC.assetWidth} × {EMAIL_LOGO_SPEC.assetHeight} pixels for you.</small></dd>
+        </div>
+      </dl>
+      {error ? <p className="pharmacy-details__error" role="alert">{error}</p> : null}
     </section>
   );
 }

@@ -161,7 +161,10 @@ export default function PharmacySettings({ initialSection }: { initialSection?: 
       if (!found && linkTarget.focus && attempts++ < 25) { timer = window.setTimeout(go, 120); return; }
       const card = (found?.closest('.content-pack__group, .pharmacy-details__card') as HTMLElement | null) ?? found;
       if (!card) { goToSection(linkTarget.section, true); return; }
-      setActiveSection(linkTarget.section);
+      // Highlight the section the card is really in, so a link written before a card
+      // moved (the logo used to be under Assets) still lights the right tab.
+      const home = card.closest('[id^="settings-section-"]')?.id.slice('settings-section-'.length);
+      setActiveSection(SETTINGS_SECTIONS.some(section => section.id === home) ? home as SettingsSection : linkTarget.section);
       const scroller = scrollParentOf(card);
       const barHeight = navRef.current?.offsetHeight ?? 0;
       const scrollerTop = scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect().top;
@@ -642,6 +645,14 @@ export default function PharmacySettings({ initialSection }: { initialSection?: 
               })}
               notify={(message, tone) => dispatch({ type: 'ADD_TOAST', message, toastType: tone })}
             />
+            {/* Logo: part of who the pharmacy is, so it sits beside the brand colour. */}
+            <PharmacyLogoCard
+              pharmacyName={organisation.name}
+              initialUrl={organisation.emailLogoUrl ?? null}
+              sandbox={sandboxPortal}
+              onChange={setOwnLogoUrl}
+              notify={notify}
+            />
         </div>
         </fieldset>
       </section>
@@ -777,13 +788,6 @@ export default function PharmacySettings({ initialSection }: { initialSection?: 
                 <p className="pharmacy-details__note">The same link as a high-resolution image, for leaflets, posters and other printed material.</p>
               </div>
             </section>
-            <PharmacyLogoCard
-              pharmacyName={organisation.name}
-              initialUrl={organisation.emailLogoUrl ?? null}
-              sandbox={sandboxPortal}
-              onChange={setOwnLogoUrl}
-              notify={notify}
-            />
             {/* FB-20: one card per pack, one download per group. C.1 and C.2 are built here for this pharmacy. */}
             <ContentPacks
               sandbox={sandboxPortal}
