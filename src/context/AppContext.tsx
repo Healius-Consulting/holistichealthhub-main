@@ -1,10 +1,11 @@
 import { createContext, useContext, useReducer, useEffect, useRef, type ReactNode } from 'react';
 import { prescriptionDateIsCurrent } from '@hhh/domain/prescription-date';
-import { ApiRequestError, getCuraleafCatalogue, getCuraleafConnectionStatus, getDevCuraleafCatalogue, getOrderDrafts, getPortalPatientDirectory, getPortalOrders, getWorldpayConnectionStatus, isApiConfigured } from '../shared/api';
+import { ApiRequestError, getCuraleafCatalogue, getCuraleafConnectionStatus, getOrderDrafts, getPortalPatientDirectory, getPortalOrders, getWorldpayConnectionStatus, isApiConfigured } from '../shared/api';
 import type { CuraleafCancellationState, OrderCancellationState, OrderDraftRecord, OrderRefundState, PortalOrderRecord, PortalPendingEnquiryRecord, PrescriptionReplacementSummary, RedoPriceResolution } from '../shared/contracts';
 import { activeRedoPriceResolution } from '../shared/contracts';
 import { mapPortalEnquiryRecord, mapPortalPatientRecord } from '../utils/pharmacyPatientDirectory';
-import { isLocalPortalPreview, localPortalPreview, localPreviewStaff } from '../dev/localPortalPreview';
+import { isLocalPortalPreview, localPortalPreview, localPreviewPreLive, localPreviewStaff } from '../dev/localPortalPreview';
+import { TRAINING_CATALOGUE } from '../training/sandboxPack';
 import { ledgerDemoPatients } from '../dev/localAdminLedger';
 import { ORGANISATIONS, isOpenPharmacyWorkspace, isTrainingSandboxPatient, resolvePharmacyWorkspaceMode, trainingWorkspace, usesSandboxDummyPack } from '../training/workspace';
 import { saveDemo, type DemoData } from '../training/demoMode';
@@ -669,6 +670,7 @@ export type Action =
   | { type: 'CLEAR_NAVIGATION_TARGET' }
   | { type: 'SET_CATALOGUE_LOADING' }
   | { type: 'SET_CATALOGUE_IDLE' }
+  | { type: 'SET_TRAINING_CATALOGUE' }
   | { type: 'REQUEST_CATALOGUE_REFRESH' }
   | { type: 'REQUEST_PATIENT_DIRECTORY_REFRESH' }
   | { type: 'PATIENT_DIRECTORY_REFRESH_SETTLED' }
@@ -1363,6 +1365,19 @@ function reducer(state: AppState, action: Action): AppState {
           : integration),
       };
     }
+    case 'SET_TRAINING_CATALOGUE':
+      // Local preview only: the demo medicines, priced, and never cached as Curaleaf's.
+      // Already loaded is left alone: a new timestamp would re-run the loading effect.
+      if (state.catalogueSource === 'training' && !state.catalogueLoading && !state.catalogueError) return state;
+      return {
+        ...state,
+        catalogue: TRAINING_CATALOGUE,
+        catalogueSource: 'training',
+        catalogueLoading: false,
+        catalogueError: null,
+        catalogueNotConnected: false,
+        catalogueUpdatedAt: new Date().toISOString(),
+      };
     case 'SET_CATALOGUE_ERROR':
       return {
         ...state,
@@ -2470,6 +2485,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       dispatch({ type: 'SET_CATALOGUE_IDLE' });
       return;
     }
+    // Local preview has no API catalogue. It shows the demo medicines, or with
+    // &prelive=1 what a pharmacy not yet connected sees: Curaleaf's product list.
+    if (useLocalSandbox) {
+      dispatch(localPreviewPreLive
+        ? { type: 'SET_CATALOGUE_ERROR', message: 'Curaleaf is not connected for this preview.', notConnected: true }
+        : { type: 'SET_TRAINING_CATALOGUE' });
+      return;
+    }
 
     // A bumped nonce is a person pressing Refresh, and that always goes to the
     // network however fresh the cache looks.
@@ -2485,9 +2508,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // Only the empty-catalogue case gets a spinner; a revalidation keeps the
       // packs staff are already reading on screen.
       if (reason !== 'revalidate') dispatch({ type: 'SET_CATALOGUE_LOADING' });
-      const request = useLocalSandbox
-        ? getDevCuraleafCatalogue()
-        : getCuraleafCatalogue(state.currentOrganisationId, reason === 'forced' ? catalogueRefreshNonce : undefined);
+      const request = getCuraleafCatalogue(state.currentOrganisationId, reason === 'forced' ? catalogueRefreshNonce : undefined);
       request.then(catalogue => {
         if (cancelled) return;
         const environment = curaleafCatalogueEstate(catalogue.environment);
