@@ -53,6 +53,7 @@ const GET_STAFF_USER_GQL = `
       disabled
       preferences
       pharmsmartUserKey
+      jobRole
       invitedAt
       activatedAt
       lastSignedInAt
@@ -99,8 +100,15 @@ const LIST_PHARMACY_STAFF_BY_ORG_GQL = `
       status
       disabled
       pharmsmartUserKey
+      jobRole
       createdAt
     }
+  }
+`;
+
+const SET_STAFF_JOB_ROLE_GQL = `
+  mutation SetStaffJobRole($uid: String!, $jobRole: String!) {
+    staffUser_update(key: { uid: $uid }, data: { jobRole: $jobRole })
   }
 `;
 
@@ -365,6 +373,10 @@ export class SqlIdentityRepository implements IdentityRepositoryPort {
       { variables: { uid } }
     );
     return result.data.staffUser ?? null;
+  }
+
+  async setStaffJobRole(uid: string, jobRole: string): Promise<void> {
+    await dataConnect.executeGraphql<unknown, { uid: string; jobRole: string }>(SET_STAFF_JOB_ROLE_GQL, { variables: { uid, jobRole } });
   }
 
   async listPharmacyStaffByOrganisationId(organisationId: string): Promise<StaffUserRecord[]> {

@@ -1,3 +1,4 @@
+import type { StaffJobRole } from './jobRole';
 import type { OnboardingAwaitingMessage, OnboardingHoldMessage } from '../shared/api';
 export type StaffRole = 'hhh_admin' | 'pharmacy_staff';
 
@@ -5,6 +6,8 @@ export interface AuthenticatedStaff {
   uid: string;
   email: string;
   name: string;
+  /** Their own job label (jobRole.ts): Superintendent, Pharmacist, Manager or Staff. */
+  jobRole?: StaffJobRole;
   role: StaffRole;
   organisationId?: string;
   emailVerified: boolean;
@@ -32,7 +35,7 @@ export interface PharmsmartSetup {
   pharmacyName: string | null;
   /** Set once a 6-digit code was emailed: the code step shows, with these details for a resend. */
   codeTicket?: string | null;
-  person?: { email: string; firstName: string; lastName: string } | null;
+  person?: { email: string; firstName: string; lastName: string; jobRole?: StaffJobRole } | null;
 }
 
 /** Curaleaf account form values PharmSmart sent. A missing key is left for the pharmacy to type. */

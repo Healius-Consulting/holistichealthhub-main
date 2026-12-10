@@ -241,6 +241,8 @@ export type PharmsmartEmailCodeClaims = {
   email: string;
   firstName: string;
   lastName: string;
+  /** The job they picked on the setup form (job-role.ts). */
+  jobRole?: string;
   exp: number;
 };
 
@@ -292,6 +294,7 @@ export function readPharmsmartEmailCodeTicket(
       email: parsed.email,
       firstName: parsed.firstName,
       lastName: parsed.lastName,
+      ...(typeof parsed.jobRole === 'string' ? { jobRole: parsed.jobRole } : {}),
       exp: parsed.exp,
     };
   } catch {

@@ -405,7 +405,7 @@ export async function redeemPharmsmartLogin(token: string) {
   });
 }
 
-export async function completePharmsmartSetup(input: { ticket: string; email: string; firstName: string; lastName: string } | { codeTicket: string; code: string }) {
+export async function completePharmsmartSetup(input: { ticket: string; email: string; firstName: string; lastName: string; jobRole?: string } | { codeTicket: string; code: string }) {
   if (!csrfToken) await getAuthCsrf();
   return performApiRequest<PharmsmartLoginResult>('/v1/auth/pharmsmart/setup', {
     method: 'POST',
@@ -2082,6 +2082,14 @@ export function getStaffAccessibilityPreferences() {
 
 export function getPortalSession() {
   return apiRequest<PortalSession>('/v1/portal/session');
+}
+
+/** The signed-in person's own job label. Grants nothing. Not sent from demo mode (a write). */
+export function updateOwnJobRole(jobRole: string) {
+  return apiRequest<{ jobRole: string }>('/v1/portal/me/job-role', {
+    method: 'PATCH',
+    body: JSON.stringify({ jobRole }),
+  });
 }
 
 export function updateStaffAccessibilityPreferences(preferences: StaffAccessibilityPreferences) {

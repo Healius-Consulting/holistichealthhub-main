@@ -1,3 +1,4 @@
+import { staffJobRole, type StaffJobRole } from '../../domain/identity/job-role.js';
 import { resolveOwnerUid } from '../../domain/identity/pharmacy-owner.js';
 import type { StaffUserRecord } from '../../repositories/ports/identity.port.js';
 
@@ -11,6 +12,8 @@ export interface PortalPharmacyStaffAccount {
   pharmacyId: string;
   organisationId: string;
   contactRole: 'owner' | 'staff';
+  /** The person's own job label: Superintendent, Pharmacist, Manager or Staff. */
+  jobRole: StaffJobRole;
   status: 'invited' | 'active' | 'disabled';
   createdAt: string;
 }
@@ -80,6 +83,7 @@ export function toPortalPharmacyStaffAccounts(
     pharmacyId: organisationId,
     organisationId,
     contactRole: record.uid === ownerUid ? 'owner' : 'staff',
+    jobRole: staffJobRole(record.jobRole),
     status: lowerStaffStatus(record.status),
     createdAt: record.createdAt ?? new Date(0).toISOString(),
   }));

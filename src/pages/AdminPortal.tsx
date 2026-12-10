@@ -78,6 +78,7 @@ import CompactPatientCell from '../components/CompactPatientCell';
 import { formatPatientDob } from '../utils/patientDob';
 import { compactPatientName } from '../utils/patientName';
 import ConditionList from '../components/ConditionList';
+import { staffJobRoleLabel } from '../auth/jobRole';
 import ConditionEditor from '../components/ConditionEditor';
 import { LEGACY_PHARMACY_DECISION_REASON, PHARMACY_REVIEWER_DISPLAY, isNegativeEligibilityStatus, pharmacyDecisionReason } from '../utils/eligibilityPresentation';
 import { appPathPrefix } from '../auth/surface-path';
@@ -887,7 +888,7 @@ function PharmacyStaffManager({ organisation, onCountChange }: { organisation: P
         {staff.map(account => (
           <div className="admin-staff-row" key={account.uid}>
             <div className="staff-avatar">{account.displayName.split(/\s+/).map(part => part[0]).join('').slice(0, 2).toUpperCase()}</div>
-            <div><strong>{account.displayName}</strong><span>{account.email}</span></div>
+            <div><strong>{account.displayName}</strong><span>{staffJobRoleLabel(account.jobRole)} · {account.email}</span></div>
             <span className={`pill ${account.contactRole === 'owner' ? 'pill-info' : 'pill-neutral'}`}>{account.contactRole === 'owner' ? 'Owner' : 'Staff'}</span>
             <span className={`pill ${account.status === 'active' ? 'pill-green' : account.status === 'disabled' ? 'pill-red' : 'pill-amber'}`}>{account.status}</span>
             <div className="admin-staff-row-actions">

@@ -1,3 +1,4 @@
+import { staffJobRole, type StaffJobRole } from '../../domain/identity/job-role.js';
 import { createHash } from 'node:crypto';
 import { HttpError } from '../../domain/common/errors.js';
 import {
@@ -133,6 +134,8 @@ export class PharmsmartSsoService {
     createAccount: (input: { email: string; displayName: string; organisationId: string; pharmsmartUserKey: string }) => Promise<string>;
     /** Emails the setup verification code. Throws if it could not be sent. */
     sendEmailCode: (input: { to: string; code: string; idempotencyKey: string }) => Promise<void>;
+    /** Saves the job the person picked on the setup form (a label; grants nothing). */
+    setJobRole: (uid: string, jobRole: StaffJobRole) => Promise<void>;
     /** Saves the pharmacy key on a branch that has none. */
     linkPharmacyKey: (organisationId: string, pharmacyKey: string) => Promise<boolean>;
     /** Fills blank branch details and queues differences for review. Best effort: never fails sign-in. */
@@ -259,6 +262,7 @@ export class PharmsmartSsoService {
     email?: string | null;
     firstName?: string | null;
     lastName?: string | null;
+    jobRole?: string | null;
     codeTicket?: string | null;
     code?: string | null;
   }, context: PharmsmartRedeemContext): Promise<PharmsmartLoginResult> {
@@ -327,6 +331,7 @@ export class PharmsmartSsoService {
         email: person.email,
         firstName: person.firstName,
         lastName: person.lastName,
+        jobRole: staffJobRole(input.jobRole),
       }, code, this.deps.setupSecret);
       try {
         await this.deps.sendEmailCode({ to: person.email, code, idempotencyKey: `pharmsmart-email-code:${createHash('sha256').update(codeTicket).digest('hex').slice(0, 40)}` });
@@ -346,8 +351,10 @@ export class PharmsmartSsoService {
     }
 
     // The code matched: the email is theirs.
+    const jobRole = staffJobRole(verified.jobRole);
     if (reattach) {
       await this.deps.adoptAccount(reattach, claims.pharmsmartUserKey);
+      await this.deps.setJobRole(reattach.uid, jobRole);
       await this.deps.audit({
         organisationId: claims.organisationId,
         actorUid: reattach.uid,
@@ -379,6 +386,7 @@ export class PharmsmartSsoService {
       }
       throw error;
     }
+    await this.deps.setJobRole(uid, jobRole);
 
     await this.deps.audit({
       organisationId: claims.organisationId,

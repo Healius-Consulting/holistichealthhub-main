@@ -38,6 +38,7 @@ function service(
   const lookedUp: string[] = [];
   const audits: AppendAuditInput[] = [];
   const codes: Array<{ to: string; code: string; idempotencyKey: string }> = [];
+  const jobRoles: Array<{ uid: string; jobRole: string }> = [];
   const created: Array<{ email: string; displayName: string; organisationId: string; pharmsmartUserKey: string }> = [];
   const adopted: string[] = [];
   const minted: string[] = [];
@@ -69,6 +70,7 @@ function service(
     findEmailOwner: async email => options.emailOwners?.[email] ?? staff.find(member => member.email === email) ?? null,
     adoptAccount: async member => { adopted.push(member.uid); },
     sendEmailCode: async input => { codes.push(input); },
+    setJobRole: async (uid, jobRole) => { jobRoles.push({ uid, jobRole }); },
     createAccount: async input => {
       if (options.createFails) {
         // Another tab made the account with this key first.
@@ -109,7 +111,7 @@ function service(
     },
     awaitingMessage: async branchName => ({ heading: 'We’re setting up your account', paragraphs: [`${branchName} is with Curaleaf`], footer: 'Questions?' }),
   });
-  return { sso, audits, codes, created, adopted, minted, staff, lookedUp, branchHolds, linked, recorded, branches };
+  return { sso, audits, codes, jobRoles, created, adopted, minted, staff, lookedUp, branchHolds, linked, recorded, branches };
 }
 
 /** Both setup steps: name and email (a code is emailed), then that code. */
@@ -221,6 +223,23 @@ describe('PharmSmart redemption (Dec 2026 keys)', () => {
       );
       assert.deepEqual([created, minted, adopted], [[], [], []], label);
     }
+  });
+
+  it('saves the job the person picked, carried through the emailed code; none picked is Staff', async () => {
+    const harness = service();
+    const setup = await harness.sso.redeem('opaque-token', context);
+    if (setup.status !== 'setup') return assert.fail('expected setup');
+    const sent = await harness.sso.completeSetup({ ticket: setup.ticket, email: 'amina@pharmacy.test', firstName: 'Amina', lastName: 'Khan', jobRole: 'SUPERINTENDENT' }, context);
+    if (sent.status !== 'verify') return assert.fail('expected verify');
+    assert.deepEqual(harness.jobRoles, [], 'nothing saved before the code');
+    await harness.sso.completeSetup({ codeTicket: sent.codeTicket, code: harness.codes[0]?.code ?? '' }, context);
+    assert.deepEqual(harness.jobRoles, [{ uid: 'sso-1', jobRole: 'SUPERINTENDENT' }]);
+
+    const plain = service();
+    const again = await plain.sso.redeem('opaque-token', context);
+    if (again.status !== 'setup') return assert.fail('expected setup');
+    await setUpWithCode(plain, again.ticket, { email: 'amina@pharmacy.test', firstName: 'Amina', lastName: 'Khan' });
+    assert.equal(plain.jobRoles[0]?.jobRole, 'STAFF');
   });
 
   it('refuses a wrong or expired code, and creates nothing', async () => {
