@@ -76,6 +76,22 @@ function toRecord(row: RawRequest | null | undefined): PharmacyOnboardingRequest
   };
 }
 
+/**
+ * A branch's corrected GPhC onto its onboarding request(s): the ones linked to the branch, and an
+ * unlinked one still on the old number.
+ */
+const MOVE_REQUEST_GPHC_GQL = `
+  mutation MoveOnboardingRequestGphc($organisationId: UUID!, $from: String!, $to: String!) {
+    pharmacyOnboardingRequest_updateMany(
+      where: { _or: [
+        { organisationId: { eq: $organisationId } }
+        { organisationId: { isNull: true }, gphcNumber: { eq: $from } }
+      ] }
+      data: { gphcNumber: $to }
+    )
+  }
+`;
+
 const LIST_GPHC_GQL = `
   query ListOrganisationGphcNumbers {
     organisations(where: { archivedAt: { isNull: true } }) {
@@ -475,6 +491,14 @@ export class SqlPharmacyOnboardingRepository {
   /** At activation, a Worldpay application started on the onboarding page moves to the branch. */
   async linkWorldpayApplications(onboardingRequestId: string, organisationId: string) {
     await new SqlWorldpayApplicationRepository().linkRequestToOrganisation(onboardingRequestId, organisationId);
+  }
+
+  async moveGphc(input: { organisationId: string; from: string; to: string }): Promise<number> {
+    const result = await dataConnect.executeGraphql<{ pharmacyOnboardingRequest_updateMany: number }, { organisationId: string; from: string; to: string }>(
+      MOVE_REQUEST_GPHC_GQL,
+      { variables: { ...input, organisationId: asUuid(input.organisationId) } },
+    );
+    return result.data.pharmacyOnboardingRequest_updateMany ?? 0;
   }
 
   async listOrganisationGphcNumbers(): Promise<Array<{ id: string; gphcNumber: string; status?: string }>> {
