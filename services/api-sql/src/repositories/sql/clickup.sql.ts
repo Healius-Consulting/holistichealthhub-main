@@ -145,6 +145,12 @@ const UPSERT_CARD_GQL = `
   }
 `;
 
+const DELETE_CARD_GQL = `
+  mutation DeleteClickupCard($gphcNumber: String!) {
+    clickupCard_delete(key: { gphcNumber: $gphcNumber })
+  }
+`;
+
 type RawCard = {
   gphcNumber: string;
   clickupTaskId?: string | null;
@@ -256,6 +262,10 @@ export class SqlClickupRepository implements ClickupRepositoryPort {
         apiKeyEntered: card.apiKeyEntered,
       },
     });
+  }
+
+  async deleteCard(gphcNumber: string): Promise<void> {
+    await dataConnect.executeGraphql(DELETE_CARD_GQL, { variables: { gphcNumber } });
   }
 }
 

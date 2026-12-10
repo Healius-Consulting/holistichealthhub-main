@@ -145,7 +145,13 @@ export async function updateAdminOrganisationDetails(
     /** Puts a corrected GPhC on the branch's onboarding request(s) too. Returns how many changed. */
     onboardingRequests: { moveGphc(input: { organisationId: string; from: string; to: string }): Promise<number> };
   },
-): Promise<{ organisation: OrganisationRecord; changedFields: string[]; requestsMoved: number }> {
+): Promise<{
+  organisation: OrganisationRecord;
+  changedFields: string[];
+  requestsMoved: number;
+  /** Set when the GPhC really changed: the number it was. */
+  gphcChangedFrom: string | null;
+}> {
   const input = updateOrganisationInputSchema.parse(body);
   const current = await deps.organisationRepo.findOrganisationById(organisationId);
   if (!current) {
@@ -211,7 +217,7 @@ export async function updateAdminOrganisationDetails(
     throw new HttpError(404, 'Pharmacy record not found.', 'NOT_FOUND');
   }
 
-  return { organisation: updated, changedFields, requestsMoved };
+  return { organisation: updated, changedFields, requestsMoved, gphcChangedFrom: gphcChange?.from ?? null };
 }
 
 /** FB-17: what a pharmacy may change about its own brand in Settings > Organisation. */

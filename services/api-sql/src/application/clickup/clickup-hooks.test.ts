@@ -107,10 +107,9 @@ describe('ClickUp hooks', () => {
 
   it('swallows a failing outbox so the caller still succeeds', async () => {
     const visitRepo = new FakeVisitRepository();
-    const hooks = clickupHooks({
-      clickupRepo: { enqueue: async () => { throw new Error('Data Connect down'); } },
-      visitRepo,
-    });
+    const failing = new FakeClickupRepository();
+    failing.enqueue = async () => { throw new Error('Data Connect down'); };
+    const hooks = clickupHooks({ clickupRepo: failing, visitRepo });
     const originalError = console.error;
     console.error = () => undefined;
     try {

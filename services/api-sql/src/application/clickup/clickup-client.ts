@@ -22,6 +22,25 @@ export class ClickupHttpError extends Error {
   }
 }
 
+/**
+ * The first task whose field is exactly `value` (trimmed). A task listed without its custom
+ * fields is taken on ClickUp's word, since the filter already asked for an exact match.
+ */
+export function exactFieldMatch<T extends { custom_fields?: Array<{ id: string; value?: unknown }> }>(
+  tasks: T[],
+  fieldId: string,
+  value: string,
+): T | null {
+  const wanted = value.trim();
+  return tasks.find(task => {
+    if (!task.custom_fields) return true;
+    const field = task.custom_fields.find(item => item.id === fieldId);
+    return typeof field?.value === 'string' || typeof field?.value === 'number'
+      ? String(field.value).trim() === wanted
+      : false;
+  }) ?? null;
+}
+
 export function httpClickupClient(token: string, fetchImpl: typeof fetch = fetch): ClickupClient {
   async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
     const response = await fetchImpl(`${CLICKUP_API}${path}`, {
@@ -43,12 +62,14 @@ export function httpClickupClient(token: string, fetchImpl: typeof fetch = fetch
 
   return {
     async findTaskByField(listId, fieldId, value) {
-      const filter = encodeURIComponent(JSON.stringify([{ field_id: fieldId, operator: '=', value }]));
-      const found = await call<{ tasks?: Array<{ id: string }> }>(
+      // '==' is ClickUp's exact match on a text field; '=' means "contains", which let GPhC
+      // 1111 take over the card of GPhC 1111806. The value is checked again here as well.
+      const filter = encodeURIComponent(JSON.stringify([{ field_id: fieldId, operator: '==', value }]));
+      const found = await call<{ tasks?: Array<{ id: string; custom_fields?: Array<{ id: string; value?: unknown }> }> }>(
         'GET',
         `/list/${encodeURIComponent(listId)}/task?include_closed=true&custom_fields=${filter}`,
       );
-      return found.tasks?.[0]?.id ?? null;
+      return exactFieldMatch(found.tasks ?? [], fieldId, value)?.id ?? null;
     },
     async createTask(listId, task) {
       const created = await call<{ id?: string }>('POST', `/list/${encodeURIComponent(listId)}/task`, {
