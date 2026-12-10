@@ -315,9 +315,13 @@ export default function PharmacySettings({ initialSection }: { initialSection?: 
     setQr('');
     setLinkError('');
     setLinkLoading(true);
-    const request = sandboxPortal
-      ? Promise.resolve({ url: eligibilityUrl(organisation.referralToken) })
-      : getReferralLink();
+    // Demo and local preview build the link from the demo pharmacy's token. A real pharmacy in demo
+    // mode has no token in the page (the API keeps it private), so it asks for its own link instead.
+    const request = (async () => {
+      if (sandboxPortal && organisation.referralToken) return { url: eligibilityUrl(organisation.referralToken) };
+      if (isLocalPortalPreview) throw new Error('The eligibility link is not available in this preview.');
+      return getReferralLink();
+    })();
     void request
       .then(result => { if (!cancelled) setFormUrl(result.url); })
       .catch(error => { if (!cancelled) setLinkError(error instanceof Error ? error.message : 'The eligibility link could not be loaded.'); })

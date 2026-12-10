@@ -30,7 +30,7 @@
 .go-live-prompt > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .go-live-prompt h3 { margin: 0; color: var(--text-primary); font-size: 16px; }
 .go-live-prompt > header p { margin: 4px 0 0; color: var(--text-secondary); font-size: 12px; line-height: 1.45; }
-.go-live-prompt > footer { display: flex; justify-content: flex-end; }
+.go-live-prompt > footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 
 .go-live-admin__percents { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .go-live-admin__table { width: 100%; border-collapse: collapse; font-size: 12px; }
