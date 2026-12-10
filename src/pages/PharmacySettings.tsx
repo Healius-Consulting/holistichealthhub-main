@@ -816,7 +816,7 @@ export default function PharmacySettings({ initialSection }: { initialSection?: 
           <p>The workspace tour, and who to phone or email. Holistic Health Hub is email only.</p>
         </header>
         <div className="pharmacy-details">
-          <section className="pharmacy-details__card is-wide" aria-labelledby="settings-card-tour">
+          <section className="pharmacy-details__card is-wide" aria-labelledby="settings-card-tour" data-tour="settings-tour-replay">
             <header>
               <span className="pharmacy-details__icon" aria-hidden="true"><Compass size={16} /></span>
               <h4 id="settings-card-tour">Workspace Tour</h4>
