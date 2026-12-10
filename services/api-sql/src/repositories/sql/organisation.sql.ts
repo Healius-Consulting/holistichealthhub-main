@@ -55,7 +55,6 @@ const GET_ORGANISATION_BY_ID_GQL = `
       autoPlacementEnabled
       gdprComplianceFlag
       odsCode
-      pharmsmartPharmacyKey
       offboardedAt
       offboardedByUid
       offboardReason
@@ -118,7 +117,6 @@ const LIST_ORGANISATIONS_GQL = `
       autoPlacementEnabled
       gdprComplianceFlag
       odsCode
-      pharmsmartPharmacyKey
       offboardedAt
       offboardedByUid
       offboardReason
@@ -482,6 +480,18 @@ const UPDATE_ORGANISATION_PRIMARY_CONTACT_UID_GQL = `
   }
 `;
 
+// Postgres builds each selected row with one function call of two arguments per field, and
+// refuses more than 100 arguments. The full organisation selections are at 50 fields, so
+// the PharmSmart key is read here on its own instead of being added to them.
+const LIST_PHARMSMART_PHARMACY_KEYS_GQL = `
+  query ListPharmsmartPharmacyKeys {
+    organisations(where: { pharmsmartPharmacyKey: { isNull: false } }, limit: 5000) {
+      id
+      pharmsmartPharmacyKey
+    }
+  }
+`;
+
 // Saved only while the branch has none: a key never replaces another key.
 const LINK_PHARMSMART_PHARMACY_KEY_GQL = `
   mutation LinkPharmsmartPharmacyKey($id: UUID!, $key: String!) {
@@ -632,6 +642,18 @@ export class SqlOrganisationRepository implements OrganisationRepositoryPort {
     await dataConnect.executeGraphql<any, any>(UPDATE_ORGANISATION_PRIMARY_CONTACT_UID_GQL, {
       variables: { id: asUuid(id), primaryContactUid: uid },
     });
+  }
+
+  /** Branch id (no dashes, lower case) to its PharmSmart pharmacy key. */
+  async listPharmsmartPharmacyKeys(): Promise<Map<string, string>> {
+    const result = await dataConnect.executeGraphql<{ organisations: Array<{ id: string; pharmsmartPharmacyKey: string | null }> }, any>(
+      LIST_PHARMSMART_PHARMACY_KEYS_GQL,
+    );
+    const keys = new Map<string, string>();
+    for (const row of result.data.organisations ?? []) {
+      if (row.pharmsmartPharmacyKey) keys.set(String(row.id).replace(/-/g, '').toLowerCase(), row.pharmsmartPharmacyKey);
+    }
+    return keys;
   }
 
   async linkPharmsmartPharmacyKey(id: string, key: string): Promise<boolean> {
