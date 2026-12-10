@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { FakeClickupRepository, FakeVisitRepository } from '../../testing/clickup-fakes.js';
-import type { ClickupClient } from './clickup-client.js';
+import { exactFieldMatch, httpClickupClient, type ClickupClient } from './clickup-client.js';
 import { clickupConfig, type ClickupConfig } from './clickup-config.js';
 import { clickupHooks } from './clickup-hooks.js';
 import { tokenFromSecret } from './clickup-token.js';
@@ -302,6 +302,67 @@ describe('syncClickup', () => {
     for (const banned of ['Asha Shah', 'shop@shah.test', 'owner@shah.test', 'High Street']) {
       assert.ok(!sent.includes(banned), `${banned} must not reach ClickUp`);
     }
+  });
+  it('moves the card to a corrected GPhC: renamed, field rewritten, a comment, still one card', async () => {
+    const { repo, clickup, hooks, run } = setup();
+    await hooks.activated({ requestId: request.id, organisation: branch });
+    await run();
+    await hooks.gphcCorrected({ organisation: { ...branch, gphcNumber: '1234568' }, from: '1234567' });
+    assert.equal(repo.cards.has('1234567'), false, 'the record left the old number');
+    assert.equal(repo.cards.get('1234568')!.clickupTaskId, 'task-1');
+    await run();
+    const task = clickup.tasks.get('task-1')!;
+    assert.equal(clickup.tasks.size, 1, 'never a second card');
+    assert.equal(task.name, 'Shah Pharmacy (GPhC 1234568)');
+    assert.equal(task.fields.get('f-gphc'), '1234568');
+    assert.equal(task.status, 'Awaiting Curaleaf', 'the column does not move');
+    assert.deepEqual(clickup.comments.at(-1), ['task-1', 'GPhC corrected from 1234567 to 1234568.']);
+  });
+
+  it('names a separate card already filed under the corrected GPhC, and keeps the branch\'s card', async () => {
+    const { repo, clickup, hooks, run } = setup();
+    await hooks.firstVisit({ gphcNumber: '1234568', pharmsmartPharmacyId: '30', tradingName: 'Shah Pharmacy' });
+    await hooks.activated({ requestId: request.id, organisation: branch });
+    await run();
+    const branchTask = repo.cards.get('1234567')!.clickupTaskId!;
+    const visitTask = repo.cards.get('1234568')!.clickupTaskId!;
+    assert.notEqual(branchTask, visitTask);
+    await hooks.gphcCorrected({ organisation: { ...branch, gphcNumber: '1234568' }, from: '1234567' });
+    await run();
+    assert.equal(repo.cards.get('1234568')!.clickupTaskId, branchTask);
+    assert.equal(repo.cards.has('1234567'), false);
+    assert.match(clickup.comments.at(-1)![1], new RegExp(`separate card was filed under 1234568 \\(task ${visitTask}\\)`));
+    assert.equal(clickup.comments.at(-1)![0], branchTask);
+  });
+
+  it('does nothing for an unchanged GPhC or a training branch', async () => {
+    const { repo, hooks } = setup();
+    await hooks.gphcCorrected({ organisation: branch, from: ' 1234567 ' });
+    await hooks.gphcCorrected({ organisation: { ...branch, classification: 'TRAINING', gphcNumber: '1234568' }, from: '1234567' });
+    assert.equal(repo.outbox.length, 0);
+  });
+});
+
+describe('ClickUp card lookup by GPhC', () => {
+  it('asks ClickUp for an exact match, never "contains"', async () => {
+    const urls: string[] = [];
+    const client = httpClickupClient('pk_test', (async (url: string) => {
+      urls.push(url);
+      return new Response(JSON.stringify({ tasks: [] }), { status: 200 });
+    }) as unknown as typeof fetch);
+    await client.findTaskByField('list-1', 'f-gphc', '1111');
+    const filter = JSON.parse(decodeURIComponent(new URL(urls[0]!).searchParams.get('custom_fields')!));
+    assert.deepEqual(filter, [{ field_id: 'f-gphc', operator: '==', value: '1111' }]);
+  });
+
+  it('skips a card whose GPhC only contains the number (1111 is not 1111806)', () => {
+    const tasks = [
+      { id: 'carlton', custom_fields: [{ id: 'f-gphc', value: '1111806' }] },
+      { id: 'fit', custom_fields: [{ id: 'f-gphc', value: ' 1111 ' }] },
+    ];
+    assert.equal(exactFieldMatch(tasks, 'f-gphc', '1111')?.id, 'fit');
+    assert.equal(exactFieldMatch(tasks.slice(0, 1), 'f-gphc', '1111'), null);
+    assert.equal(exactFieldMatch<{ id: string; custom_fields?: Array<{ id: string; value?: unknown }> }>([{ id: 'bare' }], 'f-gphc', '1111')?.id, 'bare');
   });
 });
 

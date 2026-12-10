@@ -22,6 +22,7 @@ export const CLICKUP_EVENTS = [
   'terms_version_published',
   'offboarded',
   'reinstated',
+  'gphc_corrected',
 ] as const;
 
 export type ClickupEvent = typeof CLICKUP_EVENTS[number];
@@ -152,7 +153,8 @@ export function clickupStageFor(
     case 'terms_version_published':
     case 'offboarded':
     case 'reinstated':
-      // A comment on the card; the column never moves for the Terms or an exit.
+    case 'gphc_corrected':
+      // A comment on the card; the column never moves for the Terms, an exit or a corrected GPhC.
       return card.exists ? null : 'awaiting_curaleaf';
   }
 }

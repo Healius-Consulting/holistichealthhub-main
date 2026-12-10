@@ -41,6 +41,8 @@ export interface ClickupRepositoryPort {
   /** The card matching any of the keys: GPhC, then onboarding request, then branch. */
   findCard(keys: { gphcNumber: string; onboardingRequestId?: string | null; organisationId?: string | null }): Promise<ClickupCardRecord | null>;
   saveCard(card: ClickupCardRecord): Promise<void>;
+  /** Removes our record of a card (not the ClickUp task): used when a card moves to a corrected GPhC. */
+  deleteCard(gphcNumber: string): Promise<void>;
 }
 
 export interface PharmacyOnboardingVisitRecord {

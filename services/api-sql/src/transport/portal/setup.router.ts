@@ -3,6 +3,7 @@ import { Router, type Request, type Response, type NextFunction } from 'express'
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { updateAdminOrganisationDetails, updatePharmacyBrandSettings } from '../../application/organisation/admin-update.js';
+import { sqlClickupHooks } from '../../application/clickup/clickup-hooks.js';
 import {
   authoriseBrandLogoUpload,
   completeBrandLogoUpload,
@@ -733,12 +734,14 @@ export function createPortalSetupRouter(): Router {
     try {
       const scope = assertPlatformScope(req.context!);
       const organisationId = organisationIdSchema.parse(req.params.id);
-      const { organisation, changedFields, requestsMoved } = await updateAdminOrganisationDetails(organisationId, req.body, {
+      const { organisation, changedFields, requestsMoved, gphcChangedFrom } = await updateAdminOrganisationDetails(organisationId, req.body, {
         organisationRepo,
         directoryRepo,
         normaliseHostname,
         onboardingRequests: new SqlPharmacyOnboardingRepository(),
       });
+      // The ClickUp card is keyed by GPhC: move it to the corrected number and rename it. Never throws.
+      if (gphcChangedFrom) await sqlClickupHooks().gphcCorrected({ organisation, from: gphcChangedFrom });
       if (changedFields.length > 0) {
         await identityRepo.appendAudit({
           organisationId,
