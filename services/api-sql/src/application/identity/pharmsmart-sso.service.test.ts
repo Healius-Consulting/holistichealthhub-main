@@ -358,7 +358,13 @@ describe('PharmSmart onboarding welcome', () => {
     });
     assert.deepEqual([created, minted, recorded], [[], [], []]);
     assert.equal(audits.at(-1)?.event, 'auth.pharmsmart_sso_refused');
-    assert.deepEqual(audits.at(-1)?.details, { reason: 'WELCOME', pharmsmartPharmacyKey: 'pharmacy-key-1', pharmsmartUserKey: 'person-key-1' });
+    assert.deepEqual(audits.at(-1)?.details, {
+      reason: 'WELCOME',
+      pharmsmartPharmacyKey: 'pharmacy-key-1',
+      pharmsmartUserKey: 'person-key-1',
+      // What PharmSmart sent for the pharmacy, so admin can link the key (no person details).
+      sent: { gphcNumber: '5550001', odsCode: 'FA123', pharmacyName: 'Kirkgate Pharmacy', postcode: 'LS1 6BY' },
+    });
     assert.equal(JSON.stringify(result).includes('pharmacy-key-1'), false, 'keys never reach the browser');
   });
 
