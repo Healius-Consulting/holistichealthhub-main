@@ -17,6 +17,7 @@ import { goLiveChecklistSource } from '../training/demoChecklist';
 import { isDemoActive } from '../training/demoMode';
 import { isLocalPortalPreview } from '../dev/localPortalPreview';
 import './GoLiveChecklist.css';
+import { GO_LIVE_SNOOZE_DAYS, goLiveSnoozedFor, snoozeGoLiveChecklist } from '../onboarding/goLiveSnooze';
 
 /**
  * The go-live checklist (brief 2.5) for the pharmacy's own branch. Self-contained, so it
@@ -266,23 +267,32 @@ function rememberDismissed(key: string) {
 /**
  * Shown to every user of the branch at login until the Required items are done.
  * "Remind me next time" hides it for this login; it comes back at the next sign-in.
+ * "Remind me in 3 days" hides it for that person on this computer for three days.
  */
 export function GoLiveChecklistPrompt({ onOpenWorldpayForm }: { onOpenWorldpayForm?: () => void }) {
   const { state: authState } = useAuth();
   const staff = authState.phase === 'authenticated' ? authState.staff : null;
   const key = staff ? loginKey(staff) : null;
-  const [dismissed, setDismissed] = useState(() => (key ? dismissedFor(key) : true));
+  const uid = staff?.uid ?? null;
+  const hidden = useCallback(() => (key && uid ? dismissedFor(key) || goLiveSnoozedFor(uid) : true), [key, uid]);
+  const [dismissed, setDismissed] = useState(hidden);
   const { checklist, error, saving, toggle, demo } = useGoLiveChecklist();
   const closeButton = useRef<HTMLButtonElement | null>(null);
   const open = Boolean(staff?.role === 'pharmacy_staff' && key && !dismissed && checklist && !checklist.requiredComplete);
 
-  useEffect(() => { setDismissed(key ? dismissedFor(key) : true); }, [key]);
+  useEffect(() => { setDismissed(hidden()); }, [hidden]);
   useEffect(() => { if (open) closeButton.current?.focus(); }, [open]);
 
   const dismiss = useCallback(() => {
     if (key) rememberDismissed(key);
     setDismissed(true);
   }, [key]);
+
+  const snooze = useCallback(() => {
+    if (uid) snoozeGoLiveChecklist(uid);
+    if (key) rememberDismissed(key);
+    setDismissed(true);
+  }, [key, uid]);
 
   useEffect(() => {
     if (!open) return;
@@ -305,6 +315,7 @@ export function GoLiveChecklistPrompt({ onOpenWorldpayForm }: { onOpenWorldpayFo
         {error ? <p className="go-live-checklist__error" role="alert">{error}</p> : null}
         <GoLiveChecklistView checklist={checklist} saving={saving} demo={demo} onToggle={(itemKey, done) => void toggle(itemKey, done)} onOpenWorldpayForm={onOpenWorldpayForm} onNavigate={() => setDismissed(true)} />
         <footer>
+          <button type="button" className="btn btn-sm" onClick={snooze}>Remind Me in {GO_LIVE_SNOOZE_DAYS} Days</button>
           <button type="button" className="btn btn-primary btn-sm" onClick={dismiss}>Remind Me Next Time</button>
         </footer>
       </section>
