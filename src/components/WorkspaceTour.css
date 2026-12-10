@@ -21,6 +21,11 @@
   border-radius: 12px;
   box-shadow: 0 0 0 9999px rgb(2 6 12 / 72%);
   pointer-events: none;
+  transition: top 0.32s cubic-bezier(0.22, 1, 0.36, 1), left 0.32s cubic-bezier(0.22, 1, 0.36, 1), width 0.32s cubic-bezier(0.22, 1, 0.36, 1), height 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+
+.workspace-tour__spot.is-hidden{
+  opacity: 0;
 }
 
 .workspace-tour__card{
@@ -36,6 +41,12 @@
   color: var(--text-primary);
   box-shadow: 0 18px 40px rgb(2 6 12 / 28%);
   pointer-events: auto;
+  transition: top 0.32s cubic-bezier(0.22, 1, 0.36, 1), left 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+
+/* The first step's page is still loading: no centred card flashing up before it moves. */
+.workspace-tour__card.is-waiting{
+  opacity: 0;
 }
 
 .workspace-tour__card--solo{
@@ -110,6 +121,10 @@
 html[data-reduced-motion='true'] .workspace-tour__spot,
 html[data-reduced-motion='true'] .workspace-tour__card{
   transition: none;
+}
+
+.workspace-tour__catcher{
+  transition: background-color 0.2s ease;
 }
 
 @media (prefers-reduced-motion: reduce){

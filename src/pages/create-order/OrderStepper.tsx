@@ -12,7 +12,7 @@ const STEPS: WizardStep[] = [1, 2, 3, 4];
 
 export default function OrderStepper({ progress, focusedStep, onStepClick }: OrderStepperProps) {
   return (
-    <nav className="rx-order-stepper" aria-label="Create order progress">
+    <nav className="rx-order-stepper" aria-label="Create order progress" data-tour="create-order-steps">
       <ol className="rx-order-stepper__list">
         {STEPS.map((step, index) => {
           const complete = progress.steps[step].complete;

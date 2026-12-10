@@ -1077,7 +1077,7 @@ export default function Orders() {
 
       {filtered.length ? (
         activeFilter === 'current' ? (
-          <div className={`crm-lane-board order-board crm-lane-board--count-${boardLanes.length}`}>
+          <div className={`crm-lane-board order-board crm-lane-board--count-${boardLanes.length}`} data-tour="orders-lanes">
             {boardLanes.map(lane => (
               <section className={`crm-lane crm-lane--${lane.key}`} key={lane.key} aria-label={`${lane.label}, ${lane.items.length} work item${lane.items.length === 1 ? '' : 's'}`}>
                 <LaneHeader laneKey={lane.key} label={lane.label} detail={lane.detail} note={lane.note} count={lane.items.length} />
