@@ -86,6 +86,11 @@ export interface ClickupHooks {
   offboarded(input: { organisation: Pick<BranchForClickup, 'id' | 'gphcNumber' | 'classification'>; offboardedAt: string; recordsDueAt: string }): Promise<void>;
   /** An offboarding was undone before the records went: the branch is back, suspended. */
   reinstated(input: { organisation: Pick<BranchForClickup, 'id' | 'gphcNumber' | 'classification'>; reinstatedAt: string }): Promise<void>;
+  /**
+   * Admin corrected the branch's GPhC. Our card record moves to the new number (cards are
+   * keyed by GPhC), then the card is renamed, its GPhC field rewritten and a comment added.
+   */
+  gphcCorrected(input: { organisation: BranchForClickup; from: string }): Promise<void>;
 }
 
 export type BranchForClickup = {
@@ -100,7 +105,7 @@ export type BranchForClickup = {
 };
 
 export type ClickupHooksDeps = {
-  clickupRepo: Pick<ClickupRepositoryPort, 'enqueue'>;
+  clickupRepo: Pick<ClickupRepositoryPort, 'enqueue' | 'findCard' | 'saveCard' | 'deleteCard'>;
   visitRepo: Pick<PharmacyOnboardingVisitRepositoryPort, 'findVisit' | 'insertVisit' | 'markSubmitted'>;
   now?: () => Date;
 };
@@ -284,6 +289,26 @@ export function clickupHooks(deps: ClickupHooksDeps): ClickupHooks {
         comment: `Worldpay application ${input.reference} submitted ${londonDay(input.submittedAt)}`,
       },
     )),
+    gphcCorrected: input => bestEffort('GPhC correction', async () => {
+      if (!isRealPharmacy(input.organisation)) return;
+      const from = cardKey(input.from);
+      const to = cardKey(input.organisation.gphcNumber);
+      if (!from || !to || from === to) return;
+      const card = await deps.clickupRepo.findCard({ gphcNumber: from, organisationId: input.organisation.id });
+      let note = '';
+      if (card && card.gphcNumber !== to) {
+        const clash = await deps.clickupRepo.findCard({ gphcNumber: to });
+        if (clash?.clickupTaskId && clash.clickupTaskId !== card.clickupTaskId) {
+          note = ` A separate card was filed under ${to} (task ${clash.clickupTaskId}); it can be deleted.`;
+        }
+        await deps.clickupRepo.saveCard({ ...card, gphcNumber: to, organisationId: card.organisationId ?? input.organisation.id });
+        await deps.clickupRepo.deleteCard(card.gphcNumber);
+      }
+      await enqueue('gphc_corrected', `${input.organisation.id}:${to}:${now().toISOString()}`, {
+        ...branchFields(input.organisation),
+        comment: `GPhC corrected from ${from} to ${to}.${note}`,
+      });
+    }),
     worldpayValidated: input => bestEffort('Worldpay validated', () => enqueue(
       'worldpay_validated',
       `${cardKey(input.gphcNumber)}:${input.organisationId}`,

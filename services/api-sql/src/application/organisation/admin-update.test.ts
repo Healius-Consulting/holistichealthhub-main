@@ -210,6 +210,7 @@ describe('updateAdminOrganisationDetails', () => {
     const result = await updateAdminOrganisationDetails(organisation.id, { gphcNumber: ' 1033340 ' }, deps);
     assert.equal(result.organisation.gphcNumber, '1033340');
     assert.equal(result.requestsMoved, 1);
+    assert.equal(result.gphcChangedFrom, organisation.gphcNumber, 'the route moves the ClickUp card from this number');
     assert.deepEqual(deps.gphcMoves, [{ organisationId: organisation.id, from: organisation.gphcNumber, to: '1033340' }]);
   });
 
@@ -217,6 +218,7 @@ describe('updateAdminOrganisationDetails', () => {
     const deps = createRepos();
     const result = await updateAdminOrganisationDetails(organisation.id, { gphcNumber: ` ${organisation.gphcNumber} `, name: 'Renamed Pharmacy Ltd' }, deps);
     assert.equal(result.requestsMoved, 0);
+    assert.equal(result.gphcChangedFrom, null);
     assert.deepEqual(deps.gphcMoves, []);
   });
 

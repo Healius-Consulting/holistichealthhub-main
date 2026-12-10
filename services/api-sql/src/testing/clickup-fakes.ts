@@ -67,6 +67,10 @@ export class FakeClickupRepository implements ClickupRepositoryPort {
   async saveCard(card: ClickupCardRecord) {
     this.cards.set(card.gphcNumber, { ...card });
   }
+
+  async deleteCard(gphcNumber: string) {
+    this.cards.delete(gphcNumber);
+  }
 }
 
 export class FakeVisitRepository implements PharmacyOnboardingVisitRepositoryPort {
