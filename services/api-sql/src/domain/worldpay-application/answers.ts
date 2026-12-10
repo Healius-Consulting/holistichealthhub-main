@@ -23,7 +23,7 @@ export const TURNOVER_BAND_TOP: Record<typeof TURNOVER_BANDS[number], number | n
   'Over £5m': null,
 };
 export const EXISTING_ACCOUNT = ['no', 'online', 'card_machine'] as const;
-export const HHH_WEBSITE = 'https://www.holistichealthhub.live/';
+export const HHH_WEBSITE = 'https://holistichealthhub.live/';
 /** Kept for Worldpay's Launchpad API later; never shown. */
 export const MCC_CODE = '5912';
 

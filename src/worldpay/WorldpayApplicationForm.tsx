@@ -46,7 +46,7 @@ import { Answered, Field, FormBottom, FormIntro, FormTop, OptionCards, RequiredK
  * go-live checklist and Settings → Integrations (held against the branch).
  */
 
-const HHH_WEBSITE = 'https://www.holistichealthhub.live/';
+const HHH_WEBSITE = 'https://holistichealthhub.live/';
 const PRENOTE = 'Answered for you because it is the same for every Holistic Health Hub pharmacy. Change it only if it is wrong for your pharmacy.';
 const TURNOVER = ['Under £500,000', '£500,000 to £1m', '£1m to £2m', '£2m to £5m', 'Over £5m'] as const;
 const BUSINESS_TYPES = ['Limited company', 'PLC', 'LLP', 'Partnership', 'Sole trader'] as const;
