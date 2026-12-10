@@ -152,7 +152,25 @@ export type PharmsmartStaffCandidate = {
   status: 'INVITED' | 'ACTIVE' | 'DISABLED' | 'REMOVED';
   disabled: boolean;
   pharmsmartUserKey?: string | null;
+  /** The login carries the pharmsmartSso claim: the old PharmSmart sign-in made or adopted it. */
+  pharmsmartSso?: boolean;
 };
+
+/**
+ * A person PharmSmart has not keyed before types their email at setup. It reattaches their
+ * existing login only when that login was made by the old PharmSmart sign-in (no password of
+ * its own), belongs to this same pharmacy, is a live pharmacy login, and has no person key.
+ * The email is not checked, so anything wider (a password account, an admin, another
+ * pharmacy, a login keyed to someone else) is refused.
+ */
+export function canReattachByEmail(owner: PharmsmartStaffCandidate, organisationId: string): boolean {
+  if (owner.pharmsmartSso !== true) return false;
+  if (owner.role !== 'PHARMACY_STAFF') return false;
+  if (!owner.organisationId || owner.organisationId !== organisationId) return false;
+  if (owner.pharmsmartUserKey) return false;
+  if (owner.disabled || owner.status === 'REMOVED' || owner.status === 'DISABLED') return false;
+  return true;
+}
 
 export type PharmsmartAccountChoice =
   | { action: 'use'; uid: string }

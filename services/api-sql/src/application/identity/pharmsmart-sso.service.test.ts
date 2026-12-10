@@ -150,7 +150,7 @@ describe('PharmSmart redemption (Dec 2026 keys)', () => {
     assert.deepEqual(first.adopted, ['sso-1']);
     assert.equal(first.created.length, 1);
     // The branch now has its key: the second sign-in found it by key, not GPhC.
-    assert.deepEqual(first.audits.at(-1)?.details, { account: 'pharmsmart-sso', via: 'key', pharmacyKeyLinked: false });
+    assert.deepEqual(first.audits.at(-1)?.details, { account: 'pharmsmart-sso', via: 'key', pharmacyKeyLinked: false, pharmsmartPharmacyKey: 'pharmacy-key-1', pharmsmartUserKey: 'person-key-1' });
   });
 
   it('never opens an existing account from a typed email', async () => {
@@ -163,6 +163,39 @@ describe('PharmSmart redemption (Dec 2026 keys)', () => {
       (error: unknown) => error instanceof HttpError && error.statusCode === 409 && error.code === 'EMAIL_IN_USE',
     );
     assert.deepEqual([created, minted, adopted], [[], [], []]);
+  });
+
+  it('reattaches a login the old PharmSmart sign-in made here when its email is typed, and keeps the key on it', async () => {
+    const before: PharmsmartStaffCandidate = { ...amina, uid: 'old-sso-amina', pharmsmartUserKey: null, pharmsmartSso: true };
+    const { sso, created, minted, adopted, audits } = service(info(), undefined, {}, { staff: [before] });
+    const setup = await sso.redeem('opaque-token', context);
+    if (setup.status !== 'setup') return assert.fail('expected setup');
+    const ready = await sso.completeSetup({ ticket: setup.ticket, email: 'amina@pharmacy.test', firstName: 'Amina', lastName: 'Khan' }, context);
+    assert.equal(ready.status, 'ready');
+    assert.deepEqual([created, adopted, minted], [[], ['old-sso-amina'], ['old-sso-amina']]);
+    assert.equal(audits.at(-1)?.event, 'auth.pharmsmart_account_reattached');
+    assert.deepEqual(audits.at(-1)?.details, { account: 'pharmsmart-sso', via: 'email', pharmsmartPharmacyKey: 'pharmacy-key-1', pharmsmartUserKey: 'person-key-1' });
+  });
+
+  it('never reattaches a password account, another pharmacy, an admin, a removed login or one keyed to someone else', async () => {
+    const cases: Array<[string, PharmsmartStaffCandidate]> = [
+      ['password account', { ...amina, uid: 'pw', pharmsmartUserKey: null, pharmsmartSso: false }],
+      ['other pharmacy', { ...amina, uid: 'other', organisationId: 'another-branch', pharmsmartUserKey: null, pharmsmartSso: true }],
+      ['admin', { ...amina, uid: 'admin', role: 'HHH_ADMIN', pharmsmartUserKey: null, pharmsmartSso: true }],
+      ['removed', { ...amina, uid: 'gone', status: 'REMOVED', disabled: true, pharmsmartUserKey: null, pharmsmartSso: true }],
+      ['keyed elsewhere', { ...amina, uid: 'keyed', pharmsmartUserKey: 'someone-else', pharmsmartSso: true }],
+    ];
+    for (const [label, owner] of cases) {
+      const { sso, created, minted, adopted } = service(info(), undefined, {}, { staff: [owner] });
+      const setup = await sso.redeem('opaque-token', context);
+      if (setup.status !== 'setup') return assert.fail(`expected setup (${label})`);
+      await assert.rejects(
+        () => sso.completeSetup({ ticket: setup.ticket, email: 'amina@pharmacy.test', firstName: 'Amina', lastName: 'Khan' }, context),
+        (error: unknown) => error instanceof HttpError && error.statusCode === 409 && error.code === 'EMAIL_IN_USE',
+        label,
+      );
+      assert.deepEqual([created, minted, adopted], [[], [], []], label);
+    }
   });
 
   it('refuses incomplete setup details', async () => {
@@ -217,7 +250,7 @@ describe('PharmSmart redemption (Dec 2026 keys)', () => {
       (error: unknown) => error instanceof HttpError && error.statusCode === 409 && error.code === 'PHARMSMART_KEY_CONFLICT',
     );
     assert.deepEqual(minted, []);
-    assert.deepEqual(audits.at(-1)?.details, { reason: 'KEY_CONFLICT' });
+    assert.deepEqual(audits.at(-1)?.details, { reason: 'KEY_CONFLICT', pharmsmartPharmacyKey: 'pharmacy-key-1', pharmsmartUserKey: 'person-key-1' });
   });
 
   it('keeps signing in when recording PharmSmart\'s details fails', async () => {
@@ -248,7 +281,7 @@ describe('PharmSmart onboarding welcome', () => {
     });
     assert.deepEqual([created, minted, recorded], [[], [], []]);
     assert.equal(audits.at(-1)?.event, 'auth.pharmsmart_sso_refused');
-    assert.deepEqual(audits.at(-1)?.details, { reason: 'WELCOME' });
+    assert.deepEqual(audits.at(-1)?.details, { reason: 'WELCOME', pharmsmartPharmacyKey: 'pharmacy-key-1', pharmsmartUserKey: 'person-key-1' });
     assert.equal(JSON.stringify(result).includes('pharmacy-key-1'), false, 'keys never reach the browser');
   });
 

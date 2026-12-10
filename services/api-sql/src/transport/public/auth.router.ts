@@ -140,7 +140,7 @@ export function createAuthRouter(): Router {
       try {
         const user = await auth.getUserByEmail(email);
         const profile = await identityRepo.findStaffUser(user.uid);
-        return profile ?? 'unlinked';
+        return profile ? { ...profile, pharmsmartSso: user.customClaims?.pharmsmartSso === true } : 'unlinked';
       } catch (error) {
         if (firebaseAuthErrorCode(error) === 'auth/user-not-found') return null;
         throw error;

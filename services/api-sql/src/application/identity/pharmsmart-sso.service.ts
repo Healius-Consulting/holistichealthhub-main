@@ -1,5 +1,6 @@
 import { HttpError } from '../../domain/common/errors.js';
 import {
+  canReattachByEmail,
   choosePharmsmartAccount,
   issuePharmsmartSetupTicket,
   parsePharmsmartPharmacyInfo,
@@ -24,6 +25,9 @@ export type PharmsmartRedeemContext = {
   requestId: string | null;
   ipHash: string | null;
 };
+
+/** PharmSmart's lasting pharmacy and person ids, as recorded on each sign-in audit entry. */
+type PharmsmartEntryKeys = { pharmsmartPharmacyKey: string | null; pharmsmartUserKey: string | null };
 
 type PharmacyLink = {
   id: string;
@@ -154,11 +158,15 @@ export class PharmsmartSsoService {
       throw new HttpError(401, 'This PharmSmart link could not be used. Sign in with the pharmacy\'s Holistic Health Hub account.', 'PHARMSMART_TOKEN_REJECTED');
     }
 
+    // PharmSmart's lasting ids for the pharmacy and the person, kept on every sign-in record so
+    // we can see who and what came in, even before a branch or account exists. Never the token.
+    const keys: PharmsmartEntryKeys = { pharmsmartPharmacyKey: info.pharmacyKey, pharmsmartUserKey: info.userKey };
+
     const pharmacies = await this.deps.listOrganisations();
     const matched = resolvePharmsmartPharmacy(pharmacies, { pharmacyKey: info.pharmacyKey, gphcNumber: info.gphcNumber });
     if (matched.status !== 'matched') {
       if (matched.reason === 'NOT_FOUND') {
-        await this.refuse(null, 'WELCOME', context);
+        await this.refuse(null, 'WELCOME', context, keys);
         const gphcNumber = compactGphcNumber(info.gphcNumber);
         const request = gphcNumber ? await this.deps.findLatestOnboardingRequest(gphcNumber) : null;
         // PharmSmart's pharmacy key stays on our side: the ClickUp card has no PharmSmart id now.
@@ -185,7 +193,7 @@ export class PharmsmartSsoService {
             : null,
         };
       }
-      await this.refuse(null, matched.reason, context);
+      await this.refuse(null, matched.reason, context, keys);
       if (matched.reason === 'KEY_CONFLICT') {
         throw new HttpError(409, 'This pharmacy is linked to a different PharmSmart account. Contact an HHH administrator.', 'PHARMSMART_KEY_CONFLICT');
       }
@@ -195,7 +203,7 @@ export class PharmsmartSsoService {
     // A branch on hold: no account and no session, only its hold message.
     const branch = pharmacies.find(pharmacy => pharmacy.id === matched.organisationId);
     if (branch?.status === 'OFFBOARDED') {
-      await this.refuse(branch.id, 'OFFBOARDED', context);
+      await this.refuse(branch.id, 'OFFBOARDED', context, keys);
       throw new HttpError(403, PHARMACY_OFFBOARDED_MESSAGE, 'PHARMACY_OFFBOARDED');
     }
 
@@ -203,7 +211,7 @@ export class PharmsmartSsoService {
     const keyLinked = matched.linkKey ? await this.deps.linkPharmacyKey(matched.organisationId, info.pharmacyKey) : false;
 
     if (branch?.status === 'ON_HOLD') {
-      await this.refuse(branch.id, 'ON_HOLD', context);
+      await this.refuse(branch.id, 'ON_HOLD', context, keys);
       return {
         status: 'welcome',
         gphcNumber: info.gphcNumber,
@@ -225,7 +233,7 @@ export class PharmsmartSsoService {
     return this.openPerson(matched.organisationId, info.userKey, branch?.name ?? null, context, {
       via: matched.via,
       pharmacyKeyLinked: keyLinked,
-    });
+    }, keys);
   }
 
   async completeSetup(input: {
@@ -240,17 +248,18 @@ export class PharmsmartSsoService {
     }
     const pharmacies = await this.deps.listOrganisations();
     const branch = pharmacies.find(pharmacy => pharmacy.id === claims.organisationId);
+    const keys: PharmsmartEntryKeys = { pharmsmartPharmacyKey: branch?.pharmsmartPharmacyKey ?? null, pharmsmartUserKey: claims.pharmsmartUserKey };
     if (!branch) {
-      await this.refuse(null, 'NOT_FOUND', context);
+      await this.refuse(null, 'NOT_FOUND', context, keys);
       throw new HttpError(403, 'This pharmacy is not on Holistic Health Hub yet. Sign in with the pharmacy account if it has already been invited.', 'PHARMACY_NOT_LINKED');
     }
     if (branch.status === 'OFFBOARDED') {
-      await this.refuse(branch.id, 'OFFBOARDED', context);
+      await this.refuse(branch.id, 'OFFBOARDED', context, keys);
       throw new HttpError(403, PHARMACY_OFFBOARDED_MESSAGE, 'PHARMACY_OFFBOARDED');
     }
     // Put on hold since the PharmSmart link was opened: refused like a password sign-in.
     if (branch.status === 'ON_HOLD') {
-      await this.refuse(branch.id, 'ON_HOLD', context);
+      await this.refuse(branch.id, 'ON_HOLD', context, keys);
       const hold = await this.deps.branchHoldMessage({ id: branch.id, name: branch.name ?? null }).catch(() => null);
       throw new HttpError(403, PHARMACY_ON_HOLD_MESSAGE, 'PHARMACY_ON_HOLD', { hold });
     }
@@ -258,7 +267,7 @@ export class PharmsmartSsoService {
     // Opened in two tabs: the first tab already made the account.
     const existing = await this.deps.findStaffByKey(claims.pharmsmartUserKey);
     if (existing) {
-      return this.openPerson(claims.organisationId, claims.pharmsmartUserKey, branch.name ?? null, context, { via: 'setup', pharmacyKeyLinked: false });
+      return this.openPerson(claims.organisationId, claims.pharmsmartUserKey, branch.name ?? null, context, { via: 'setup', pharmacyKeyLinked: false }, keys);
     }
 
     const person = {
@@ -269,11 +278,32 @@ export class PharmsmartSsoService {
     if (pharmsmartSetupGaps(person).length > 0 || !person.email) {
       throw new HttpError(400, 'Add your first name, last name and email.', 'PHARMSMART_SETUP_INCOMPLETE');
     }
-    // The email is typed, not checked, so it never opens an account that already has it.
+    // The email is typed, not checked. It reattaches only a login the old PharmSmart sign-in made
+    // at this same pharmacy that has no person key yet (see canReattachByEmail); never a password
+    // account, an admin, another pharmacy's login, or one already keyed to someone else.
     const emailOwner = await this.deps.findEmailOwner(person.email);
+    if (emailOwner && emailOwner !== 'unlinked' && canReattachByEmail(emailOwner, claims.organisationId)) {
+      await this.deps.adoptAccount(emailOwner, claims.pharmsmartUserKey);
+      await this.deps.audit({
+        organisationId: claims.organisationId,
+        actorUid: emailOwner.uid,
+        actorRole: 'PHARMACY_STAFF',
+        event: 'auth.pharmsmart_account_reattached',
+        recordType: 'StaffUser',
+        recordId: emailOwner.uid,
+        requestId: context.requestId,
+        ipHash: context.ipHash,
+        surface: 'pharmacy',
+        details: { account: 'pharmsmart-sso', via: 'email', ...keys },
+      });
+      return { status: 'ready', customToken: await this.deps.createCustomToken(emailOwner.uid, { pharmsmartSso: true }) };
+    }
     if (emailOwner) {
-      await this.refuse(claims.organisationId, 'EMAIL_IN_USE', context);
-      throw new HttpError(409, 'This email already has a Holistic Health Hub sign-in. Use a different email.', 'EMAIL_IN_USE');
+      await this.refuse(claims.organisationId, 'EMAIL_IN_USE', context, keys);
+      const passwordAccount = emailOwner !== 'unlinked' && !emailOwner.pharmsmartSso && emailOwner.organisationId === claims.organisationId;
+      throw new HttpError(409, passwordAccount
+        ? 'This email already signs in to Holistic Health Hub with a password. Sign in with your email and password, or use a different email here.'
+        : 'This email already has a Holistic Health Hub sign-in. Use a different email.', 'EMAIL_IN_USE');
     }
 
     const displayName = pharmsmartDisplayName(person);
@@ -288,7 +318,7 @@ export class PharmsmartSsoService {
     } catch (error) {
       // Lost a race with another tab for the same person: sign into the account it made.
       if (await this.deps.findStaffByKey(claims.pharmsmartUserKey)) {
-        return this.openPerson(claims.organisationId, claims.pharmsmartUserKey, branch.name ?? null, context, { via: 'setup', pharmacyKeyLinked: false });
+        return this.openPerson(claims.organisationId, claims.pharmsmartUserKey, branch.name ?? null, context, { via: 'setup', pharmacyKeyLinked: false }, keys);
       }
       throw error;
     }
@@ -303,7 +333,7 @@ export class PharmsmartSsoService {
       requestId: context.requestId,
       ipHash: context.ipHash,
       surface: 'pharmacy',
-      details: { account: 'pharmsmart-sso' },
+      details: { account: 'pharmsmart-sso', ...keys },
     });
     return { status: 'ready', customToken: await this.deps.createCustomToken(uid, { pharmsmartSso: true }) };
   }
@@ -314,6 +344,7 @@ export class PharmsmartSsoService {
     pharmacyName: string | null,
     context: PharmsmartRedeemContext,
     how: { via: 'key' | 'gphc' | 'setup'; pharmacyKeyLinked: boolean },
+    keys: PharmsmartEntryKeys,
   ): Promise<PharmsmartLoginResult> {
     const keyOwner = await this.deps.findStaffByKey(pharmsmartUserKey);
     const choice = choosePharmsmartAccount({ organisationId, keyOwner });
@@ -328,7 +359,7 @@ export class PharmsmartSsoService {
     }
     if (choice.action === 'blocked' || !keyOwner) {
       const reason = choice.action === 'blocked' ? choice.reason : 'NOT_FOUND';
-      await this.refuse(organisationId, reason, context);
+      await this.refuse(organisationId, reason, context, keys);
       if (reason === 'ACCOUNT_DISABLED') {
         throw new HttpError(403, 'This sign-in has been disabled. Contact an HHH administrator.', 'ACCOUNT_DISABLED');
       }
@@ -346,19 +377,19 @@ export class PharmsmartSsoService {
       requestId: context.requestId,
       ipHash: context.ipHash,
       surface: 'pharmacy',
-      details: { account: 'pharmsmart-sso', via: how.via, pharmacyKeyLinked: how.pharmacyKeyLinked },
+      details: { account: 'pharmsmart-sso', via: how.via, pharmacyKeyLinked: how.pharmacyKeyLinked, ...keys },
     });
     return { status: 'ready', customToken: await this.deps.createCustomToken(keyOwner.uid, { pharmsmartSso: true }) };
   }
 
-  private async refuse(organisationId: string | null, reason: string, context: PharmsmartRedeemContext) {
+  private async refuse(organisationId: string | null, reason: string, context: PharmsmartRedeemContext, keys?: PharmsmartEntryKeys) {
     await this.deps.audit({
       organisationId,
       event: 'auth.pharmsmart_sso_refused',
       requestId: context.requestId,
       ipHash: context.ipHash,
       surface: 'pharmacy',
-      details: { reason },
+      details: { reason, ...keys },
     });
   }
 }
