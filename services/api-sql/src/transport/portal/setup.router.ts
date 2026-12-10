@@ -1,3 +1,4 @@
+import { STAFF_JOB_ROLES, staffJobRole } from '../../domain/identity/job-role.js';
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -374,6 +375,33 @@ export function createPortalSetupRouter(): Router {
     }
   };
   router.patch('/portal/preferences', requireCsrf, requireStaff('any'), updatePreferences);
+
+  // PATCH /v1/portal/me/job-role - The signed-in person's own job label. Grants nothing.
+  router.patch('/portal/me/job-role', requireCsrf, requireStaff('pharmacy'), async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const scope = assertTenantScope(req.context!);
+      const { jobRole } = z.object({ jobRole: z.enum(STAFF_JOB_ROLES) }).strict().parse(req.body);
+      const before = staffJobRole((await identityRepo.findStaffUser(scope.uid))?.jobRole);
+      if (before !== jobRole) {
+        await identityRepo.setStaffJobRole(scope.uid, jobRole);
+        await identityRepo.appendAudit({
+          organisationId: scope.organisationId,
+          actorUid: scope.uid,
+          actorRole: scope.role,
+          event: 'staff.job_role_changed',
+          recordType: 'StaffUser',
+          recordId: scope.uid,
+          requestId: scope.requestId,
+          sessionHashPrefix: scope.sessionHash.slice(0, 12),
+          surface: scope.surface,
+          details: { from: before, to: jobRole },
+        });
+      }
+      res.status(200).json({ jobRole });
+    } catch (error) {
+      next(error);
+    }
+  });
   router.post('/portal/preferences', requireCsrf, requireStaff('any'), updatePreferences);
 
   // GET /v1/portal/admin/organisations - Platform-scoped pharmacy directory

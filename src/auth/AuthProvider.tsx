@@ -31,6 +31,7 @@ import {
   requestStaffPasswordReset,
   setApiCsrfToken,
   setApiSecurityTokenProvider,
+  updateOwnJobRole,
   updateStaffAccessibilityPreferences,
 } from '../shared/api';
 import type { AuthenticatedSession } from '../shared/contracts';
@@ -41,6 +42,7 @@ import { AuthContext, type AuthContextValue } from './AuthContext';
 import type { AuthState, AuthenticatedStaff, StaffRole } from './types';
 import { isLocalPortalPreview, localPreviewStaff } from '../dev/localPortalPreview';
 import { pharmsmartLoginQuery, pharmsmartRedeemNext } from './pharmsmart-login';
+import { staffJobRole, type StaffJobRole } from './jobRole';
 import { holdMessageFromDetails, pharmacyAccountStateFromCode } from '../onboarding/branchOnboarding';
 import type { OnboardingHoldMessage, PharmsmartLoginResult } from '../shared/api';
 import { appPathPrefix, isCurrentSurfacePath, surfacePath } from './surface-path';
@@ -110,6 +112,7 @@ function staffFromSession(session: AuthenticatedSession): AuthenticatedStaff {
     uid: session.uid,
     email: session.email,
     name: session.displayName,
+    jobRole: staffJobRole(session.jobRole),
     role: session.role,
     organisationId: session.organisationId ?? undefined,
     emailVerified: true,
@@ -515,7 +518,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // One handler for both setup steps' answers: a code to enter, a hold page, or the session.
   const takePharmsmartSetupResult = useCallback(async (
     request: () => Promise<PharmsmartLoginResult>,
-    person: { email: string; firstName: string; lastName: string } | null,
+    person: { email: string; firstName: string; lastName: string; jobRole?: StaffJobRole } | null,
   ) => {
     try {
       const result = await request();
@@ -558,7 +561,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [openPharmsmartSession]);
 
-  const finishPharmsmartSetup = useCallback(async (input: { email: string; firstName: string; lastName: string }) => {
+  const finishPharmsmartSetup = useCallback(async (input: { email: string; firstName: string; lastName: string; jobRole?: StaffJobRole }) => {
     const ticket = state.pharmsmartSetup?.ticket;
     if (!ticket) throw new Error('This PharmSmart sign-in has expired. Open the link from PharmSmart again.');
     setState(current => ({ ...current, phase: 'loading', error: null, notice: 'Sending a code to your email.' }));
@@ -581,14 +584,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const changeOwnJobRole = useCallback(async (jobRole: StaffJobRole) => {
+    if (!isLocalPortalPreview) await updateOwnJobRole(jobRole);
+    setState(current => (current.staff ? { ...current, staff: { ...current.staff, jobRole } } : current));
+  }, []);
+
   const clearPharmsmartSetup = useCallback(() => {
     setState(current => ({ ...current, pharmsmartSetup: null, pharmsmartWelcome: null, error: null, notice: null, accountState: null }));
   }, []);
 
   const value = useMemo<AuthContextValue>(() => ({
-    state, signIn: signInStaff, signInWithPharmsmart, completePharmsmartSetup: finishPharmsmartSetup, confirmPharmsmartEmailCode, changePharmsmartEmail, clearPharmsmartSetup, signOutStaff, continueSession, sendPasswordReset, resendVerification,
+    state, signIn: signInStaff, signInWithPharmsmart, completePharmsmartSetup: finishPharmsmartSetup, changeOwnJobRole, confirmPharmsmartEmailCode, changePharmsmartEmail, clearPharmsmartSetup, signOutStaff, continueSession, sendPasswordReset, resendVerification,
     refreshVerification, beginTotpEnrollment, completeTotpEnrollment, completeMfaChallenge,
-  }), [beginTotpEnrollment, changePharmsmartEmail, clearPharmsmartSetup, confirmPharmsmartEmailCode, completeMfaChallenge, completeTotpEnrollment, continueSession, finishPharmsmartSetup, refreshVerification, resendVerification, sendPasswordReset, signInStaff, signInWithPharmsmart, signOutStaff, state]);
+  }), [beginTotpEnrollment, changeOwnJobRole, changePharmsmartEmail, clearPharmsmartSetup, confirmPharmsmartEmailCode, completeMfaChallenge, completeTotpEnrollment, continueSession, finishPharmsmartSetup, refreshVerification, resendVerification, sendPasswordReset, signInStaff, signInWithPharmsmart, signOutStaff, state]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

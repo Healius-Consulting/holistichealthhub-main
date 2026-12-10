@@ -1,3 +1,4 @@
+import { STAFF_JOB_ROLES, STAFF_JOB_ROLE_LABELS, staffJobRole, type StaffJobRole } from './jobRole';
 import { useEffect, useState, type FormEvent } from 'react';
 import PharmacyAccountStatus from '../components/PharmacyAccountStatus';
 import { confirmPasswordReset, verifyPasswordResetCode } from 'firebase/auth';
@@ -74,6 +75,7 @@ function PharmsmartSetupForm() {
   const [email, setEmail] = useState(setup?.person?.email ?? '');
   const [firstName, setFirstName] = useState(setup?.person?.firstName ?? '');
   const [lastName, setLastName] = useState(setup?.person?.lastName ?? '');
+  const [jobRole, setJobRole] = useState<StaffJobRole>(setup?.person?.jobRole ?? 'STAFF');
   const [code, setCode] = useState('');
   const [saving, setSaving] = useState(false);
   if (!setup) return null;
@@ -84,7 +86,7 @@ function PharmsmartSetupForm() {
   };
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    void run(() => completePharmsmartSetup({ email: email.trim(), firstName: firstName.trim(), lastName: lastName.trim() }));
+    void run(() => completePharmsmartSetup({ email: email.trim(), firstName: firstName.trim(), lastName: lastName.trim(), jobRole }));
   };
   const opening = saving || state.phase === 'loading';
 
@@ -136,6 +138,10 @@ function PharmsmartSetupForm() {
         <label className="staff-login-field">First name<div className="staff-login-input"><input value={firstName} onChange={event => setFirstName(event.target.value)} autoComplete="given-name" maxLength={80} required /></div></label>
         <label className="staff-login-field">Last name<div className="staff-login-input"><input value={lastName} onChange={event => setLastName(event.target.value)} autoComplete="family-name" maxLength={80} required /></div></label>
         <label className="staff-login-field">Your email<div className="staff-login-input"><Mail size={16} /><input type="email" value={email} onChange={event => setEmail(event.target.value)} autoComplete="email" required placeholder="name@pharmacy.co.uk" /></div></label>
+        <label className="staff-login-field">Your role<div className="staff-login-input"><select value={jobRole} onChange={event => setJobRole(staffJobRole(event.target.value))} aria-describedby="pharmsmart-role-hint">
+          {STAFF_JOB_ROLES.map(role => <option key={role} value={role}>{STAFF_JOB_ROLE_LABELS[role]}</option>)}
+        </select></div></label>
+        <p className="staff-login-note" id="pharmsmart-role-hint">Shown beside your name. You can change it later in Settings.</p>
         <p className="staff-login-note">Use your own email, not the pharmacy inbox. If you already use Holistic Health Hub through PharmSmart, use the same email and your account carries on as before.</p>
         {state.error && <div className="banner banner-red" role="alert"><AlertCircle size={15} /> {state.error}</div>}
         <button className="btn btn-primary staff-login-submit" type="submit" disabled={opening}>{opening ? <LoaderCircle size={16} /> : <LogIn size={16} />} {opening ? 'Sending…' : 'Send Code'}</button>

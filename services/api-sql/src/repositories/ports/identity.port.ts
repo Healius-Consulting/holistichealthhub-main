@@ -11,6 +11,8 @@ export interface StaffUserRecord {
   preferences?: unknown;
   /** PharmSmart's key for this person. Set only on accounts made from a PharmSmart sign-in. */
   pharmsmartUserKey?: string | null;
+  /** The person's chosen job label (job-role.ts). Null reads as Staff. */
+  jobRole?: string | null;
   invitedAt?: string | null;
   activatedAt?: string | null;
   lastSignedInAt?: string | null;
@@ -77,6 +79,8 @@ export interface UpsertStaffUserInput {
 export interface IdentityRepositoryPort {
   findAdmission(sessionHash: string, staffUid: string): Promise<PortalAdmissionResult>;
   findStaffUser(uid: string): Promise<StaffUserRecord | null>;
+  /** The person's own job label. Changes no permissions. */
+  setStaffJobRole(uid: string, jobRole: string): Promise<void>;
   listPharmacyStaffByOrganisationId(organisationId: string): Promise<StaffUserRecord[]>;
   listPlatformAdmins(): Promise<StaffUserRecord[]>;
   upsertStaffUser(input: UpsertStaffUserInput): Promise<void>;

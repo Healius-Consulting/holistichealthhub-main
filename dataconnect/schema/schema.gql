@@ -436,6 +436,9 @@ type StaffUser @table(key: "uid") {
   # PharmSmart's key for the signed-in person (Dec 2026). Set only on accounts made
   # from a PharmSmart sign-in; those sign in from PharmSmart, never by password reset.
   pharmsmartUserKey: String @unique
+  # The person's job at the pharmacy (Dec 2026): SUPERINTENDENT, PHARMACIST, MANAGER or STAFF.
+  # A label only, chosen by the person; it grants nothing. Null reads as STAFF.
+  jobRole: String
   invitedAt: Timestamp
   activatedAt: Timestamp
   lastSignedInAt: Timestamp

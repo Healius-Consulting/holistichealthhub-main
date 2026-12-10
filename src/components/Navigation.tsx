@@ -3,6 +3,7 @@ import { ArrowUpRight, BadgePoundSterling, CircleHelp, FilePlus, FlaskConical, H
 
 
 import { useAuth } from '../auth/useAuth';
+import { staffJobRoleLabel } from '../auth/jobRole';
 import { useApp, type Screen } from '../context/AppContext';
 import HhhBrandMark from './HhhBrandMark';
 import WorkspaceNavigation, { type WorkspaceFooterLink, type WorkspaceNavGroup } from './WorkspaceNavigation';
@@ -13,7 +14,7 @@ import { useDemoMode } from './useDemoMode';
 
 export default function Navigation() {
   const { state, dispatch } = useApp();
-  const { signOutStaff } = useAuth();
+  const { state: authState, signOutStaff } = useAuth();
   const demo = useDemoMode();
   // Brief 2.4: footer links set by HHH admin. A failed fetch just leaves them out.
   const [portalLinks, setPortalLinks] = useState<PharmacyPortalLinks | null>(null);
@@ -80,7 +81,7 @@ export default function Navigation() {
       onNavigate={screen => dispatch({ type: 'SET_SCREEN', screen })}
       links={footerLinks}
       brand={{ title: 'Holistic Health Hub', subtitle: 'Pharmacy Operations', partner: organisation.name, logo: <HhhBrandMark /> }}
-      user={{ initials: staffInitials, name: staffName, role: isAdminViewingClient ? 'HHH administrator' : `Pharmacy staff · ${state.demoMode ? 'Demo' : pharmacyWorkspaceStatusLabel(state.workspaceMode)}` }}
+      user={{ initials: staffInitials, name: staffName, role: isAdminViewingClient ? 'HHH administrator' : `${staffJobRoleLabel(authState.staff?.jobRole)} · ${state.demoMode ? 'Demo' : pharmacyWorkspaceStatusLabel(state.workspaceMode)}` }}
       footerAction={demo.available ? {
         label: demo.active ? 'Return to Live' : 'Demo Mode',
         icon: demo.active ? <LogIn size={14} /> : <FlaskConical size={14} />,
