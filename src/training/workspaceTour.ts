@@ -64,7 +64,7 @@ export const WORKSPACE_TOUR_STEPS: WorkspaceTourStep[] = [
     screen: 'patients',
     targets: ['patients-active-record', 'patients-active'],
     title: 'Active After First Collection',
-    body: 'The first collected dispense makes the patient Active, accrues the £50 referral fee, and starts the anniversary year for the later fee. Collection on the order record is what changes this — not opening this list.',
+    body: 'The first collected dispense makes the patient Active. Collection on the order record is what changes this — not opening this list.',
   },
   {
     id: 'orders-board',

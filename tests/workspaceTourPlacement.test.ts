@@ -63,3 +63,9 @@ test('the Patients steps point at rows in the current patient list', () => {
     assert.match(patients, new RegExp(`return '${id}'`));
   }
 });
+
+test('the tour never mentions HHH fees', () => {
+  for (const step of WORKSPACE_TOUR_STEPS) {
+    assert.doesNotMatch(`${step.title} ${step.body}`, /£|\bfees?\b|commission/i, `${step.id} mentions money HHH charges`);
+  }
+});
