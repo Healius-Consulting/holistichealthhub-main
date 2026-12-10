@@ -40,9 +40,9 @@ import { firebaseConfiguration, mfaRequired, readAppCheckToken, requireFirebaseA
 import { AuthContext, type AuthContextValue } from './AuthContext';
 import type { AuthState, AuthenticatedStaff, StaffRole } from './types';
 import { isLocalPortalPreview, localPreviewStaff } from '../dev/localPortalPreview';
-import { pharmsmartRedeemNext } from './pharmsmart-login';
+import { pharmsmartLoginQuery, pharmsmartRedeemNext } from './pharmsmart-login';
 import { holdMessageFromDetails, pharmacyAccountStateFromCode } from '../onboarding/branchOnboarding';
-import type { OnboardingHoldMessage } from '../shared/api';
+import type { OnboardingHoldMessage, PharmsmartLoginResult } from '../shared/api';
 import { appPathPrefix, isCurrentSurfacePath, surfacePath } from './surface-path';
 
 const IDLE_LIMIT_MS = 15 * 60 * 1000;
@@ -234,6 +234,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const auth = requireFirebaseAuth();
     void setPersistence(auth, serverSessionAuth ? inMemoryPersistence : browserSessionPersistence);
     if (serverSessionAuth) {
+      // A PharmSmart link wins over a session this browser already has (an admin or another
+      // pharmacy, often from another tab): end that session first, then the login screen
+      // redeems the link. Otherwise the old session would open and the link would be ignored.
+      if (pharmsmartLoginQuery(window.location.search).hasToken) {
+        void getAuthenticatedSession()
+          .then(() => deleteAuthenticatedSession())
+          .catch(() => undefined)
+          .finally(() => {
+            setApiCsrfToken(null);
+            authChannel.current?.postMessage({ type: 'signed-out', reason: 'You signed in through PharmSmart in another tab.' });
+            setState({ phase: 'anonymous', staff: null, error: null, notice: null });
+          });
+        return;
+      }
       void getAuthenticatedSession()
         .then(setAuthenticatedSession)
         .catch(() => setState({ phase: 'anonymous', staff: null, error: null, notice: null }));
@@ -498,12 +512,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [openPharmsmartSession]);
 
-  const finishPharmsmartSetup = useCallback(async (input: { email: string; firstName: string; lastName: string }) => {
-    const ticket = state.pharmsmartSetup?.ticket;
-    if (!ticket) throw new Error('This PharmSmart sign-in has expired. Open the link from PharmSmart again.');
-    setState(current => ({ ...current, phase: 'loading', error: null, notice: 'Opening your pharmacy workspace from PharmSmart.' }));
+  // One handler for both setup steps' answers: a code to enter, a hold page, or the session.
+  const takePharmsmartSetupResult = useCallback(async (
+    request: () => Promise<PharmsmartLoginResult>,
+    person: { email: string; firstName: string; lastName: string } | null,
+  ) => {
     try {
-      const result = await completePharmsmartSetup({ ticket, ...input });
+      const result = await request();
+      if (result.status === 'verify') {
+        setState(current => ({
+          ...current,
+          phase: 'anonymous',
+          error: null,
+          notice: null,
+          pharmsmartSetup: current.pharmsmartSetup
+            ? { ...current.pharmsmartSetup, codeTicket: result.codeTicket, person: person ?? current.pharmsmartSetup.person ?? null }
+            : current.pharmsmartSetup,
+        }));
+        return;
+      }
       const next = pharmsmartRedeemNext(result);
       if (next.action === 'welcome') {
         // An activated branch on hold gets its hold page here instead of a session.
@@ -529,16 +556,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         ...refusedSignIn(error),
       }));
     }
-  }, [openPharmsmartSession, state.pharmsmartSetup?.ticket]);
+  }, [openPharmsmartSession]);
+
+  const finishPharmsmartSetup = useCallback(async (input: { email: string; firstName: string; lastName: string }) => {
+    const ticket = state.pharmsmartSetup?.ticket;
+    if (!ticket) throw new Error('This PharmSmart sign-in has expired. Open the link from PharmSmart again.');
+    setState(current => ({ ...current, phase: 'loading', error: null, notice: 'Sending a code to your email.' }));
+    await takePharmsmartSetupResult(() => completePharmsmartSetup({ ticket, ...input }), input);
+  }, [state.pharmsmartSetup?.ticket, takePharmsmartSetupResult]);
+
+  const confirmPharmsmartEmailCode = useCallback(async (code: string) => {
+    const codeTicket = state.pharmsmartSetup?.codeTicket;
+    if (!codeTicket) throw new Error('Send a code to your email first.');
+    setState(current => ({ ...current, phase: 'loading', error: null, notice: 'Opening your pharmacy workspace from PharmSmart.' }));
+    await takePharmsmartSetupResult(() => completePharmsmartSetup({ codeTicket, code: code.replace(/\s+/g, '') }), null);
+  }, [state.pharmsmartSetup?.codeTicket, takePharmsmartSetupResult]);
+
+  const changePharmsmartEmail = useCallback(() => {
+    setState(current => ({
+      ...current,
+      error: null,
+      notice: null,
+      pharmsmartSetup: current.pharmsmartSetup ? { ...current.pharmsmartSetup, codeTicket: null } : current.pharmsmartSetup,
+    }));
+  }, []);
 
   const clearPharmsmartSetup = useCallback(() => {
     setState(current => ({ ...current, pharmsmartSetup: null, pharmsmartWelcome: null, error: null, notice: null, accountState: null }));
   }, []);
 
   const value = useMemo<AuthContextValue>(() => ({
-    state, signIn: signInStaff, signInWithPharmsmart, completePharmsmartSetup: finishPharmsmartSetup, clearPharmsmartSetup, signOutStaff, continueSession, sendPasswordReset, resendVerification,
+    state, signIn: signInStaff, signInWithPharmsmart, completePharmsmartSetup: finishPharmsmartSetup, confirmPharmsmartEmailCode, changePharmsmartEmail, clearPharmsmartSetup, signOutStaff, continueSession, sendPasswordReset, resendVerification,
     refreshVerification, beginTotpEnrollment, completeTotpEnrollment, completeMfaChallenge,
-  }), [beginTotpEnrollment, clearPharmsmartSetup, completeMfaChallenge, completeTotpEnrollment, continueSession, finishPharmsmartSetup, refreshVerification, resendVerification, sendPasswordReset, signInStaff, signInWithPharmsmart, signOutStaff, state]);
+  }), [beginTotpEnrollment, changePharmsmartEmail, clearPharmsmartSetup, confirmPharmsmartEmailCode, completeMfaChallenge, completeTotpEnrollment, continueSession, finishPharmsmartSetup, refreshVerification, resendVerification, sendPasswordReset, signInStaff, signInWithPharmsmart, signOutStaff, state]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -159,3 +159,24 @@ test('the invitation notice survives after the token is removed from the address
   assert.equal(rememberPharmsmartLogin(''), true);
   resetPharmsmartLoginNotice();
 });
+
+test('a PharmSmart link ends a session this browser already has before signing in, instead of opening it', () => {
+  const provider = readFileSync(new URL('../src/auth/AuthProvider.tsx', import.meta.url), 'utf8');
+  const restore = provider.indexOf('.then(setAuthenticatedSession)');
+  const linkFirst = provider.indexOf('if (pharmsmartLoginQuery(window.location.search).hasToken) {');
+  assert.ok(linkFirst > 0 && linkFirst < restore, 'the link is checked before the old session is restored');
+  const branch = provider.slice(linkFirst, restore);
+  assert.match(branch, /deleteAuthenticatedSession\(\)/);
+  assert.match(branch, /phase: 'anonymous'/);
+  assert.match(branch, /return;/);
+});
+
+test('PharmSmart setup asks for the emailed code on the page before the account opens', () => {
+  const screens = readFileSync(new URL('../src/auth/AuthScreens.tsx', import.meta.url), 'utf8');
+  assert.match(screens, /if \(setup\.codeTicket\) \{/);
+  assert.match(screens, /autoComplete="one-time-code"/);
+  assert.match(screens, /Send a New Code/);
+  assert.match(screens, /Use a Different Email/);
+  assert.doesNotMatch(screens, /click (the|this) link/i);
+  assert.deepEqual(pharmsmartRedeemNext({ status: 'verify', codeTicket: 'x'.repeat(30), email: 'a@b.test', pharmacyName: null }), { action: 'setup' });
+});
