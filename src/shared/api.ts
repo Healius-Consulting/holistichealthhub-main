@@ -1037,6 +1037,31 @@ export function recordPharmacyOnboardingDeferral(input: {
   });
 }
 
+/** A PharmSmart pharmacy HHH couldn't match to a branch (its GPhC on PharmSmart differs). Admin only. */
+export interface PharmsmartUnmatchedEntry {
+  pharmacyKey: string;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  attempts: number;
+  people: number;
+  gphcNumber: string | null;
+  odsCode: string | null;
+  pharmacyName: string | null;
+  postcode: string | null;
+  suggestion: { organisationId: string; name: string; why: 'ods' | 'name_and_postcode' | 'name' } | null;
+}
+
+export function listPharmsmartUnmatched() {
+  return apiRequest<{ entries: PharmsmartUnmatchedEntry[] }>('/v1/portal/admin/pharmsmart/unmatched');
+}
+
+export function linkPharmsmartEntry(input: { pharmacyKey: string; organisationId: string }) {
+  return apiRequest<{ organisationId: string; name: string }>('/v1/portal/admin/pharmsmart/link', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
 export function listPharmacyOnboardingRequests() {
   return apiRequest<{ records: PharmacyOnboardingRequestView[]; worldpaySubmissions?: Array<{ gphcNumber: string; submittedAt: string }> }>('/v1/portal/admin/pharmacy-onboarding-requests');
 }

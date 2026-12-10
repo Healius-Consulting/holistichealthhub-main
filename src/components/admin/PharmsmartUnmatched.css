@@ -1,0 +1,19 @@
+/* Admin → Pharmacies: PharmSmart sign-ins HHH couldn't match to a branch. */
+.pharmsmart-unmatched{ display: grid; gap: 12px; margin: 0 0 14px; padding: 14px 16px; border: 1px solid var(--warning-border, #f0c36d); border-radius: 12px; background: var(--warning-bg, #fff8e6); color: var(--text-primary); }
+.pharmsmart-unmatched > header{ display: flex; gap: 10px; align-items: flex-start; }
+.pharmsmart-unmatched__icon{ display: inline-flex; flex: 0 0 auto; padding: 6px; border-radius: 8px; background: var(--bg-elevated); color: var(--warning-strong, #92400e); }
+.pharmsmart-unmatched h3{ display: flex; gap: 8px; align-items: center; margin: 0; font-size: 15px; font-weight: 700; }
+.pharmsmart-unmatched h3 strong{ min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--warning-strong, #92400e); color: #fff; font-size: 12px; text-align: center; }
+.pharmsmart-unmatched header p{ margin: 2px 0 0; color: var(--text-secondary); font-size: 13px; }
+.pharmsmart-unmatched ul{ display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pharmsmart-unmatched li{ display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(220px, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elevated); }
+.pharmsmart-unmatched__sent{ display: grid; gap: 2px; min-width: 0; }
+.pharmsmart-unmatched__sent strong{ font-size: 14px; overflow-wrap: anywhere; }
+.pharmsmart-unmatched__sent span, .pharmsmart-unmatched__sent small, .pharmsmart-unmatched__pick small{ color: var(--text-secondary); font-size: 12px; }
+.pharmsmart-unmatched__pick{ display: grid; gap: 3px; min-width: 0; font-size: 12px; color: var(--text-secondary); }
+.pharmsmart-unmatched__pick select{ min-height: 34px; width: 100%; }
+.pharmsmart-unmatched__error{ margin: 0; color: var(--danger, #b91c1c); font-size: 13px; }
+@media (max-width: 760px){ .pharmsmart-unmatched li{ grid-template-columns: minmax(0, 1fr); } }
+html[data-theme='dark'] .pharmsmart-unmatched{ background: color-mix(in srgb, #f0c36d 10%, var(--bg-elevated)); border-color: color-mix(in srgb, #f0c36d 45%, transparent); }
+html[data-theme='dark'] .pharmsmart-unmatched__icon{ color: #f0c36d; }
+html[data-theme='dark'] .pharmsmart-unmatched h3 strong{ background: #b7791f; }
