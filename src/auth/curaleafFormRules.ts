@@ -16,8 +16,7 @@ export type CuraleafFieldKey =
   | 'pharmacyEmail'
   | 'accountsEmail'
   | 'pharmacyPhone'
-  | 'accountsPhone'
-  | 'faxNumber';
+  | 'accountsPhone';
 
 export const CURALEAF_FIELD_LABELS: Record<CuraleafFieldKey, string> = {
   pharmacistName: 'Pharmacist / contact name',
@@ -31,7 +30,6 @@ export const CURALEAF_FIELD_LABELS: Record<CuraleafFieldKey, string> = {
   accountsEmail: 'Accounts email',
   pharmacyPhone: 'Pharmacy telephone',
   accountsPhone: 'Accounts telephone',
-  faxNumber: 'Fax number',
 };
 
 type Rule = { min: number; max: number; email?: boolean; optional?: boolean };
@@ -48,7 +46,6 @@ export const CURALEAF_FIELD_RULES: Record<CuraleafFieldKey, Rule> = {
   accountsEmail: { min: 3, max: 254, email: true },
   pharmacyPhone: { min: 8, max: 40 },
   accountsPhone: { min: 8, max: 40 },
-  faxNumber: { min: 0, max: 40, optional: true },
 };
 
 // The server's check (zod's email pattern): it wants a dot and a real ending, so
@@ -92,6 +89,27 @@ export function curaleafProblemsFromServer(
     if (!(field in CURALEAF_FIELD_RULES)) return [{ field, problem: issue.message }];
     return [{ field, problem: problemFor(field, fields[field] ?? '') ?? 'wasn\'t accepted' }];
   });
+}
+
+/**
+ * Step 1 of the form is Curaleaf's CBPM declaration: who signs, their position and the
+ * registered company it is made for. Step 2, the pharmacy details, opens only once it is
+ * signed. The server refuses a form without the tick either way (request.ts `cbpmDeclaration`).
+ */
+export const CURALEAF_DECLARATION_FIELDS: readonly CuraleafFieldKey[] = ['registeredCompanyName', 'pharmacistName', 'signerPosition'];
+
+export const CURALEAF_DETAIL_FIELDS: readonly CuraleafFieldKey[] = (Object.keys(CURALEAF_FIELD_RULES) as CuraleafFieldKey[])
+  .filter(field => !CURALEAF_DECLARATION_FIELDS.includes(field));
+
+/** Which step a field is asked on. */
+export function curaleafStepFor(field: string): 1 | 2 {
+  return CURALEAF_DECLARATION_FIELDS.includes(field as CuraleafFieldKey) || field === 'cbpmDeclaration' || field === 'signatureName' ? 1 : 2;
+}
+
+/** Whether the declaration step is done, and what stops it. */
+export function curaleafDeclarationGate(fields: Record<CuraleafFieldKey, string>, declared: boolean) {
+  const problems = curaleafFormProblems(fields).filter(problem => CURALEAF_DECLARATION_FIELDS.includes(problem.field));
+  return { problems, needsTick: !declared, signed: problems.length === 0 && declared };
 }
 
 export function describeCuraleafProblems(problems: readonly CuraleafFieldProblem[]): string {

@@ -1,66 +1,44 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { resolveOwnerUid } from './pharmacy-owner.js';
+
+/**
+ * What a PharmSmart SSO payload says about the pharmacy (Dec 2026 payload). Missing or
+ * blank values are null: PharmSmart not sending a value is never a change. Defined here,
+ * with the parser, so this file imports nothing else: the web app reads it through
+ * `pharmacy-onboarding/request.ts`.
+ */
+export type PharmsmartDetails = {
+  tradingName: string | null;
+  address1: string | null;
+  address2: string | null;
+  address3: string | null;
+  town: string | null;
+  postcode: string | null;
+  odsCode: string | null;
+  gphcNumber: string | null;
+};
 
 /**
  * A PharmSmart login is `https://portal.holistichealthhub.live/login?token={TOKEN}`.
- * This server posts that opaque token to PharmSmart and reads the pharmacy GPhC.
- * The GPhC is the match. PharmSmart's pharmacy id is their identifier, not ours.
- * Email and name in the query string are not a login.
- * They identify the PharmSmart person, who gets their own SSO account on that pharmacy.
+ * This server posts that opaque token to PharmSmart and reads the payload (Dec 2026):
+ * `pharmacy_key` and `sso_user_key` identify the pharmacy and the signed-in person and
+ * are the same string on every sign-in. `gphc` finds a branch that has no key yet, and
+ * the key is then saved on it. Address, trading name and ODS describe the pharmacy:
+ * they prefill onboarding, and for a branch already on HHH they go to review
+ * (domain/organisation/pharmsmart-details.ts). PharmSmart no longer sends the person's
+ * name or email, so a new person types them once.
  */
 
-export type PharmsmartSsoContract = {
-  redeemable: true;
-  pharmacyDetailsAuthenticated: true;
-  matchKey: 'gphc';
-  pharmsmartPharmacyId: 'external';
-  acceptsEmailNameQuery: false;
-};
-
-export function pharmsmartSsoContract(): PharmsmartSsoContract {
-  return {
-    redeemable: true,
-    pharmacyDetailsAuthenticated: true,
-    matchKey: 'gphc',
-    pharmsmartPharmacyId: 'external',
-    acceptsEmailNameQuery: false,
-  };
-}
-
-/**
- * Curaleaf account form values PharmSmart can pass through. Only keys PharmSmart
- * actually sent are present, so the form leaves the rest for the pharmacy to type.
- */
-export type PharmsmartPrefill = Partial<Record<
-  | 'contactName'
-  | 'pharmacyName'
-  | 'registeredCompanyName'
-  | 'deliveryAddress'
-  | 'invoiceAddress'
-  | 'pharmacyPhone'
-  | 'pharmacyEmail'
-  | 'accountsEmail'
-  | 'accountsPhone'
-  | 'faxNumber'
-  | 'superintendentFirstName'
-  | 'superintendentLastName'
-  | 'superintendentEmail'
-  | 'superintendentPhone'
-  | 'managerFirstName'
-  | 'managerLastName'
-  | 'managerEmail'
-  | 'managerPhone',
-  string
->>;
+/** Curaleaf account form values PharmSmart can pass through. Only keys PharmSmart sent are present. */
+export type PharmsmartPrefill = Partial<Record<'pharmacyName' | 'deliveryAddress', string>>;
 
 export type PharmsmartPharmacyInfo =
   | {
     status: 'pharmacy';
+    pharmacyKey: string;
+    userKey: string;
     gphcNumber: string;
-    pharmsmartPharmacyId: string | null;
-    email: string | null;
-    firstName: string | null;
-    lastName: string | null;
+    odsCode: string | null;
+    details: PharmsmartDetails;
     prefill: PharmsmartPrefill;
   }
   | { status: 'expired' }
@@ -72,74 +50,12 @@ function responseText(value: unknown) {
   return '';
 }
 
-/**
- * PharmSmart returns HTTP 200 for both results. The body's status_code is the result.
- * Their JSON may start with a byte-order mark.
- * Email and name are the person, not the pharmacy match, and not a query-string login.
- */
-export function parsePharmsmartPharmacyInfo(body: string): PharmsmartPharmacyInfo {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(body.replace(/^\uFEFF/, '').trim());
-  } catch {
-    return { status: 'rejected' };
-  }
-  if (!parsed || typeof parsed !== 'object') return { status: 'rejected' };
-  const record = parsed as { status_code?: unknown; data?: unknown };
-  const statusCode = Number(record.status_code);
-  if (statusCode === 401) return { status: 'expired' };
-  if (statusCode !== 200 || !record.data || typeof record.data !== 'object') return { status: 'rejected' };
-  const data = record.data as { gphc?: unknown; pharmacy_id?: unknown; sso_user?: unknown };
-  const gphcNumber = responseText(data.gphc);
-  if (!gphcNumber) return { status: 'rejected' };
-  const pharmsmartPharmacyId = responseText(data.pharmacy_id) || null;
-  // The signed-in person is `sso_user` only. The top-level email is the pharmacy's inbox, so it
-  // never becomes a personal login: without `sso_user` the person types their own details.
-  const person = data.sso_user && typeof data.sso_user === 'object'
-    ? data.sso_user as { email?: unknown; first_name?: unknown; last_name?: unknown }
-    : {};
-  return {
-    status: 'pharmacy',
-    gphcNumber,
-    pharmsmartPharmacyId,
-    email: responseText(person.email).toLowerCase() || null,
-    firstName: responseText(person.first_name) || null,
-    lastName: responseText(person.last_name) || null,
-    prefill: parsePharmsmartPrefill(record.data as Record<string, unknown>),
-  };
+function optionalText(value: unknown) {
+  return responseText(value) || null;
 }
 
-/**
- * Form field, then the PharmSmart keys that fill it in order of preference, then the length cap.
- * The first key of each row is what IIH sent on 18 Nov 2026; the rest are the names we asked
- * for on 16 Nov, kept so either works. An empty `superintendent` or `manager` is left out entirely.
- */
-const PREFILL_KEYS: ReadonlyArray<[keyof PharmsmartPrefill, readonly string[], number]> = [
-  ['pharmacyName', ['trading_name', 'pharmacy_name'], 160],
-  ['registeredCompanyName', ['company_name'], 160],
-  ['pharmacyPhone', ['phone', 'pharmacy_phone'], 40],
-  // PharmSmart's top-level `email` is the pharmacy's inbox; the person's email is in `sso_user`.
-  ['pharmacyEmail', ['pharmacy_email', 'email'], 254],
-  ['accountsEmail', ['accounts_email'], 254],
-  ['accountsPhone', ['accounts_phone'], 40],
-  ['faxNumber', ['fax'], 40],
-];
-
-/** Field suffix, PharmSmart key inside the `superintendent` or `manager` object, length cap. */
-const PERSON_KEYS: ReadonlyArray<['FirstName' | 'LastName' | 'Email' | 'Phone', string, number]> = [
-  ['FirstName', 'first_name', 80],
-  ['LastName', 'last_name', 80],
-  ['Email', 'email', 254],
-  ['Phone', 'pms_contact_no', 40],
-];
-
-function firstText(data: Record<string, unknown>, keys: readonly string[]) {
-  for (const key of keys) {
-    const text = responseText(data[key]);
-    if (text) return text;
-  }
-  return '';
-}
+/** Keys are opaque; a key longer than this is not one PharmSmart issued. */
+const MAX_KEY_LENGTH = 512;
 
 /** Join address parts, dropping blanks and any part already included. */
 function joinParts(parts: readonly string[]) {
@@ -152,41 +68,59 @@ function joinParts(parts: readonly string[]) {
   return kept.join(', ').slice(0, 500);
 }
 
-function joinAddress(data: Record<string, unknown>, prefix: 'branch' | 'invoice') {
-  return joinParts([`${prefix}_address_line1`, `${prefix}_address_line2`, `${prefix}_town`, `${prefix}_postcode`]
-    .map(key => responseText(data[key])));
-}
-
-/** IIH's branch address: address1-3, town, postcode. `country` is a UK nation; neither form asks for it. */
-function branchAddress(data: Record<string, unknown>) {
-  return joinParts(['address1', 'address2', 'address3', 'town', 'postcode'].map(key => responseText(data[key])));
+/**
+ * PharmSmart returns HTTP 200 for both results. The body's status_code is the result.
+ * Their JSON may start with a byte-order mark. Both keys and the GPhC are required.
+ */
+export function parsePharmsmartPharmacyInfo(body: string): PharmsmartPharmacyInfo {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body.replace(/^﻿/, '').trim());
+  } catch {
+    return { status: 'rejected' };
+  }
+  if (!parsed || typeof parsed !== 'object') return { status: 'rejected' };
+  const record = parsed as { status_code?: unknown; data?: unknown };
+  const statusCode = Number(record.status_code);
+  if (statusCode === 401) return { status: 'expired' };
+  if (statusCode !== 200 || !record.data || typeof record.data !== 'object') return { status: 'rejected' };
+  const data = record.data as Record<string, unknown>;
+  const pharmacyKey = responseText(data.pharmacy_key);
+  const userKey = responseText(data.sso_user_key);
+  const gphcNumber = responseText(data.gphc);
+  if (!pharmacyKey || !userKey || !gphcNumber) return { status: 'rejected' };
+  if (pharmacyKey.length > MAX_KEY_LENGTH || userKey.length > MAX_KEY_LENGTH) return { status: 'rejected' };
+  const details: PharmsmartDetails = {
+    tradingName: optionalText(data.trading_name),
+    address1: optionalText(data.address1),
+    address2: optionalText(data.address2),
+    address3: optionalText(data.address3),
+    town: optionalText(data.town),
+    postcode: optionalText(data.postcode),
+    odsCode: optionalText(data.ods),
+    gphcNumber,
+  };
+  return {
+    status: 'pharmacy',
+    pharmacyKey,
+    userKey,
+    gphcNumber,
+    odsCode: details.odsCode ? details.odsCode.replace(/\s+/g, '').toUpperCase().slice(0, 10) : null,
+    details,
+    prefill: pharmsmartPrefill(details),
+  };
 }
 
 /**
- * Missing, null, empty or non-text values are left out, so the form leaves that field blank.
- * Values are not checked for format: the forms ask the pharmacy to review what was filled in.
+ * Onboarding prefill: the pharmacy name and branch address. `country` is a UK nation;
+ * neither form asks for it. Values are not checked: the form asks the pharmacy to review them.
  */
-export function parsePharmsmartPrefill(data: Record<string, unknown>): PharmsmartPrefill {
+export function pharmsmartPrefill(details: PharmsmartDetails): PharmsmartPrefill {
   const prefill: PharmsmartPrefill = {};
-  // The top-level name is the pharmacy's main contact, not the signed-in person (`sso_user`).
-  const contactName = [responseText(data.first_name), responseText(data.last_name)].filter(Boolean).join(' ').replace(/\s+/g, ' ');
-  if (contactName) prefill.contactName = contactName.slice(0, 160);
-  for (const [field, keys, max] of PREFILL_KEYS) {
-    const text = firstText(data, keys);
-    if (text) prefill[field] = text.slice(0, max);
-  }
-  const deliveryAddress = branchAddress(data) || joinAddress(data, 'branch');
+  if (details.tradingName) prefill.pharmacyName = details.tradingName.slice(0, 160);
+  const deliveryAddress = joinParts([details.address1, details.address2, details.address3, details.town, details.postcode]
+    .map(part => part ?? ''));
   if (deliveryAddress) prefill.deliveryAddress = deliveryAddress;
-  const invoiceAddress = joinAddress(data, 'invoice');
-  if (invoiceAddress) prefill.invoiceAddress = invoiceAddress;
-  for (const role of ['superintendent', 'manager'] as const) {
-    const person = data[role];
-    if (!person || typeof person !== 'object') continue;
-    for (const [suffix, key, max] of PERSON_KEYS) {
-      const text = responseText((person as Record<string, unknown>)[key]);
-      if (text) prefill[`${role}${suffix}`] = text.slice(0, max);
-    }
-  }
   return prefill;
 }
 
@@ -194,22 +128,18 @@ export function pharmsmartDisplayName(person: { firstName: string | null; lastNa
   return [person.firstName, person.lastName].filter((part): part is string => Boolean(part)).join(' ').replace(/\s+/g, ' ').trim();
 }
 
-function personNameKey(value: string | null | undefined) {
-  const compact = value?.replace(/\s+/g, ' ').trim().toLowerCase();
-  return compact && compact.length >= 2 ? compact : null;
-}
-
-function personEmail(value: string | null | undefined) {
+export function pharmsmartPersonEmail(value: string | null | undefined) {
   const email = value?.trim().toLowerCase() ?? '';
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
 }
 
 export type PharmsmartSetupGap = 'email' | 'name';
 
+/** The person types a first name, a last name and their own email once. */
 export function pharmsmartSetupGaps(person: { email: string | null; firstName: string | null; lastName: string | null }): PharmsmartSetupGap[] {
   const missing: PharmsmartSetupGap[] = [];
-  if (!personEmail(person.email)) missing.push('email');
-  if (!personNameKey(pharmsmartDisplayName(person))) missing.push('name');
+  if (!pharmsmartPersonEmail(person.email)) missing.push('email');
+  if (!person.firstName?.trim() || !person.lastName?.trim()) missing.push('name');
   return missing;
 }
 
@@ -221,52 +151,39 @@ export type PharmsmartStaffCandidate = {
   role: 'HHH_ADMIN' | 'PHARMACY_STAFF';
   status: 'INVITED' | 'ACTIVE' | 'DISABLED' | 'REMOVED';
   disabled: boolean;
+  pharmsmartUserKey?: string | null;
 };
 
 export type PharmsmartAccountChoice =
   | { action: 'use'; uid: string }
-  | { action: 'create' }
   | { action: 'setup'; missing: PharmsmartSetupGap[] }
-  | { action: 'blocked'; reason: 'EMAIL_IN_USE' | 'ACCOUNT_DISABLED' };
+  | { action: 'blocked'; reason: 'OTHER_PHARMACY' | 'ACCOUNT_DISABLED' };
 
 /**
- * A PharmSmart person signs into their own account on the GPhC pharmacy.
- * The same email is the same person. A matching name alone never reuses an
- * account (Terms 4.3): anyone else gets a new SSO account. The pharmacy inbox
- * is not involved.
+ * The person is the account that holds their PharmSmart key. A person PharmSmart
+ * has not signed in before types their name and email once (setup), and gets a new
+ * account on this pharmacy. A typed email never opens an existing account.
  */
 export function choosePharmsmartAccount(input: {
   organisationId: string;
-  person: { email: string | null; firstName: string | null; lastName: string | null };
-  staff: readonly PharmsmartStaffCandidate[];
-  emailOwner: PharmsmartStaffCandidate | 'unlinked' | null;
+  keyOwner: PharmsmartStaffCandidate | null;
 }): PharmsmartAccountChoice {
-  const email = personEmail(input.person.email);
-  if (input.emailOwner === 'unlinked') return { action: 'blocked', reason: 'EMAIL_IN_USE' };
-  if (input.emailOwner) {
-    if (input.emailOwner.disabled || input.emailOwner.status === 'DISABLED' || input.emailOwner.status === 'REMOVED') {
-      return { action: 'blocked', reason: 'ACCOUNT_DISABLED' };
-    }
-    if (input.emailOwner.role !== 'PHARMACY_STAFF' || input.emailOwner.organisationId !== input.organisationId) {
-      return { action: 'blocked', reason: 'EMAIL_IN_USE' };
-    }
-    return { action: 'use', uid: input.emailOwner.uid };
+  const owner = input.keyOwner;
+  if (!owner) return { action: 'setup', missing: ['name', 'email'] };
+  if (owner.disabled || owner.status === 'DISABLED' || owner.status === 'REMOVED') {
+    return { action: 'blocked', reason: 'ACCOUNT_DISABLED' };
   }
-
-  const missing = pharmsmartSetupGaps({ ...input.person, email });
-  if (missing.length > 0) return { action: 'setup', missing };
-  if (!email) return { action: 'setup', missing: ['email'] };
-  return { action: 'create' };
+  if (owner.role !== 'PHARMACY_STAFF' || owner.organisationId !== input.organisationId) {
+    return { action: 'blocked', reason: 'OTHER_PHARMACY' };
+  }
+  return { action: 'use', uid: owner.uid };
 }
 
 const SETUP_TICKET_MS = 10 * 60 * 1000;
 
 export type PharmsmartSetupClaims = {
   organisationId: string;
-  pharmsmartPharmacyId: string | null;
-  email: string | null;
-  firstName: string | null;
-  lastName: string | null;
+  pharmsmartUserKey: string;
   exp: number;
 };
 
@@ -286,13 +203,10 @@ export function readPharmsmartSetupTicket(ticket: string, secret: string, now = 
   if (left.length !== right.length || !timingSafeEqual(left, right)) return null;
   try {
     const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as Partial<PharmsmartSetupClaims>;
-    if (!parsed.organisationId || typeof parsed.exp !== 'number' || parsed.exp < now) return null;
+    if (!parsed.organisationId || !parsed.pharmsmartUserKey || typeof parsed.exp !== 'number' || parsed.exp < now) return null;
     return {
       organisationId: parsed.organisationId,
-      pharmsmartPharmacyId: parsed.pharmsmartPharmacyId ?? null,
-      email: parsed.email ?? null,
-      firstName: parsed.firstName ?? null,
-      lastName: parsed.lastName ?? null,
+      pharmsmartUserKey: parsed.pharmsmartUserKey,
       exp: parsed.exp,
     };
   } catch {
@@ -315,134 +229,41 @@ export function isPharmsmartSsoSignIn(decoded: {
   return ageMs >= 0 && ageMs <= PHARMSMART_SSO_MAX_AGE_MS;
 }
 
-export type ExistingPharmacyLink = {
-  id: string;
-  gphcNumber: string;
-  pharmsmartPharmacyId?: string | null;
-};
-
-export type PharmacyLinkIdentity = {
-  gphcNumber?: string | null;
-  pharmsmartPharmacyId?: string | null;
-};
-
-export type ExistingPharmacyMatch =
-  | { status: 'matched'; organisationId: string }
-  | { status: 'unmatched'; reason: 'IDENTITY_REQUIRED' | 'NOT_FOUND' | 'AMBIGUOUS' };
-
-function identityValue(value: string | null | undefined) {
-  const trimmed = value?.trim();
-  return trimmed ? trimmed.toLowerCase() : null;
-}
-
-function uniqueMatch(pharmacies: readonly ExistingPharmacyLink[], predicate: (pharmacy: ExistingPharmacyLink) => boolean) {
-  const matches = pharmacies.filter(predicate);
-  if (matches.length === 0) return null;
-  if (matches.length > 1) return 'ambiguous' as const;
-  return matches[0] ?? null;
-}
-
-/**
- * Attach a Pharmsmart login to a pharmacy that already exists.
- * GPhC or a stored Pharmsmart pharmacy id are the only keys. A trading name is not an input,
- * and this never returns a new organisation to insert.
- */
-export function matchExistingPharmacyForPharmsmart(
-  pharmacies: readonly ExistingPharmacyLink[],
-  identity: PharmacyLinkIdentity,
-): ExistingPharmacyMatch {
-  const gphcNumber = identityValue(identity.gphcNumber);
-  const pharmsmartPharmacyId = identityValue(identity.pharmsmartPharmacyId);
-  if (!gphcNumber && !pharmsmartPharmacyId) {
-    return { status: 'unmatched', reason: 'IDENTITY_REQUIRED' };
-  }
-
-  const byGphc = gphcNumber
-    ? uniqueMatch(pharmacies, pharmacy => identityValue(pharmacy.gphcNumber) === gphcNumber)
-    : null;
-  const byPharmsmartId = pharmsmartPharmacyId
-    ? uniqueMatch(pharmacies, pharmacy => identityValue(pharmacy.pharmsmartPharmacyId) === pharmsmartPharmacyId)
-    : null;
-
-  if (byGphc === 'ambiguous' || byPharmsmartId === 'ambiguous') {
-    return { status: 'unmatched', reason: 'AMBIGUOUS' };
-  }
-  if (byGphc && byPharmsmartId && byGphc.id !== byPharmsmartId.id) {
-    return { status: 'unmatched', reason: 'AMBIGUOUS' };
-  }
-  const match = byGphc ?? byPharmsmartId;
-  if (!match) return { status: 'unmatched', reason: 'NOT_FOUND' };
-  return { status: 'matched', organisationId: match.id };
-}
-
 /** Compact a GPhC so "123 4471" and "1234471" are the same premises number. */
 export function normaliseGphcNumber(value: string | null | undefined) {
   const compact = value?.replace(/\s+/g, '').trim().toLowerCase();
   return compact || null;
 }
 
-/**
- * Find the Holistic Health Hub pharmacy by GPhC.
- * PharmSmart's pharmacy id is not consulted: it is their identifier, not our organisation id.
- */
-export function matchPharmacyByGphc(
-  pharmacies: readonly ExistingPharmacyLink[],
-  gphcNumber: string,
-): ExistingPharmacyMatch {
-  const wanted = normaliseGphcNumber(gphcNumber);
-  if (!wanted) return { status: 'unmatched', reason: 'IDENTITY_REQUIRED' };
-  return matchExistingPharmacyForPharmsmart(
-    pharmacies.map(pharmacy => ({
-      ...pharmacy,
-      gphcNumber: normaliseGphcNumber(pharmacy.gphcNumber) ?? pharmacy.gphcNumber,
-      pharmsmartPharmacyId: null,
-    })),
-    { gphcNumber: wanted },
-  );
-}
-
-export type PharmacyLoginStaff = {
-  uid: string;
-  organisationId?: string | null;
-  role: 'HHH_ADMIN' | 'PHARMACY_STAFF';
-  status: 'INVITED' | 'ACTIVE' | 'DISABLED' | 'REMOVED';
-  disabled: boolean;
-  createdAt?: string | null;
+export type PharmsmartBranch = {
+  id: string;
+  gphcNumber: string;
+  pharmsmartPharmacyKey?: string | null;
 };
 
-/**
- * The session account is the pharmacy's existing login: the assigned owner when that
- * account is active, otherwise the earliest active pharmacy account. Invited, disabled,
- * and admin accounts are not signed in from a PharmSmart token.
- */
-export function pharmacyLoginAccount(input: {
-  organisationId: string;
-  primaryContactUid?: string | null;
-  staff: readonly PharmacyLoginStaff[];
-}): { status: 'account'; uid: string } | { status: 'unavailable' } {
-  const usable = input.staff.filter(member =>
-    member.organisationId === input.organisationId
-    && member.role === 'PHARMACY_STAFF'
-    && member.status === 'ACTIVE'
-    && !member.disabled,
-  );
-  const uid = resolveOwnerUid(usable, input.primaryContactUid);
-  if (!uid) return { status: 'unavailable' };
-  return { status: 'account', uid };
-}
+export type PharmsmartPharmacyMatch =
+  | { status: 'matched'; organisationId: string; via: 'key' | 'gphc'; linkKey: boolean }
+  | { status: 'unmatched'; reason: 'NOT_FOUND' | 'KEY_CONFLICT' | 'AMBIGUOUS' };
 
 /**
- * The PharmSmart contact email does not become a Holistic Health Hub login.
- * The session uses the pharmacy's existing account.
+ * Find the HHH branch for a PharmSmart sign-in. The pharmacy key wins. A branch found
+ * by GPhC that has no key yet gets this one saved (`linkKey`). A branch found by GPhC
+ * that already holds a different key is refused: a key is never replaced at sign-in.
  */
-export function pharmacyStaffEmails(input: {
-  invitedEmails: readonly string[];
-  ssoEmail?: string | null;
-  ssoRedeemable?: boolean;
-}) {
-  void input.ssoEmail;
-  void input.ssoRedeemable;
-  return input.invitedEmails
-    .map(email => email.trim().toLowerCase())
-    .filter(email => email.length > 0);
+export function resolvePharmsmartPharmacy(
+  pharmacies: readonly PharmsmartBranch[],
+  identity: { pharmacyKey: string; gphcNumber: string },
+): PharmsmartPharmacyMatch {
+  const byKey = pharmacies.filter(pharmacy => pharmacy.pharmsmartPharmacyKey && pharmacy.pharmsmartPharmacyKey === identity.pharmacyKey);
+  if (byKey.length > 1) return { status: 'unmatched', reason: 'AMBIGUOUS' };
+  if (byKey[0]) return { status: 'matched', organisationId: byKey[0].id, via: 'key', linkKey: false };
+
+  const wanted = normaliseGphcNumber(identity.gphcNumber);
+  if (!wanted) return { status: 'unmatched', reason: 'NOT_FOUND' };
+  const byGphc = pharmacies.filter(pharmacy => normaliseGphcNumber(pharmacy.gphcNumber) === wanted);
+  if (byGphc.length > 1) return { status: 'unmatched', reason: 'AMBIGUOUS' };
+  const branch = byGphc[0];
+  if (!branch) return { status: 'unmatched', reason: 'NOT_FOUND' };
+  if (branch.pharmsmartPharmacyKey) return { status: 'unmatched', reason: 'KEY_CONFLICT' };
+  return { status: 'matched', organisationId: branch.id, via: 'gphc', linkKey: true };
 }

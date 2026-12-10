@@ -385,6 +385,8 @@ export interface PharmacyTenant {
   workspaceClassification?: 'standard' | 'training' | 'allocation_holding';
   intakeEnabled?: boolean;
   staffCount: number;
+  /** Admin list only: details PharmSmart sent that wait for a decision. */
+  pharmsmartChangesPending?: number;
   defaultPaymentRoute: 'manual' | 'worldpay';
   /** Admin view of the stored Worldpay merchant: no credentials, sandbox, or live. */
   worldpayState?: 'unconnected' | 'test' | 'live';

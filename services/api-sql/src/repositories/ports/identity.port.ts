@@ -9,6 +9,8 @@ export interface StaffUserRecord {
   /** The pharmacy's own status, read with the staff record so admission can refuse a suspended pharmacy. */
   organisation?: { status: string } | null;
   preferences?: unknown;
+  /** PharmSmart's key for this person. Set only on accounts made from a PharmSmart sign-in. */
+  pharmsmartUserKey?: string | null;
   invitedAt?: string | null;
   activatedAt?: string | null;
   lastSignedInAt?: string | null;
@@ -78,6 +80,12 @@ export interface IdentityRepositoryPort {
   listPharmacyStaffByOrganisationId(organisationId: string): Promise<StaffUserRecord[]>;
   listPlatformAdmins(): Promise<StaffUserRecord[]>;
   upsertStaffUser(input: UpsertStaffUserInput): Promise<void>;
+  /** The account a PharmSmart person key belongs to, whatever its status. */
+  findStaffByPharmsmartUserKey(key: string): Promise<StaffUserRecord | null>;
+  /** Creates or updates a PharmSmart sign-in account with its person key. Fails if another account holds the key. */
+  upsertPharmsmartStaffUser(input: UpsertStaffUserInput & { pharmsmartUserKey: string }): Promise<void>;
+  /** Retires an account in place: REMOVED, disabled, email swapped so the address can be used again. */
+  retireStaffUser(uid: string, placeholderEmail: string): Promise<void>;
   updateStaffUserStatus(uid: string, status: 'INVITED' | 'ACTIVE' | 'DISABLED' | 'REMOVED', disabled: boolean): Promise<void>;
   activateInvitedStaffUser(uid: string): Promise<boolean>;
   findStaffSession(sessionHash: string): Promise<StaffSessionRecord | null>;

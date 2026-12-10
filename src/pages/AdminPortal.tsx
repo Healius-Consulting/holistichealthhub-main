@@ -162,7 +162,8 @@ function overviewFilterFromPath(): OverviewFilter {
   return route?.kind === 'view' && route.filter === 'requests' ? 'requests' : 'all';
 }
 
-type OverviewFilter = 'all' | 'registered' | 'training' | 'requests' | 'on_hold';
+/** `pharmsmart`: branches whose PharmSmart sign-in sent details waiting for a decision. */
+type OverviewFilter = 'all' | 'registered' | 'training' | 'requests' | 'on_hold' | 'pharmsmart';
 
 function adminPathForView(view: AdminView) {
   return surfaceRoutePath(ADMIN_VIEW_PATHS[view], appPathPrefix);
@@ -1674,6 +1675,7 @@ export default function AdminPortal() {
     if (!matchesQuery) return false;
     if (overviewFilter === 'requests') return awaitingCuraleaf(org);
     if (overviewFilter === 'on_hold') return isHeldPharmacy(org);
+    if (overviewFilter === 'pharmsmart') return (org.pharmsmartChangesPending ?? 0) > 0;
     if (overviewFilter === 'registered') return !isTrainingDirectoryPharmacy(org) && !awaitingCuraleaf(org) && !isHeldPharmacy(org);
     if (overviewFilter === 'training') return isTrainingDirectoryPharmacy(org);
     return true;
@@ -1704,6 +1706,7 @@ export default function AdminPortal() {
   const suspendedPharmacies = overviewPharmacies.filter(org => !isTrainingDirectoryPharmacy(org) && org.status === 'paused' && !isHeldPharmacy(org));
   const offboardedPharmacies = overviewPharmacies.filter(org => !isTrainingDirectoryPharmacy(org) && org.status === 'offboarded');
   const heldPharmacies = overviewPharmacies.filter(org => !isTrainingDirectoryPharmacy(org) && isHeldPharmacy(org));
+  const pharmsmartUpdateCount = state.organisations.filter(org => (org.pharmsmartChangesPending ?? 0) > 0).length;
   const onHoldCount = heldRequestsAll.length + state.organisations.filter(org => !isTrainingDirectoryPharmacy(org) && isHeldPharmacy(org)).length;
   const trainingPharmacies = overviewPharmacies.filter(org => isTrainingDirectoryPharmacy(org));
   const awaitingCount = state.organisations.filter(awaitingCuraleaf).length + pharmacyRequests.pending.length;
@@ -2025,11 +2028,12 @@ export default function AdminPortal() {
               { key: 'registered' as const, label: 'Live', count: state.organisations.filter(org => !isTrainingDirectoryPharmacy(org) && !awaitingCuraleaf(org) && !isHeldPharmacy(org)).length },
               { key: 'training' as const, label: 'Testing', count: trainingCount },
               ...(onHoldCount || overviewFilter === 'on_hold' ? [{ key: 'on_hold' as const, label: 'On Hold', count: onHoldCount }] : []),
+              ...(pharmsmartUpdateCount || overviewFilter === 'pharmsmart' ? [{ key: 'pharmsmart' as const, label: 'PharmSmart Updates', count: pharmsmartUpdateCount }] : []),
             ]).map(filter => (
               <button
                 type="button"
                 key={filter.key}
-                className={`${overviewFilter === filter.key ? 'active' : ''}${filter.key === 'requests' && filter.count ? ' has-attention' : ''}`}
+                className={`${overviewFilter === filter.key ? 'active' : ''}${(filter.key === 'requests' || filter.key === 'pharmsmart') && filter.count ? ' has-attention' : ''}`}
                 aria-pressed={overviewFilter === filter.key}
                 onClick={() => setOverviewFilter(filter.key)}
               >

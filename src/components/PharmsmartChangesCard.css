@@ -1,0 +1,56 @@
+/* PharmSmart detail changes: a card in the pharmacy details grid (settings and admin). */
+.pharmsmart-changes{ border-color: color-mix(in srgb, #d97706 35%, var(--border)); }
+
+.pharmsmart-changes__list{ display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+
+.pharmsmart-changes__item{
+  display: grid;
+  /* A fixed last column keeps the values lined up whether a row has buttons or a note. */
+  grid-template-columns: minmax(120px, 0.6fr) minmax(0, 2fr) 10.5rem;
+  align-items: start;
+  gap: 6px 14px;
+  padding: 11px 0;
+  border-top: 1px solid var(--border);
+}
+
+.pharmsmart-changes__label{ color: var(--text-primary); font-size: 13px; font-weight: 700; }
+
+.pharmsmart-changes__values{
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 14px;
+  margin: 0;
+}
+
+.pharmsmart-changes__values dt{ color: var(--text-tertiary); font-size: 11px; font-weight: 600; }
+.pharmsmart-changes__values dd{ margin: 0; color: var(--text-primary); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+
+.pharmsmart-changes__actions{ display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.pharmsmart-changes__note{ margin: 0; color: var(--text-secondary); font-size: 12px; }
+.pharmsmart-changes__item > .pharmsmart-changes__note:last-child{ text-align: right; }
+.pharmsmart-changes__empty{ margin: 0; color: var(--text-tertiary); font-size: 13px; }
+
+.pharmsmart-changes__footer{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.pharmsmart-changes__footer small{ color: var(--text-tertiary); font-size: 12px; }
+
+.pharmsmart-changes__history summary{ cursor: pointer; color: var(--text-secondary); font-size: 13px; font-weight: 600; }
+.pharmsmart-changes__history[open] summary{ margin-bottom: 4px; }
+.pharmsmart-changes__item.is-decided .pharmsmart-changes__note{ grid-column: 2 / 3; }
+
+@container (max-width: 560px){
+  .pharmsmart-changes__item{ grid-template-columns: minmax(0, 1fr); }
+  .pharmsmart-changes__actions{ justify-content: flex-start; }
+  .pharmsmart-changes__item.is-decided .pharmsmart-changes__note{ grid-column: auto; }
+  .pharmsmart-changes__item > .pharmsmart-changes__note:last-child{ text-align: left; }
+}
+
+/* The pharmacy home page's pointer to the card. */
+.pharmsmart-changes-notice{ display: flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; font-size: 13px; }
+.pharmsmart-changes-notice a{ color: inherit; font-weight: 700; }

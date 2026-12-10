@@ -55,6 +55,7 @@ const GET_ORGANISATION_BY_ID_GQL = `
       autoPlacementEnabled
       gdprComplianceFlag
       odsCode
+      pharmsmartPharmacyKey
       offboardedAt
       offboardedByUid
       offboardReason
@@ -117,6 +118,7 @@ const LIST_ORGANISATIONS_GQL = `
       autoPlacementEnabled
       gdprComplianceFlag
       odsCode
+      pharmsmartPharmacyKey
       offboardedAt
       offboardedByUid
       offboardReason
@@ -480,6 +482,26 @@ const UPDATE_ORGANISATION_PRIMARY_CONTACT_UID_GQL = `
   }
 `;
 
+// Saved only while the branch has none: a key never replaces another key.
+const LINK_PHARMSMART_PHARMACY_KEY_GQL = `
+  mutation LinkPharmsmartPharmacyKey($id: UUID!, $key: String!) {
+    linked: organisation_updateMany(
+      where: { id: { eq: $id }, pharmsmartPharmacyKey: { isNull: true } }
+      data: { pharmsmartPharmacyKey: $key, updatedAt_expr: "request.time" }
+    )
+  }
+`;
+
+// Cleared only while it still names this account, so a newer owner is never lost.
+const CLEAR_PRIMARY_CONTACT_UID_GQL = `
+  mutation ClearOrganisationPrimaryContactUid($id: UUID!, $uid: String!) {
+    cleared: organisation_updateMany(
+      where: { id: { eq: $id }, primaryContactUid: { eq: $uid } }
+      data: { primaryContactUid: null, updatedAt_expr: "request.time" }
+    )
+  }
+`;
+
 const UPDATE_STAFF_PREFERENCES_GQL = `
   mutation UpdateStaffPreferences(
     $uid: String!
@@ -610,6 +632,20 @@ export class SqlOrganisationRepository implements OrganisationRepositoryPort {
     await dataConnect.executeGraphql<any, any>(UPDATE_ORGANISATION_PRIMARY_CONTACT_UID_GQL, {
       variables: { id: asUuid(id), primaryContactUid: uid },
     });
+  }
+
+  async linkPharmsmartPharmacyKey(id: string, key: string): Promise<boolean> {
+    const result = await dataConnect.executeGraphql<{ linked: number }, any>(LINK_PHARMSMART_PHARMACY_KEY_GQL, {
+      variables: { id: asUuid(id), key },
+    });
+    return (result.data.linked ?? 0) > 0;
+  }
+
+  async clearOrganisationPrimaryContactUid(id: string, uid: string): Promise<boolean> {
+    const result = await dataConnect.executeGraphql<{ cleared: number }, any>(CLEAR_PRIMARY_CONTACT_UID_GQL, {
+      variables: { id: asUuid(id), uid },
+    });
+    return (result.data.cleared ?? 0) > 0;
   }
 
   async findDirectoryByTokenHash(tokenHash: string): Promise<PublicPharmacyResolution | null> {

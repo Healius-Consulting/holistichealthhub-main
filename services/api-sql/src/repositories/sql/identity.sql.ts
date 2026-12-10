@@ -52,12 +52,30 @@ const GET_STAFF_USER_GQL = `
       status
       disabled
       preferences
+      pharmsmartUserKey
       invitedAt
       activatedAt
       lastSignedInAt
       createdAt
       version
       organisation { status }
+    }
+  }
+`;
+
+const FIND_STAFF_BY_PHARMSMART_USER_KEY_GQL = `
+  query FindStaffByPharmsmartUserKey($key: String!) {
+    staffUsers(where: { pharmsmartUserKey: { eq: $key } }, limit: 1) {
+      uid
+      organisationId
+      email
+      displayName
+      role
+      status
+      disabled
+      pharmsmartUserKey
+      createdAt
+      version
     }
   }
 `;
@@ -80,6 +98,7 @@ const LIST_PHARMACY_STAFF_BY_ORG_GQL = `
       role
       status
       disabled
+      pharmsmartUserKey
       createdAt
     }
   }
@@ -126,6 +145,45 @@ const UPSERT_STAFF_USER_GQL = `
       status: $status
       disabled: $disabled
     })
+  }
+`;
+
+// Only PharmSmart sign-ins write the person key, so other upserts never touch it.
+const UPSERT_PHARMSMART_STAFF_USER_GQL = `
+  mutation UpsertPharmsmartStaffUser(
+    $uid: String!
+    $organisationId: UUID
+    $email: String!
+    $displayName: String!
+    $role: StaffRole!
+    $status: StaffStatus!
+    $disabled: Boolean!
+    $pharmsmartUserKey: String!
+  ) {
+    staffUser_upsert(data: {
+      uid: $uid
+      organisationId: $organisationId
+      email: $email
+      displayName: $displayName
+      role: $role
+      status: $status
+      disabled: $disabled
+      pharmsmartUserKey: $pharmsmartUserKey
+    })
+  }
+`;
+
+const RETIRE_STAFF_USER_GQL = `
+  mutation RetireStaffUser($uid: String!, $email: String!) {
+    staffUser_update(
+      key: { uid: $uid }
+      data: {
+        status: REMOVED
+        disabled: true
+        email: $email
+        updatedAt_expr: "request.time"
+      }
+    )
   }
 `;
 
@@ -327,6 +385,26 @@ export class SqlIdentityRepository implements IdentityRepositoryPort {
   async upsertStaffUser(input: UpsertStaffUserInput): Promise<void> {
     await dataConnect.executeGraphql<any, any>(UPSERT_STAFF_USER_GQL, {
       variables: input,
+    });
+  }
+
+  async findStaffByPharmsmartUserKey(key: string): Promise<StaffUserRecord | null> {
+    const result = await dataConnect.executeGraphql<{ staffUsers: StaffUserRecord[] }, any>(
+      FIND_STAFF_BY_PHARMSMART_USER_KEY_GQL,
+      { variables: { key } },
+    );
+    return result.data.staffUsers?.[0] ?? null;
+  }
+
+  async upsertPharmsmartStaffUser(input: UpsertStaffUserInput & { pharmsmartUserKey: string }): Promise<void> {
+    await dataConnect.executeGraphql<any, any>(UPSERT_PHARMSMART_STAFF_USER_GQL, {
+      variables: input,
+    });
+  }
+
+  async retireStaffUser(uid: string, placeholderEmail: string): Promise<void> {
+    await dataConnect.executeGraphql<any, any>(RETIRE_STAFF_USER_GQL, {
+      variables: { uid, email: placeholderEmail },
     });
   }
 

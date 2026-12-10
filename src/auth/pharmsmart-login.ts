@@ -81,15 +81,15 @@ export function pharmsmartRedeemNext(result: PharmsmartLoginResult):
     return {
       action: 'welcome',
       welcome: {
-        email: result.email,
-        firstName: result.firstName,
-        lastName: result.lastName,
+        // PharmSmart sends no person (Dec 2026 payload): the forms ask whoever is signing.
+        email: null,
+        firstName: null,
+        lastName: null,
         gphcNumber: result.gphcNumber ?? null,
-        pharmsmartPharmacyId: result.pharmsmartPharmacyId ?? null,
+        odsCode: result.odsCode ?? null,
         prefill: result.prefill ?? {},
         onboardingRequest: result.onboardingRequest ?? null,
         termsRequest: result.termsRequest ?? null,
-        pharmsmartTicket: result.pharmsmartTicket ?? null,
         // On hold (a request, or an activated branch): the message for the reason, merged for the branch.
         hold: holdMessageFromDetails<OnboardingHoldMessage>(result),
         // Waiting for activation: the admin-edited wording, or the page's default when missing.

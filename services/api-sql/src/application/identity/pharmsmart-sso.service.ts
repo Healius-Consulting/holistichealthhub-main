@@ -2,18 +2,19 @@ import { HttpError } from '../../domain/common/errors.js';
 import {
   choosePharmsmartAccount,
   issuePharmsmartSetupTicket,
-  matchPharmacyByGphc,
   parsePharmsmartPharmacyInfo,
   pharmsmartDisplayName,
+  pharmsmartPersonEmail,
   pharmsmartSetupGaps,
   readPharmsmartSetupTicket,
+  resolvePharmsmartPharmacy,
   type PharmsmartPrefill,
   type PharmsmartSetupGap,
   type PharmsmartStaffCandidate,
 } from '../../domain/identity/pharmsmart-sso.js';
+import type { PharmsmartDetails } from '../../domain/organisation/pharmsmart-details.js';
 import { PHARMACY_OFFBOARDED_MESSAGE } from '../../security/require-staff.js';
 import { compactGphcNumber, PHARMACY_ON_HOLD_MESSAGE, type PharmacyOnboardingStatus } from '../../domain/pharmacy-onboarding/request.js';
-import { issuePharmsmartNamesTicket } from '../../domain/pharmacy-onboarding/terms.js';
 import type { AppendAuditInput } from '../../repositories/ports/identity.port.js';
 import type { OnboardingHoldReason } from '../../domain/pharmacy-onboarding/content.js';
 import type { OnboardingAwaitingMessage, OnboardingHoldMessage } from '../pharmacy-onboarding/onboarding-content.js';
@@ -27,6 +28,7 @@ export type PharmsmartRedeemContext = {
 type PharmacyLink = {
   id: string;
   gphcNumber: string;
+  pharmsmartPharmacyKey?: string | null;
   primaryContactUid?: string | null;
   /** ON_HOLD: the branch's onboarding is on hold, so no session is opened. */
   status?: string;
@@ -39,17 +41,14 @@ export type PharmsmartLoginResult =
     status: 'setup';
     ticket: string;
     missing: PharmsmartSetupGap[];
-    email: string | null;
-    firstName: string | null;
-    lastName: string | null;
+    /** The branch the new account will belong to, so the person knows where they are signing in. */
+    pharmacyName: string | null;
   }
   | {
     status: 'welcome';
-    email: string | null;
-    firstName: string | null;
-    lastName: string | null;
     gphcNumber: string | null;
-    pharmsmartPharmacyId: string | null;
+    /** NHS ODS code PharmSmart holds for the premises, shown with the pharmacy details. */
+    odsCode: string | null;
     prefill: PharmsmartPrefill;
     /**
      * The GPhC's latest onboarding request, when it is still waiting (`pending`) or
@@ -73,8 +72,6 @@ export type PharmsmartLoginResult =
      * optional Worldpay application belongs to while `pending` (the awaiting page offers it).
      */
     termsRequest: { id: string; pharmacyName: string; registeredCompanyName: string } | null;
-    /** Signed PharmSmart superintendent and manager names, for the Terms step's soft check. */
-    pharmsmartTicket: string;
   };
 
 export type PharmsmartOnboardingRequestState = 'pending' | 'on_hold' | 'terms_outstanding' | null;
@@ -100,23 +97,29 @@ function onboardingRequestState(request: LatestOnboardingRequest | null | undefi
   return null;
 }
 
-type Person = { email: string | null; firstName: string | null; lastName: string | null };
-
 /**
- * Redeem a PharmSmart `?token=` on our server.
- * The GPhC selects the pharmacy. The person gets their own SSO account there.
- * A GPhC with no pharmacy account returns the onboarding guide and does not create a user.
- * Pharmacy operational mail stays on the pharmacy inbox.
+ * Redeem a PharmSmart `?token=` on our server (Dec 2026 payload).
+ * The pharmacy key, or the GPhC for a branch with no key yet, selects the branch.
+ * The person key selects the person's own account there; a person PharmSmart has not
+ * signed in before types their name and email once. A GPhC with no branch returns the
+ * onboarding guide and creates nothing. Pharmacy operational mail stays on the pharmacy inbox.
  */
 export class PharmsmartSsoService {
   constructor(private readonly deps: {
     fetchPharmacyInfo: (token: string) => Promise<string>;
     listOrganisations: () => Promise<PharmacyLink[]>;
     findLatestOnboardingRequest: (gphcNumber: string) => Promise<LatestOnboardingRequest | null>;
-    listStaff: (organisationId: string) => Promise<PharmsmartStaffCandidate[]>;
+    /** The account holding a PharmSmart person key, whatever its status. */
+    findStaffByKey: (pharmsmartUserKey: string) => Promise<PharmsmartStaffCandidate | null>;
     findEmailOwner: (email: string) => Promise<PharmsmartStaffCandidate | 'unlinked' | null>;
-    adoptAccount: (staff: PharmsmartStaffCandidate, displayName: string) => Promise<void>;
-    createAccount: (input: { email: string; displayName: string; organisationId: string }) => Promise<string>;
+    /** Signs a keyed account in again: claims and profile refreshed. */
+    adoptAccount: (staff: PharmsmartStaffCandidate, pharmsmartUserKey: string) => Promise<void>;
+    /** Creates the person's account. Throws if the key was taken in the meantime (the caller looks it up again). */
+    createAccount: (input: { email: string; displayName: string; organisationId: string; pharmsmartUserKey: string }) => Promise<string>;
+    /** Saves the pharmacy key on a branch that has none. */
+    linkPharmacyKey: (organisationId: string, pharmacyKey: string) => Promise<boolean>;
+    /** Fills blank branch details and queues differences for review. Best effort: never fails sign-in. */
+    recordDetails?: (organisationId: string, details: PharmsmartDetails, context: PharmsmartRedeemContext) => Promise<unknown>;
     createCustomToken: (uid: string, claims: { pharmsmartSso: true }) => Promise<string>;
     audit: (input: AppendAuditInput) => Promise<void>;
     setupSecret: string;
@@ -152,13 +155,14 @@ export class PharmsmartSsoService {
     }
 
     const pharmacies = await this.deps.listOrganisations();
-    const matched = matchPharmacyByGphc(pharmacies, info.gphcNumber);
+    const matched = resolvePharmsmartPharmacy(pharmacies, { pharmacyKey: info.pharmacyKey, gphcNumber: info.gphcNumber });
     if (matched.status !== 'matched') {
       if (matched.reason === 'NOT_FOUND') {
         await this.refuse(null, 'WELCOME', context);
         const gphcNumber = compactGphcNumber(info.gphcNumber);
         const request = gphcNumber ? await this.deps.findLatestOnboardingRequest(gphcNumber) : null;
-        if (!request) await bestEffort('first visit', () => this.deps.recordFirstVisit?.({ gphcNumber, pharmsmartPharmacyId: info.pharmsmartPharmacyId, tradingName: info.prefill.pharmacyName }));
+        // PharmSmart's pharmacy key stays on our side: the ClickUp card has no PharmSmart id now.
+        if (!request) await bestEffort('first visit', () => this.deps.recordFirstVisit?.({ gphcNumber, pharmsmartPharmacyId: null, tradingName: info.prefill.pharmacyName }));
         const state = onboardingRequestState(request);
         const hold = state === 'on_hold' && request
           ? await this.deps.holdMessage(request.holdReason ?? null, request.pharmacyName)
@@ -169,11 +173,8 @@ export class PharmsmartSsoService {
           : null;
         return {
           status: 'welcome',
-          email: info.email,
-          firstName: info.firstName,
-          lastName: info.lastName,
           gphcNumber: info.gphcNumber,
-          pharmsmartPharmacyId: info.pharmsmartPharmacyId,
+          odsCode: info.odsCode,
           prefill: info.prefill,
           onboardingRequest: state,
           hold,
@@ -182,10 +183,12 @@ export class PharmsmartSsoService {
           termsRequest: (state === 'terms_outstanding' || state === 'pending') && request
             ? { id: request.id, pharmacyName: request.pharmacyName, registeredCompanyName: request.registeredCompanyName }
             : null,
-          pharmsmartTicket: this.namesTicket(gphcNumber ?? info.gphcNumber, info.prefill),
         };
       }
       await this.refuse(null, matched.reason, context);
+      if (matched.reason === 'KEY_CONFLICT') {
+        throw new HttpError(409, 'This pharmacy is linked to a different PharmSmart account. Contact an HHH administrator.', 'PHARMSMART_KEY_CONFLICT');
+      }
       throw new HttpError(403, 'This pharmacy is not on Holistic Health Hub yet. Sign in with the pharmacy account if it has already been invited.', 'PHARMACY_NOT_LINKED');
     }
 
@@ -195,30 +198,34 @@ export class PharmsmartSsoService {
       await this.refuse(branch.id, 'OFFBOARDED', context);
       throw new HttpError(403, PHARMACY_OFFBOARDED_MESSAGE, 'PHARMACY_OFFBOARDED');
     }
+
+    // First PharmSmart sign-in since the Dec 2026 payload: the branch was found by GPhC, so keep its key.
+    const keyLinked = matched.linkKey ? await this.deps.linkPharmacyKey(matched.organisationId, info.pharmacyKey) : false;
+
     if (branch?.status === 'ON_HOLD') {
       await this.refuse(branch.id, 'ON_HOLD', context);
       return {
         status: 'welcome',
-        email: info.email,
-        firstName: info.firstName,
-        lastName: info.lastName,
         gphcNumber: info.gphcNumber,
-        pharmsmartPharmacyId: info.pharmsmartPharmacyId,
+        odsCode: info.odsCode,
         prefill: info.prefill,
         onboardingRequest: 'on_hold',
         hold: await this.deps.branchHoldMessage({ id: branch.id, name: branch.name ?? null }),
         awaiting: null,
         termsRequired: false,
         termsRequest: null,
-        pharmsmartTicket: this.namesTicket(compactGphcNumber(info.gphcNumber) ?? info.gphcNumber, info.prefill),
       };
     }
 
-    return this.openPerson(matched.organisationId, {
-      email: info.email,
-      firstName: info.firstName,
-      lastName: info.lastName,
-    }, info.pharmsmartPharmacyId, context);
+    const recordDetails = this.deps.recordDetails;
+    if (recordDetails) {
+      await bestEffort('PharmSmart details', () => recordDetails(matched.organisationId, info.details, context));
+    }
+
+    return this.openPerson(matched.organisationId, info.userKey, branch?.name ?? null, context, {
+      via: matched.via,
+      pharmacyKeyLinked: keyLinked,
+    });
   }
 
   async completeSetup(input: {
@@ -247,93 +254,101 @@ export class PharmsmartSsoService {
       const hold = await this.deps.branchHoldMessage({ id: branch.id, name: branch.name ?? null }).catch(() => null);
       throw new HttpError(403, PHARMACY_ON_HOLD_MESSAGE, 'PHARMACY_ON_HOLD', { hold });
     }
-    const person: Person = {
-      email: claims.email ?? input.email ?? null,
-      firstName: claims.firstName ?? input.firstName ?? null,
-      lastName: claims.lastName ?? input.lastName ?? null,
+
+    // Opened in two tabs: the first tab already made the account.
+    const existing = await this.deps.findStaffByKey(claims.pharmsmartUserKey);
+    if (existing) {
+      return this.openPerson(claims.organisationId, claims.pharmsmartUserKey, branch.name ?? null, context, { via: 'setup', pharmacyKeyLinked: false });
+    }
+
+    const person = {
+      email: pharmsmartPersonEmail(input.email),
+      firstName: input.firstName?.replace(/\s+/g, ' ').trim() || null,
+      lastName: input.lastName?.replace(/\s+/g, ' ').trim() || null,
     };
-    const missing = pharmsmartSetupGaps(person);
-    if (missing.length > 0) {
-      throw new HttpError(400, 'Add the missing sign-in details.', 'PHARMSMART_SETUP_INCOMPLETE');
+    if (pharmsmartSetupGaps(person).length > 0 || !person.email) {
+      throw new HttpError(400, 'Add your first name, last name and email.', 'PHARMSMART_SETUP_INCOMPLETE');
     }
-    return this.openPerson(claims.organisationId, person, claims.pharmsmartPharmacyId, context);
-  }
-
-  private async openPerson(
-    organisationId: string,
-    person: Person,
-    pharmsmartPharmacyId: string | null,
-    context: PharmsmartRedeemContext,
-  ): Promise<PharmsmartLoginResult> {
-    const staff = await this.deps.listStaff(organisationId);
-    const emailOwner = person.email ? await this.deps.findEmailOwner(person.email) : null;
-    const choice = choosePharmsmartAccount({ organisationId, person, staff, emailOwner });
-
-    if (choice.action === 'setup') {
-      return {
-        status: 'setup',
-        ticket: issuePharmsmartSetupTicket({
-          organisationId,
-          pharmsmartPharmacyId,
-          email: person.email,
-          firstName: person.firstName,
-          lastName: person.lastName,
-        }, this.deps.setupSecret),
-        missing: choice.missing,
-        email: person.email,
-        firstName: person.firstName,
-        lastName: person.lastName,
-      };
-    }
-    if (choice.action === 'blocked') {
-      await this.refuse(organisationId, choice.reason, context);
-      if (choice.reason === 'ACCOUNT_DISABLED') {
-        throw new HttpError(403, 'This sign-in has been disabled. Contact an HHH administrator.', 'ACCOUNT_DISABLED');
-      }
-      throw new HttpError(409, 'This email already belongs to another Holistic Health Hub account.', 'EMAIL_IN_USE');
+    // The email is typed, not checked, so it never opens an account that already has it.
+    const emailOwner = await this.deps.findEmailOwner(person.email);
+    if (emailOwner) {
+      await this.refuse(claims.organisationId, 'EMAIL_IN_USE', context);
+      throw new HttpError(409, 'This email already has a Holistic Health Hub sign-in. Use a different email.', 'EMAIL_IN_USE');
     }
 
     const displayName = pharmsmartDisplayName(person);
-    let uid = choice.action === 'use' ? choice.uid : '';
-    let created = false;
-    if (choice.action === 'use') {
-      const existing = staff.find(member => member.uid === uid) ?? (emailOwner && emailOwner !== 'unlinked' ? emailOwner : null);
-      if (!existing) {
-        await this.refuse(organisationId, 'NOT_FOUND', context);
-        throw new HttpError(403, 'This pharmacy sign-in could not be opened.', 'PHARMACY_LOGIN_UNAVAILABLE');
+    let uid: string;
+    try {
+      uid = await this.deps.createAccount({
+        email: person.email,
+        displayName,
+        organisationId: claims.organisationId,
+        pharmsmartUserKey: claims.pharmsmartUserKey,
+      });
+    } catch (error) {
+      // Lost a race with another tab for the same person: sign into the account it made.
+      if (await this.deps.findStaffByKey(claims.pharmsmartUserKey)) {
+        return this.openPerson(claims.organisationId, claims.pharmsmartUserKey, branch.name ?? null, context, { via: 'setup', pharmacyKeyLinked: false });
       }
-      await this.deps.adoptAccount(existing, displayName || existing.displayName);
-    } else {
-      if (!person.email || !displayName) {
-        throw new HttpError(400, 'Add the missing sign-in details.', 'PHARMSMART_SETUP_INCOMPLETE');
-      }
-      uid = await this.deps.createAccount({ email: person.email, displayName, organisationId });
-      created = true;
+      throw error;
     }
 
     await this.deps.audit({
-      organisationId,
+      organisationId: claims.organisationId,
       actorUid: uid,
       actorRole: 'PHARMACY_STAFF',
-      event: created ? 'auth.pharmsmart_account_created' : 'auth.pharmsmart_redeemed',
+      event: 'auth.pharmsmart_account_created',
       recordType: 'StaffUser',
       recordId: uid,
       requestId: context.requestId,
       ipHash: context.ipHash,
       surface: 'pharmacy',
-      details: { pharmsmartPharmacyId, account: 'pharmsmart-sso' },
+      details: { account: 'pharmsmart-sso' },
     });
     return { status: 'ready', customToken: await this.deps.createCustomToken(uid, { pharmsmartSso: true }) };
   }
 
-  private namesTicket(gphcNumber: string, prefill: PharmsmartPrefill) {
-    return issuePharmsmartNamesTicket({
-      gphcNumber,
-      people: [
-        { firstName: prefill.superintendentFirstName ?? null, lastName: prefill.superintendentLastName ?? null },
-        { firstName: prefill.managerFirstName ?? null, lastName: prefill.managerLastName ?? null },
-      ],
-    }, this.deps.setupSecret);
+  private async openPerson(
+    organisationId: string,
+    pharmsmartUserKey: string,
+    pharmacyName: string | null,
+    context: PharmsmartRedeemContext,
+    how: { via: 'key' | 'gphc' | 'setup'; pharmacyKeyLinked: boolean },
+  ): Promise<PharmsmartLoginResult> {
+    const keyOwner = await this.deps.findStaffByKey(pharmsmartUserKey);
+    const choice = choosePharmsmartAccount({ organisationId, keyOwner });
+
+    if (choice.action === 'setup') {
+      return {
+        status: 'setup',
+        ticket: issuePharmsmartSetupTicket({ organisationId, pharmsmartUserKey }, this.deps.setupSecret),
+        missing: choice.missing,
+        pharmacyName,
+      };
+    }
+    if (choice.action === 'blocked' || !keyOwner) {
+      const reason = choice.action === 'blocked' ? choice.reason : 'NOT_FOUND';
+      await this.refuse(organisationId, reason, context);
+      if (reason === 'ACCOUNT_DISABLED') {
+        throw new HttpError(403, 'This sign-in has been disabled. Contact an HHH administrator.', 'ACCOUNT_DISABLED');
+      }
+      throw new HttpError(409, 'Your PharmSmart sign-in is already linked to another pharmacy on Holistic Health Hub. Contact an HHH administrator.', 'PHARMSMART_OTHER_PHARMACY');
+    }
+
+    await this.deps.adoptAccount(keyOwner, pharmsmartUserKey);
+    await this.deps.audit({
+      organisationId,
+      actorUid: keyOwner.uid,
+      actorRole: 'PHARMACY_STAFF',
+      event: 'auth.pharmsmart_redeemed',
+      recordType: 'StaffUser',
+      recordId: keyOwner.uid,
+      requestId: context.requestId,
+      ipHash: context.ipHash,
+      surface: 'pharmacy',
+      details: { account: 'pharmsmart-sso', via: how.via, pharmacyKeyLinked: how.pharmacyKeyLinked },
+    });
+    return { status: 'ready', customToken: await this.deps.createCustomToken(keyOwner.uid, { pharmsmartSso: true }) };
   }
 
   private async refuse(organisationId: string | null, reason: string, context: PharmsmartRedeemContext) {

@@ -112,11 +112,10 @@ function pharmsmartInfo() {
   return JSON.stringify({
     status_code: 200,
     data: {
-      pharmacy_id: 30,
-      email: 'shop@pharmacy.test',
+      pharmacy_key: 'pharmacy-key-30',
+      sso_user_key: 'person-key-amina',
       gphc: '1234471',
       trading_name: 'Corner Pharmacy',
-      sso_user: { first_name: 'Amina', last_name: 'Khan', email: 'amina.khan@pharmacy.test' },
     },
   });
 }
@@ -126,10 +125,11 @@ function sso(recordFirstVisit: ConstructorParameters<typeof PharmsmartSsoService
     fetchPharmacyInfo: async () => pharmsmartInfo(),
     listOrganisations: async () => [],
     findLatestOnboardingRequest: async () => (requestStatus ? { id: 'request-1', status: requestStatus, termsAccepted: true, pharmacyName: 'Test Pharmacy', registeredCompanyName: 'Test Pharmacy Ltd' } : null),
-    listStaff: async () => [],
+    findStaffByKey: async () => null,
     findEmailOwner: async () => null,
     adoptAccount: async () => undefined,
     createAccount: async () => 'uid',
+    linkPharmacyKey: async () => true,
     createCustomToken: async () => 'token',
     audit: async () => undefined,
     setupSecret: 'secret',
@@ -148,10 +148,10 @@ describe('ClickUp wiring into the PharmSmart welcome', () => {
     assert.equal(result.status, 'welcome');
     assert.deepEqual(
       { ...visits.visits.get('1234471'), firstVisitAt: undefined },
-      { gphcNumber: '1234471', pharmsmartPharmacyId: '30', tradingName: 'Corner Pharmacy', firstVisitAt: undefined, submittedAt: null },
+      { gphcNumber: '1234471', pharmsmartPharmacyId: null, tradingName: 'Corner Pharmacy', firstVisitAt: undefined, submittedAt: null },
     );
     assert.deepEqual(repo.outbox.map(row => row.event), ['interest']);
-    assert.equal(JSON.stringify(repo.outbox).includes('amina'), false);
+    assert.equal(JSON.stringify(repo.outbox).includes('pharmacy-key-30'), false, 'PharmSmart\'s key stays out of ClickUp');
   });
 
   it('does not record a visit for a GPhC that already has a request', async () => {

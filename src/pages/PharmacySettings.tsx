@@ -34,6 +34,8 @@ import { POSTER_TEMPLATES_READY, posterPackAvailable } from '../utils/posterPack
 import PharmacyLogoCard from '../components/PharmacyLogoCard';
 import PharmacyBrandCard from '../components/PharmacyBrandCard';
 import ContentPacks from '../components/ContentPacks';
+import PharmsmartChangesCard from '../components/PharmsmartChangesCard';
+import { pharmsmartTenantUpdates } from '../utils/pharmsmartTenantUpdates';
 import { requestWorkspaceTourReplay } from '../training/workspaceTourPersist';
 import { pharmacyWorkspaceStatusLabel } from '../training/workspace';
 import './PharmacySettings.css';
@@ -532,6 +534,16 @@ export default function PharmacySettings({ initialSection }: { initialSection?: 
         ) : null}
         <fieldset className="pharmacy-settings-demo-lock" disabled={state.demoMode}>
         <div className="pharmacy-details">
+            {/* PharmSmart's sign-in holds different details: shown only while something waits. */}
+            {isLocalPortalPreview || (!state.demoMode && isApiConfigured) ? (
+              <PharmsmartChangesCard
+                id="settings-pharmsmart-changes"
+                mode="pharmacy"
+                organisationId={organisation.id}
+                onOrganisation={updated => dispatch({ type: 'UPDATE_ORGANISATION', organisationId: organisation.id, updates: pharmsmartTenantUpdates(updated) })}
+                onToast={(message, tone) => dispatch({ type: 'ADD_TOAST', message, toastType: tone ?? 'success' })}
+              />
+            ) : null}
             {/* Pharmacy: who the business is and where. */}
             <section className={`pharmacy-details__card${editingCard === 'pharmacy' ? ' is-editing' : ''}`} aria-labelledby="settings-card-pharmacy">
               <header>

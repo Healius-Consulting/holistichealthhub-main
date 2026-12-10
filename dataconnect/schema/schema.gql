@@ -389,6 +389,9 @@ type Organisation @table {
   # NHS ODS code for the premises. Summary Care Record checks (Partner Terms 2.3)
   # are made under it, so none can be logged until it is set.
   odsCode: String
+  # PharmSmart's own key for this pharmacy, from its SSO payload (Dec 2026). Matched
+  # first on every PharmSmart sign-in; a branch first reached by GPhC gets it saved here.
+  pharmsmartPharmacyKey: String @unique
   pausedReason: String
   pausedAt: Timestamp
   # Exit (Partner Terms 6.3, Release C). offboardedAt starts both clocks: patient
@@ -430,6 +433,9 @@ type StaffUser @table(key: "uid") {
   status: StaffStatus! @default(value: INVITED)
   disabled: Boolean! @default(value: false)
   preferences: Any
+  # PharmSmart's key for the signed-in person (Dec 2026). Set only on accounts made
+  # from a PharmSmart sign-in; those sign in from PharmSmart, never by password reset.
+  pharmsmartUserKey: String @unique
   invitedAt: Timestamp
   activatedAt: Timestamp
   lastSignedInAt: Timestamp
@@ -1560,6 +1566,30 @@ type PharmacyOnboardingVisit @table(key: "gphcNumber") {
   tradingName: String
   firstVisitAt: Timestamp! @default(expr: "request.time")
   submittedAt: Timestamp
+}
+
+# A pharmacy detail PharmSmart's SSO payload disagrees with (Dec 2026). One PENDING
+# row per branch and field at most; a later sign-in with a newer value updates it.
+# The branch's staff or HHH admin accepts or rejects it; admin can undo an accept
+# (previousValue) or reopen a reject. A field HHH had blank is filled at sign-in and
+# never queued. Values are the field's own shape: a string, or the address object.
+type PharmsmartDetailChange @table @index(fields: ["organisationId", "status"]) {
+  id: UUID! @default(expr: "uuidV4()")
+  organisation: Organisation! @ref(fields: "organisationId")
+  organisationId: UUID! @index
+  field: String!
+  current: Any
+  proposed: Any!
+  # PENDING, ACCEPTED, REJECTED, SUPERSEDED (HHH already matches), REVERSED (admin undid an accept)
+  status: String!
+  firstSeenAt: Timestamp! @default(expr: "request.time")
+  lastSeenAt: Timestamp! @default(expr: "request.time")
+  decidedAt: Timestamp
+  decidedByUid: String
+  decidedByRole: StaffRole
+  previousValue: Any
+  reversedAt: Timestamp
+  reversedByUid: String
 }
 
 # The go-live checklist (brief 2.5): one row per self-declared item a branch has
