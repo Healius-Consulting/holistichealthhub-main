@@ -215,3 +215,8 @@
 .pharmacy-logo__preview strong{ font-size: 13px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
 .pharmacy-logo__preview svg{ color: var(--text-tertiary); }
 .pharmacy-logo dd small{ margin-top: 4px; }
+
+/* Your Profile: the job role picker beside its Save button. */
+.pharmacy-settings-job-role{ display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pharmacy-settings-job-role select{ min-width: 170px; min-height: 36px; }
+.pharmacy-settings-page .pharmacy-details__note.is-error{ color: var(--danger, #b91c1c); }

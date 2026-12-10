@@ -18,6 +18,7 @@ import {
   Save,
   ShieldCheck,
   Tags,
+  UserRound,
 } from 'lucide-react';
 import { KEY_CONTACTS, telHref } from '@hhh/domain/key-contacts';
 import { useApp } from '../context/AppContext';
@@ -38,6 +39,8 @@ import PharmsmartChangesCard from '../components/PharmsmartChangesCard';
 import { pharmsmartTenantUpdates } from '../utils/pharmsmartTenantUpdates';
 import { requestWorkspaceTourReplay } from '../training/workspaceTourPersist';
 import { pharmacyWorkspaceStatusLabel } from '../training/workspace';
+import { useAuth } from '../auth/useAuth';
+import { STAFF_JOB_ROLES, STAFF_JOB_ROLE_LABELS, staffJobRole } from '../auth/jobRole';
 import './PharmacySettings.css';
 
 /** A verification is only reassuring if staff can see how recent it is. */
@@ -66,6 +69,51 @@ function scrollParentOf(element: HTMLElement | null): HTMLElement {
     node = node.parentElement;
   }
   return document.scrollingElement as HTMLElement;
+}
+
+/** The signed-in person's own job label. A label only: it changes nothing they can do. */
+function YourProfileCard({ demo }: { demo: boolean }) {
+  const { state: authState, changeOwnJobRole } = useAuth();
+  const current = staffJobRole(authState.staff?.jobRole);
+  const [choice, setChoice] = useState(current);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  useEffect(() => { setChoice(current); }, [current]);
+  if (!authState.staff) return null;
+  const save = async () => {
+    setSaving(true);
+    setMessage(null);
+    try {
+      await changeOwnJobRole(choice);
+      setMessage({ tone: 'ok', text: `Saved. You show as ${STAFF_JOB_ROLE_LABELS[choice]}.` });
+    } catch (error) {
+      setMessage({ tone: 'error', text: error instanceof Error ? error.message : 'Your role could not be saved.' });
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <section className="pharmacy-details__card is-wide" aria-labelledby="settings-card-profile">
+      <header>
+        <span className="pharmacy-details__icon" aria-hidden="true"><UserRound size={16} /></span>
+        <h4 id="settings-card-profile">Your Profile</h4>
+      </header>
+      <div className="pharmacy-details__switch-row">
+        <span>
+          <strong>{authState.staff.name}</strong>
+          <small id="settings-job-role-hint">Your role shows beside your name. It doesn&rsquo;t change what you can see or do.</small>
+        </span>
+        <span className="pharmacy-settings-job-role">
+          <select id="settings-job-role" className="input" aria-label="Your role" aria-describedby="settings-job-role-hint" value={choice} onChange={event => setChoice(staffJobRole(event.target.value))} disabled={saving || demo}>
+            {STAFF_JOB_ROLES.map(role => <option key={role} value={role}>{STAFF_JOB_ROLE_LABELS[role]}</option>)}
+          </select>
+          <button type="button" className="btn btn-sm btn-primary" onClick={() => void save()} disabled={saving || demo || choice === current}>{saving ? 'Saving…' : 'Save'}</button>
+        </span>
+      </div>
+      {demo ? <p className="pharmacy-details__note">Leave demo mode to change your role.</p> : null}
+      {message ? <p className={message.tone === 'ok' ? 'pharmacy-details__note' : 'pharmacy-details__note is-error'} role={message.tone === 'ok' ? 'status' : 'alert'}>{message.text}</p> : null}
+    </section>
+  );
 }
 
 export default function PharmacySettings({ initialSection }: { initialSection?: SettingsSection } = {}) {
@@ -816,6 +864,7 @@ export default function PharmacySettings({ initialSection }: { initialSection?: 
           <p>The workspace tour, and who to phone or email. Holistic Health Hub is email only.</p>
         </header>
         <div className="pharmacy-details">
+          <YourProfileCard demo={state.demoMode} />
           <section className="pharmacy-details__card is-wide" aria-labelledby="settings-card-tour" data-tour="settings-tour-replay">
             <header>
               <span className="pharmacy-details__icon" aria-hidden="true"><Compass size={16} /></span>

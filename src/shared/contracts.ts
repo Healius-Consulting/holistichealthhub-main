@@ -1299,6 +1299,8 @@ export interface AuthenticatedSession {
   uid: string;
   email: string;
   displayName: string;
+  /** The person's own job label (src/auth/jobRole.ts). Grants nothing. */
+  jobRole?: string;
   role: 'hhh_admin' | 'pharmacy_staff';
   organisationId: string | null;
   surface: 'pharmacy' | 'admin';
@@ -1764,6 +1766,8 @@ export interface PharmacyStaffAccount {
   pharmacyId: string;
   organisationId?: string;
   contactRole: 'owner' | 'staff';
+  /** The person's own job label (src/auth/jobRole.ts). */
+  jobRole?: string;
   status: 'invited' | 'active' | 'disabled';
   createdAt: string;
 }

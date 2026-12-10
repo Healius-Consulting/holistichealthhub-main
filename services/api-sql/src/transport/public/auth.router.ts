@@ -1,3 +1,4 @@
+import { STAFF_JOB_ROLES } from '../../domain/identity/job-role.js';
 import { sendEmailNow } from '../../application/workers/deliver-messages.js';
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { z } from 'zod';
@@ -53,6 +54,7 @@ const pharmsmartSetupSchema = z.union([
     email: z.string().trim().email().max(254),
     firstName: z.string().trim().min(1).max(80),
     lastName: z.string().trim().min(1).max(80),
+    jobRole: z.enum(STAFF_JOB_ROLES).optional(),
   }).strict(),
   z.object({
     codeTicket: z.string().trim().min(20).max(4_000),
@@ -150,6 +152,7 @@ export function createAuthRouter(): Router {
       attachments: [],
       idempotencyKey,
     }),
+    setJobRole: (uid, jobRole) => identityRepo.setStaffJobRole(uid, jobRole),
     findStaffByKey: key => identityRepo.findStaffByPharmsmartUserKey(key),
     findEmailOwner: async email => {
       try {

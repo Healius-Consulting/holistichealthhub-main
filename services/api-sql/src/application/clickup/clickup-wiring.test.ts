@@ -124,6 +124,7 @@ function sso(recordFirstVisit: ConstructorParameters<typeof PharmsmartSsoService
   return new PharmsmartSsoService({
     fetchPharmacyInfo: async () => pharmsmartInfo(),
     sendEmailCode: async () => undefined,
+    setJobRole: async () => undefined,
     listOrganisations: async () => [],
     findLatestOnboardingRequest: async () => (requestStatus ? { id: 'request-1', status: requestStatus, termsAccepted: true, pharmacyName: 'Test Pharmacy', registeredCompanyName: 'Test Pharmacy Ltd' } : null),
     findStaffByKey: async () => null,

@@ -1,3 +1,4 @@
+import { staffJobRole, type StaffJobRole } from '../../domain/identity/job-role.js';
 import { PHARMACY_SUSPENDED_MESSAGE, PHARMACY_OFFBOARDED_MESSAGE, pharmacyOnHoldError } from '../../security/require-staff.js';
 import { sqlHoldMessages } from '../pharmacy-onboarding/hold-message.js';
 import type { OnboardingHoldMessage } from '../pharmacy-onboarding/onboarding-content.js';
@@ -18,6 +19,8 @@ export interface CreateSessionResult {
   uid: string;
   email: string;
   displayName: string;
+  /** The person's job label (job-role.ts): shown beside their name, grants nothing. */
+  jobRole: StaffJobRole;
   role: StaffRole;
   organisationId: string | null;
   surface: ProtectedSurface;
@@ -178,6 +181,7 @@ export class SessionService {
       uid: decoded.uid,
       email: decoded.email ?? '',
       displayName: staff.displayName || decoded.email || 'Staff User',
+      jobRole: staffJobRole(staff.jobRole),
       role: rawRole,
       organisationId,
       surface,
@@ -192,6 +196,7 @@ export class SessionService {
       uid: context.uid,
       email: context.email ?? '',
       displayName: staff?.displayName ?? context.email ?? 'Staff User',
+      jobRole: staffJobRole(staff?.jobRole),
       role: context.role.toLowerCase(),
       organisationId: context.kind === 'tenant' ? context.organisationId : null,
       surface: context.surface,

@@ -142,7 +142,7 @@ test('a first PharmSmart sign-in always asks for a first name, a last name and a
     assert.match(input, /\brequired\b/, field);
   }
   assert.doesNotMatch(form, /needsEmail|needsName|setup\.email|setup\.firstName/);
-  assert.match(form, /completePharmsmartSetup\(\{ email: email\.trim\(\), firstName: firstName\.trim\(\), lastName: lastName\.trim\(\) \}\)/);
+  assert.match(form, /completePharmsmartSetup\(\{ email: email\.trim\(\), firstName: firstName\.trim\(\), lastName: lastName\.trim\(\), jobRole \}\)/);
 });
 
 test('the onboarding packets are the brochure and the Curaleaf form; Worldpay is an in-app step, not a spreadsheet', () => {
