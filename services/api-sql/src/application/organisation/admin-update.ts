@@ -7,6 +7,8 @@ import type {
   OrganisationRepositoryPort,
 } from '../../repositories/ports/organisation.port.js';
 import { buildOrganisationProfileUpdate, syncDirectoryProfileFromOrganisation } from './profile-sync.js';
+import { compactGphcNumber } from '../../domain/pharmacy-onboarding/request.js';
+import { normaliseGphcNumber } from '../../domain/identity/pharmsmart-sso.js';
 
 export const updateOrganisationInputSchema = z.object({
   name: z.string().trim().min(2).max(160).optional(),
@@ -129,6 +131,7 @@ export async function updateAdminOrganisationDetails(
     organisationRepo: Pick<
       OrganisationRepositoryPort,
       | 'findOrganisationById'
+      | 'listOrganisations'
       | 'updateOrganisationProfile'
       | 'updateOrganisationBrand'
       | 'updateOrganisationStatus'
@@ -139,8 +142,10 @@ export async function updateAdminOrganisationDetails(
     >;
     directoryRepo: Pick<DirectoryRepositoryPort, 'upsertProfile'>;
     normaliseHostname: (input: string) => string;
+    /** Puts a corrected GPhC on the branch's onboarding request(s) too. Returns how many changed. */
+    onboardingRequests: { moveGphc(input: { organisationId: string; from: string; to: string }): Promise<number> };
   },
-): Promise<{ organisation: OrganisationRecord; changedFields: string[] }> {
+): Promise<{ organisation: OrganisationRecord; changedFields: string[]; requestsMoved: number }> {
   const input = updateOrganisationInputSchema.parse(body);
   const current = await deps.organisationRepo.findOrganisationById(organisationId);
   if (!current) {
@@ -148,6 +153,18 @@ export async function updateAdminOrganisationDetails(
   }
 
   const changedFields = Object.keys(input).filter(field => field !== 'companyNumber');
+  // A corrected GPhC: PharmSmart and onboarding find the branch by it, so two branches can never share one.
+  const gphcChange = input.gphcNumber !== undefined && normaliseGphcNumber(input.gphcNumber) !== normaliseGphcNumber(current.gphcNumber)
+    ? { from: current.gphcNumber, to: input.gphcNumber }
+    : null;
+  if (gphcChange) {
+    const wanted = normaliseGphcNumber(gphcChange.to);
+    const other = (await deps.organisationRepo.listOrganisations())
+      .find(branch => branch.id !== current.id && normaliseGphcNumber(branch.gphcNumber) === wanted);
+    if (other) {
+      throw new HttpError(409, `GPhC ${gphcChange.to} is already on ${other.tradingName || other.name}. Correct that pharmacy first, or check the number.`, 'GPHC_ALREADY_ON_PLATFORM');
+    }
+  }
   const nextStatus = input.status ? resolveOrganisationStatusChange(current.status, input.status) : null;
 
   if (hasAny(input, PROFILE_FIELDS)) {
@@ -180,12 +197,21 @@ export async function updateAdminOrganisationDetails(
     await deps.organisationRepo.updateOrganisationOdsCode(organisationId, input.odsCode || null);
   }
 
+  // The onboarding request carries the GPhC too (onboarding pages and Curaleaf forms look it up by number).
+  const requestsMoved = gphcChange
+    ? await deps.onboardingRequests.moveGphc({
+      organisationId,
+      from: compactGphcNumber(gphcChange.from) ?? gphcChange.from,
+      to: compactGphcNumber(gphcChange.to) ?? gphcChange.to.trim(),
+    })
+    : 0;
+
   const updated = await deps.organisationRepo.findOrganisationById(organisationId);
   if (!updated) {
     throw new HttpError(404, 'Pharmacy record not found.', 'NOT_FOUND');
   }
 
-  return { organisation: updated, changedFields };
+  return { organisation: updated, changedFields, requestsMoved };
 }
 
 /** FB-17: what a pharmacy may change about its own brand in Settings > Organisation. */

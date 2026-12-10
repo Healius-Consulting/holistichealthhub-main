@@ -31,6 +31,7 @@ import { preferIntegrationConnection } from '../../repositories/sql/connection-r
 import { SqlIntegrationRepository } from '../../repositories/sql/integration.sql.js';
 import { SqlPharmsmartChangesRepository } from '../../repositories/sql/pharmsmart-changes.sql.js';
 import { SqlOrganisationRepository } from '../../repositories/sql/organisation.sql.js';
+import { SqlPharmacyOnboardingRepository } from '../../repositories/sql/pharmacy-onboarding.sql.js';
 import { requireCsrf } from '../../security/csrf.js';
 import { assertPlatformScope, assertTenantScope, type RequestContext } from '../../security/request-context.js';
 import { requireStaff } from '../../security/require-staff.js';
@@ -704,10 +705,11 @@ export function createPortalSetupRouter(): Router {
     try {
       const scope = assertPlatformScope(req.context!);
       const organisationId = organisationIdSchema.parse(req.params.id);
-      const { organisation, changedFields } = await updateAdminOrganisationDetails(organisationId, req.body, {
+      const { organisation, changedFields, requestsMoved } = await updateAdminOrganisationDetails(organisationId, req.body, {
         organisationRepo,
         directoryRepo,
         normaliseHostname,
+        onboardingRequests: new SqlPharmacyOnboardingRepository(),
       });
       if (changedFields.length > 0) {
         await identityRepo.appendAudit({
@@ -720,7 +722,7 @@ export function createPortalSetupRouter(): Router {
           requestId: scope.requestId,
           sessionHashPrefix: scope.sessionHash.slice(0, 12),
           surface: scope.surface,
-          details: { changedFields },
+          details: { changedFields, ...(requestsMoved ? { onboardingRequestsMoved: requestsMoved } : {}) },
         });
       }
       res.setHeader('Cache-Control', 'private, no-store');

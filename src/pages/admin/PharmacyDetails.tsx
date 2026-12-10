@@ -171,7 +171,7 @@ function PharmacyCard({ organisation, editing, setEditing, save }: CardProps) {
           <Field label="Company name" name="tradingName" value={form.tradingName} onChange={set('tradingName')} errors={errors} required />
           <Field label="Company number" name="companyNumber" value={form.companyNumber} onChange={set('companyNumber')} errors={errors} />
           <Field label="ODS code" name="odsCode" value={form.odsCode} onChange={set('odsCode')} errors={errors} hint="NHS ODS code, for example FA123. Needed before HHH logs a Summary Care Record check for this pharmacy." />
-          <Field label="GPhC premises number" name="gphcNumber" value={form.gphcNumber} onChange={set('gphcNumber')} errors={errors} required />
+          <Field label="GPhC premises number" name="gphcNumber" value={form.gphcNumber} onChange={set('gphcNumber')} errors={errors} required hint="PharmSmart and onboarding find this pharmacy by this number. A change also updates its onboarding request. Two pharmacies can't share one." />
           <Field label="Superintendent pharmacist" name="superintendent" value={form.superintendent} onChange={set('superintendent')} errors={errors} required />
           <p className="pharmacy-details__group is-wide">Registered Premises</p>
           <Field label="Address line 1" name="addressLine1" value={form.addressLine1} onChange={set('addressLine1')} errors={errors} required autoComplete="address-line1" wide />
