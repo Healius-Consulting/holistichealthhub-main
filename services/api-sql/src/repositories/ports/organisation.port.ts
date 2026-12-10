@@ -178,6 +178,8 @@ export interface OrganisationRepositoryPort {
   updateOrganisationIntakeEnabled(id: string, intakeEnabled: boolean): Promise<void>;
   updateOrganisationPrimaryContactUid(id: string, uid: string): Promise<void>;
   /** Saves PharmSmart's pharmacy key while the branch has none. True when it was saved. */
+  /** Branch id (no dashes, lower case) to its PharmSmart pharmacy key. */
+  listPharmsmartPharmacyKeys(): Promise<Map<string, string>>;
   linkPharmsmartPharmacyKey(id: string, key: string): Promise<boolean>;
   /** Clears the assigned owner while it is still `uid`. True when it was cleared. */
   clearOrganisationPrimaryContactUid(id: string, uid: string): Promise<boolean>;

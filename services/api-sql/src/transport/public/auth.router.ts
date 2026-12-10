@@ -115,7 +115,14 @@ export function createAuthRouter(): Router {
   };
   const pharmsmartSso = new PharmsmartSsoService({
     fetchPharmacyInfo: fetchPharmsmartPharmacyInfo,
-    listOrganisations: () => organisationRepo.listOrganisations(),
+    // The key is read on its own: the full organisation selection is at Postgres's field limit.
+    listOrganisations: async () => {
+      const [organisations, keys] = await Promise.all([organisationRepo.listOrganisations(), organisationRepo.listPharmsmartPharmacyKeys()]);
+      return organisations.map(organisation => ({
+        ...organisation,
+        pharmsmartPharmacyKey: keys.get(String(organisation.id).replace(/-/g, '').toLowerCase()) ?? null,
+      }));
+    },
     findLatestOnboardingRequest: async gphcNumber => {
       const request = await onboardingRepo.findLatestByGphc(gphcNumber);
       if (!request) return null;
