@@ -16,7 +16,6 @@ const ROLES = [
 ] as const;
 
 type RoleId = typeof ROLES[number]['id'];
-type Person = { name: string; email: string };
 
 /** The two documents signed together, and how to fetch each (the server logs every open). */
 export type PartnerDocuments = {
@@ -49,13 +48,11 @@ export type PartnerTermsSignature = {
 export function PartnerTermsForm({
   open,
   request,
-  pharmsmartTicket,
   signer,
   onClose,
   onAccepted,
   send,
   intro = 'Your Curaleaf account form is in. Accept the Partner Terms to send it to Curaleaf Laboratories.',
-  people,
   documents,
   acceptNote = 'Accepting sends your Curaleaf form to Curaleaf Laboratories.',
   locked = false,
@@ -63,7 +60,6 @@ export function PartnerTermsForm({
 }: {
   open: boolean;
   request: PharmsmartTermsRequest | null;
-  pharmsmartTicket?: string | null;
   /** Who signed in from PharmSmart, as a starting point. */
   signer: { name: string; email: string };
   onClose?: () => void;
@@ -71,8 +67,6 @@ export function PartnerTermsForm({
   /** The portal accepts for the signed-in branch instead of an onboarding request. */
   send?: (input: PartnerTermsSignature) => Promise<unknown>;
   intro?: string;
-  /** Who PharmSmart says the superintendent and manager are, so choosing that role fills them in. */
-  people?: { superintendent?: Person | null; manager?: Person | null };
   documents: PartnerDocuments;
   /** The line beside the accept button on the last step. */
   acceptNote?: string;
@@ -90,8 +84,6 @@ export function PartnerTermsForm({
   const [email, setEmail] = useState(signer.email);
   const [role, setRole] = useState<RoleId | ''>('');
   const [roleOther, setRoleOther] = useState('');
-  /** The name and email the last role choice filled in, so a later choice only replaces those, never typing. */
-  const filledBy = useRef<{ name: string; email: string } | null>(null);
   const [gphc, setGphc] = useState('');
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [privacyRead, setPrivacyRead] = useState(false);
@@ -182,7 +174,7 @@ export function PartnerTermsForm({
         privacyRead: true,
       };
       if (send) await send(signed);
-      else await acceptPartnerTerms({ onboardingRequestId: request.id, ...signed, ...(pharmsmartTicket ? { pharmsmartTicket } : {}) });
+      else await acceptPartnerTerms({ onboardingRequestId: request.id, ...signed });
       onAccepted();
     } catch (cause) {
       setError(cause instanceof ApiRequestError ? describeApiError(cause, 'The terms could not be accepted. Try again.') : 'The terms could not be accepted. Try again.');
@@ -238,28 +230,6 @@ export function PartnerTermsForm({
   };
 
   const roleLabel = role === 'OTHER' ? roleOther.trim() || 'Other' : ROLES.find(option => option.id === role)?.label ?? '';
-  const personFor = (choice: RoleId | '') => (choice === 'SUPERINTENDENT_PHARMACIST' ? people?.superintendent : choice === 'PHARMACY_MANAGER' ? people?.manager : null) ?? null;
-  const known = personFor(role);
-  const filledNow = Boolean(known && filledBy.current && name === filledBy.current.name && email === filledBy.current.email);
-
-  /** Choosing the superintendent or manager fills in who PharmSmart says they are; another choice puts back what was there. */
-  const chooseRole = (choice: RoleId) => {
-    setRole(choice);
-    const untouched = !filledBy.current || (name === filledBy.current.name && email === filledBy.current.email);
-    if (!untouched) return;
-    const person = personFor(choice);
-    if (person) {
-      const next = { name: person.name || name, email: person.email || email };
-      filledBy.current = next;
-      setName(next.name);
-      setEmail(next.email);
-    } else if (filledBy.current) {
-      filledBy.current = null;
-      setName(signer.name);
-      setEmail(signer.email);
-    }
-  };
-
   return createPortal(
     <div className="onboarding-dialog" role="presentation">
       {locked
@@ -278,7 +248,7 @@ export function PartnerTermsForm({
                 <RequiredKey />
                 <Section title="About You" description={`The person accepting the terms on behalf of ${company}.`}>
                   <span className="wpa-field__label">Your role<NeedMark /></span>
-                  <PillChoice name="Your role" value={role} options={ROLES.map(option => ({ value: option.id, label: option.label }))} onChange={chooseRole} />
+                  <PillChoice name="Your role" value={role} options={ROLES.map(option => ({ value: option.id, label: option.label }))} onChange={setRole} />
                   {problems.role ? <span className="wpa-field__problem">{problems.role}</span> : null}
                   {role === 'OTHER' ? (
                     <div className="wpa-grid has-gap-above">
@@ -286,9 +256,6 @@ export function PartnerTermsForm({
                         <input className="input" name="signerRoleOther" value={roleOther} onChange={event => setRoleOther(event.target.value)} maxLength={80} autoComplete="organization-title" />
                       </Field>
                     </div>
-                  ) : null}
-                  {filledNow && known ? (
-                    <p className="wpa-note has-gap-above">Filled in from PharmSmart: {known.name}, the pharmacy’s {role === 'SUPERINTENDENT_PHARMACIST' ? 'superintendent pharmacist' : 'manager'}. Change the details below if someone else is signing.</p>
                   ) : null}
                   <div className="wpa-grid has-gap-above">
                     <Field label="Your full name" hint="This is the name your signature is made from." problem={problems.name}>

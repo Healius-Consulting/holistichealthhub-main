@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { PHARMSMART_ONBOARDING_PACKETS, pharmsmartLoginQuery, pharmsmartOnboardingBookingUrl, pharmsmartRedeemNext, rememberPharmsmartLogin, resetPharmsmartLoginNotice } from '../src/auth/pharmsmart-login.ts';
 
@@ -29,18 +30,29 @@ test('an ordinary login URL is unchanged', () => {
 test('a welcome redemption stays on the guide and does not open a session', () => {
   const next = pharmsmartRedeemNext({
     status: 'welcome',
-    firstName: 'Amina',
-    lastName: 'Khan',
-    email: 'amina@pharmacy.test',
+    gphcNumber: '1028845',
+    odsCode: 'FA123',
+    prefill: { pharmacyName: 'Combe Down Pharmacy', deliveryAddress: 'Combe Down, Bath, BA2 5EP' },
   });
   assert.equal(next.action, 'welcome');
   assert.equal('customToken' in next, false);
   if (next.action !== 'welcome') return;
-  assert.deepEqual(next.welcome.prefill, {});
-  assert.equal(next.welcome.pharmsmartPharmacyId, null);
+  assert.deepEqual(next.welcome.prefill, { pharmacyName: 'Combe Down Pharmacy', deliveryAddress: 'Combe Down, Bath, BA2 5EP' });
+  assert.equal(next.welcome.gphcNumber, '1028845');
+  assert.equal(next.welcome.odsCode, 'FA123');
   assert.equal(next.welcome.onboardingRequest, null);
   assert.equal(next.welcome.termsRequest, null);
-  const booking = new URL(pharmsmartOnboardingBookingUrl(next.welcome, {
+  // PharmSmart sends no person (Dec 2026): nothing about one is invented.
+  assert.equal(next.welcome.email, null);
+  assert.equal(next.welcome.firstName, null);
+  assert.equal(next.welcome.lastName, null);
+  assert.equal('pharmsmartPharmacyId' in next.welcome, false);
+  assert.equal('pharmsmartTicket' in next.welcome, false);
+});
+
+test('the demo booking link carries a known person and embeds on the portal', () => {
+  const person = { firstName: 'Amina', lastName: 'Khan', email: 'amina@pharmacy.test' };
+  const booking = new URL(pharmsmartOnboardingBookingUrl(person, {
     embed: true,
     hostname: 'portal.holistichealthhub.live',
   }));
@@ -49,18 +61,18 @@ test('a welcome redemption stays on the guide and does not open a session', () =
   assert.equal(booking.searchParams.get('email'), 'amina@pharmacy.test');
   assert.equal(booking.searchParams.get('embed_type'), 'Inline');
   assert.equal(booking.searchParams.get('embed_domain'), 'portal.holistichealthhub.live');
-  const fallback = new URL(pharmsmartOnboardingBookingUrl(next.welcome));
+  const fallback = new URL(pharmsmartOnboardingBookingUrl(person));
   assert.equal(fallback.searchParams.get('embed_type'), null);
   assert.equal(fallback.searchParams.get('name'), 'Amina Khan');
+  const anonymous = new URL(pharmsmartOnboardingBookingUrl({ firstName: null, lastName: null, email: null }));
+  assert.equal(anonymous.searchParams.get('name'), null);
+  assert.equal(anonymous.searchParams.get('email'), null);
 });
 
 test('a welcome redemption carries a pending or on-hold request through to the page', () => {
   for (const state of ['pending', 'on_hold'] as const) {
     const next = pharmsmartRedeemNext({
       status: 'welcome',
-      firstName: 'Amina',
-      lastName: 'Khan',
-      email: 'amina@pharmacy.test',
       gphcNumber: '1234471',
       onboardingRequest: state,
     });
@@ -97,19 +109,14 @@ test('a welcome redemption with the Terms outstanding carries the request to res
   const termsRequest = { id: '6c1c5a0e-1a1f-4f43-9d1b-6f7a6f3f0a11', pharmacyName: 'Shah Pharmacy', registeredCompanyName: 'Shah Health Ltd' };
   const next = pharmsmartRedeemNext({
     status: 'welcome',
-    firstName: 'Amina',
-    lastName: 'Khan',
-    email: 'amina@pharmacy.test',
     gphcNumber: '1234471',
     onboardingRequest: 'terms_outstanding',
     termsRequest,
-    pharmsmartTicket: 'signed.ticket',
   });
   assert.equal(next.action, 'welcome');
   if (next.action !== 'welcome') return;
   assert.equal(next.welcome.onboardingRequest, 'terms_outstanding');
   assert.deepEqual(next.welcome.termsRequest, termsRequest);
-  assert.equal(next.welcome.pharmsmartTicket, 'signed.ticket');
 });
 
 test('a ready redemption is the only path that carries a session token', () => {
@@ -120,11 +127,22 @@ test('a ready redemption is the only path that carries a session token', () => {
   assert.deepEqual(pharmsmartRedeemNext({
     status: 'setup',
     ticket: 'ticket-1',
-    missing: ['email'],
-    email: null,
-    firstName: 'Amina',
-    lastName: 'Khan',
+    missing: ['name', 'email'],
+    pharmacyName: 'Combe Down Pharmacy',
   }), { action: 'setup' });
+});
+
+test('a first PharmSmart sign-in always asks for a first name, a last name and an email', () => {
+  const screens = readFileSync(new URL('../src/auth/AuthScreens.tsx', import.meta.url), 'utf8');
+  const form = screens.slice(screens.indexOf('function PharmsmartSetupForm()'), screens.indexOf('export function StaffLogin()'));
+  const inputs = form.split('<input').slice(1).map(input => input.slice(0, input.indexOf('/>')));
+  for (const field of ['autoComplete="given-name"', 'autoComplete="family-name"', 'type="email"']) {
+    const input = inputs.find(candidate => candidate.includes(field));
+    assert.ok(input, field);
+    assert.match(input, /\brequired\b/, field);
+  }
+  assert.doesNotMatch(form, /needsEmail|needsName|setup\.email|setup\.firstName/);
+  assert.match(form, /completePharmsmartSetup\(\{ email: email\.trim\(\), firstName: firstName\.trim\(\), lastName: lastName\.trim\(\) \}\)/);
 });
 
 test('the onboarding packets are the brochure and the Curaleaf form; Worldpay is an in-app step, not a spreadsheet', () => {

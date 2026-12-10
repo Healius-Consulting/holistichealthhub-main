@@ -1,14 +1,17 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, Coins, ListChecks, RefreshCw } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { getPharmacyOverview } from '../shared/api';
 import type { PharmacyOverview as PharmacyOverviewContract } from '../shared/contracts';
 import { isLocalPortalPreview } from '../dev/localPortalPreview';
+import { PharmsmartChangesNotice } from '../components/PharmsmartChangesCard';
+import { settingsHref, type SettingsLinkTarget } from '../routing/settingsLink';
+import { appPathPrefix } from '../auth/surface-path';
 import { pharmacyWorkspaceStatusLabel, usesSandboxDummyPack } from '../training/workspace';
 import { sandboxOverview as buildSandboxOverview } from '../utils/sandboxOverview';
 import { needsYouGroups } from '../utils/needsYou';
-import { appPathPrefix } from '../auth/surface-path';
-import { settingsHref } from '../routing/settingsLink';
+
+const PHARMSMART_SETTINGS: SettingsLinkTarget = { section: 'organisation', focus: 'settings-pharmsmart-changes' };
 
 /** Whole pounds on the Overview: the pence belong on the Finance page. */
 function pounds(pence: number | null | undefined) {
@@ -313,6 +316,14 @@ export default function PharmacyOverview() {
     dispatch({ type: 'SET_SCREEN', screen: 'orders' });
   };
 
+  /** Settings at the PharmSmart card, in this tab (as the go-live checklist links do). */
+  const openPharmsmartChanges = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+    event.preventDefault();
+    window.history.pushState(null, '', settingsHref(PHARMSMART_SETTINGS, appPathPrefix));
+    dispatch({ type: 'SET_SCREEN', screen: 'settings' });
+  };
+
   // Straight to Settings → Integrations, the way the go-live checklist links there.
   const openIntegrationsSettings = () => {
     const target = { section: 'payments' as const, focus: null };
@@ -401,6 +412,10 @@ export default function PharmacyOverview() {
           </button>
         </div>
       </header>
+
+      {!state.demoMode ? (
+        <PharmsmartChangesNotice href={settingsHref(PHARMSMART_SETTINGS, appPathPrefix)} onOpen={openPharmsmartChanges} />
+      ) : null}
 
       {(error || isStale) && (
         <div className="overview-advisory" role="status">

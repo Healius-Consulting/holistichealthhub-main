@@ -71,41 +71,36 @@ export function ConfigurationRequired() {
 function PharmsmartSetupForm() {
   const { state, completePharmsmartSetup, clearPharmsmartSetup } = useAuth();
   const setup = state.pharmsmartSetup;
-  const [email, setEmail] = useState(setup?.email ?? '');
-  const [firstName, setFirstName] = useState(setup?.firstName ?? '');
-  const [lastName, setLastName] = useState(setup?.lastName ?? '');
+  const [email, setEmail] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [saving, setSaving] = useState(false);
   if (!setup) return null;
-  const needsEmail = setup.missing.includes('email');
-  const needsName = setup.missing.includes('name');
-  const knownName = [setup.firstName, setup.lastName].filter(Boolean).join(' ');
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSaving(true);
     try {
-      await completePharmsmartSetup({
-        email: needsEmail ? email.trim() : undefined,
-        firstName: needsName ? firstName.trim() : undefined,
-        lastName: needsName ? lastName.trim() : undefined,
-      });
+      await completePharmsmartSetup({ email: email.trim(), firstName: firstName.trim(), lastName: lastName.trim() });
     } finally {
       setSaving(false);
     }
   };
 
+  const opening = saving || state.phase === 'loading';
   return (
     <AuthShell>
       <form className="card staff-login-card" onSubmit={submit}>
-        <div className="staff-login-heading"><div className="resource-icon"><LockKeyhole size={20} aria-hidden="true" /></div><div><p className="staff-login-kicker">PharmSmart Sign-In</p><h2>Finish Your Pharmacy Account</h2></div></div>
-        <p className="staff-login-note">PharmSmart did not send every detail for this account. Add what's missing. Pharmacy messages still go to the pharmacy inbox, not this sign-in.</p>
-        {knownName && !needsName ? <p className="staff-login-note">{knownName}</p> : null}
-        {setup.email && !needsEmail ? <p className="staff-login-note">{setup.email}</p> : null}
-        {needsName && <label className="staff-login-field">First name<div className="staff-login-input"><input value={firstName} onChange={event => setFirstName(event.target.value)} autoComplete="given-name" required /></div></label>}
-        {needsName && <label className="staff-login-field">Last name<div className="staff-login-input"><input value={lastName} onChange={event => setLastName(event.target.value)} autoComplete="family-name" required /></div></label>}
-        {needsEmail && <label className="staff-login-field">Email address<div className="staff-login-input"><Mail size={16} /><input type="email" value={email} onChange={event => setEmail(event.target.value)} autoComplete="username" required placeholder="name@pharmacy.co.uk" /></div></label>}
+        <div className="staff-login-heading"><div className="resource-icon"><LockKeyhole size={20} aria-hidden="true" /></div><div><p className="staff-login-kicker">PharmSmart Sign-In</p><h2>Add Your Name and Email</h2></div></div>
+        <p className="staff-login-note">
+          First time opening Holistic Health Hub from PharmSmart{setup.pharmacyName ? <> for <strong>{setup.pharmacyName}</strong></> : null}. Add your name and email once. Next time PharmSmart opens it straight away.
+        </p>
+        <label className="staff-login-field">First name<div className="staff-login-input"><input value={firstName} onChange={event => setFirstName(event.target.value)} autoComplete="given-name" maxLength={80} required /></div></label>
+        <label className="staff-login-field">Last name<div className="staff-login-input"><input value={lastName} onChange={event => setLastName(event.target.value)} autoComplete="family-name" maxLength={80} required /></div></label>
+        <label className="staff-login-field">Your email<div className="staff-login-input"><Mail size={16} /><input type="email" value={email} onChange={event => setEmail(event.target.value)} autoComplete="email" required placeholder="name@pharmacy.co.uk" /></div></label>
+        <p className="staff-login-note">Use your own email, not the pharmacy inbox. Pharmacy messages still go to the pharmacy inbox.</p>
         {state.error && <div className="banner banner-red" role="alert"><AlertCircle size={15} /> {state.error}</div>}
-        <button className="btn btn-primary staff-login-submit" type="submit" disabled={saving || state.phase === 'loading'}>{saving || state.phase === 'loading' ? <LoaderCircle size={16} /> : <LogIn size={16} />} {saving || state.phase === 'loading' ? 'Opening…' : 'Continue'}</button>
+        <button className="btn btn-primary staff-login-submit" type="submit" disabled={opening}>{opening ? <LoaderCircle size={16} /> : <LogIn size={16} />} {opening ? 'Opening…' : 'Continue'}</button>
         <button className="btn btn-sm auth-link-button" type="button" onClick={clearPharmsmartSetup}>Use Email and Password Instead</button>
       </form>
     </AuthShell>

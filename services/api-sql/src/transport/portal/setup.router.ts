@@ -29,6 +29,7 @@ import { SqlIdentityRepository } from '../../repositories/sql/identity.sql.js';
 import { worldpayAdminState } from '../../application/integrations/worldpay.service.js';
 import { preferIntegrationConnection } from '../../repositories/sql/connection-restore.js';
 import { SqlIntegrationRepository } from '../../repositories/sql/integration.sql.js';
+import { SqlPharmsmartChangesRepository } from '../../repositories/sql/pharmsmart-changes.sql.js';
 import { SqlOrganisationRepository } from '../../repositories/sql/organisation.sql.js';
 import { requireCsrf } from '../../security/csrf.js';
 import { assertPlatformScope, assertTenantScope, type RequestContext } from '../../security/request-context.js';
@@ -378,10 +379,12 @@ export function createPortalSetupRouter(): Router {
   router.get('/portal/admin/organisations', requireStaff('admin'), async (req: Request, res: Response, next: NextFunction) => {
     try {
       assertPlatformScope(req.context!);
-      const [organisations, domains, connections] = await Promise.all([
+      const [organisations, domains, connections, pharmsmartPending] = await Promise.all([
         organisationRepo.listOrganisations(),
         organisationRepo.listAllOrganisationDomains(),
         integrationRepo.listConnections().catch(() => []),
+        // The Overview badge; the list still loads if this read fails.
+        new SqlPharmsmartChangesRepository().countPendingByOrganisation().catch(() => new Map<string, number>()),
       ]);
       const worldpayByOrganisation = new Map<string, (typeof connections)[number]>();
       const worldpayRows = new Map<string, Array<(typeof connections)[number]>>();
@@ -428,6 +431,7 @@ export function createPortalSetupRouter(): Router {
         worldpayState: worldpayAdminState(worldpayByOrganisation.get(organisation.id.toLowerCase()) ?? null),
         curaleafPharmacyCode: curaleafCodeByOrganisation.get(organisation.id.toLowerCase())?.code ?? null,
         curaleafEnvironment: curaleafCodeByOrganisation.get(organisation.id.toLowerCase())?.environment ?? null,
+        pharmsmartChangesPending: pharmsmartPending.get(organisation.id.replaceAll('-', '').toLowerCase()) ?? 0,
         ...logos.get(organisation.id),
       })));
     } catch (error) {

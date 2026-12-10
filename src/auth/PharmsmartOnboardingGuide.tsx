@@ -51,12 +51,6 @@ function BrochureCard({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-/** A person PharmSmart named, when it sent at least a name. */
-function personFromPrefill(first?: string | null, last?: string | null, email?: string | null) {
-  const name = [first, last].filter(Boolean).join(' ').trim();
-  return name ? { name, email: email?.trim() ?? '' } : null;
-}
-
 export function PharmsmartWelcome({
   welcome,
   onUseEmail,
@@ -180,7 +174,6 @@ export function PharmsmartWelcome({
     try {
       await recordPharmacyOnboardingDeferral({
         gphcNumber,
-        pharmsmartPharmacyId: welcome.pharmsmartPharmacyId ?? '',
         personName: knownName,
         personEmail: welcome.email ?? '',
         idempotencyKey: deferralKey.current,
@@ -429,12 +422,7 @@ export function PharmsmartWelcome({
           <PartnerTermsForm
             open={termsOpen}
             request={setup.termsRequest}
-            pharmsmartTicket={welcome.pharmsmartTicket}
             signer={{ name: knownName, email: welcome.email ?? '' }}
-            people={{
-              superintendent: personFromPrefill(welcome.prefill?.superintendentFirstName, welcome.prefill?.superintendentLastName, welcome.prefill?.superintendentEmail),
-              manager: personFromPrefill(welcome.prefill?.managerFirstName, welcome.prefill?.managerLastName, welcome.prefill?.managerEmail),
-            }}
             documents={{
               termsVersion: termsVersion.terms,
               privacyVersion: termsVersion.privacy,

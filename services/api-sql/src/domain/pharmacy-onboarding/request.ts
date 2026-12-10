@@ -21,7 +21,7 @@ export const pharmacyOnboardingFieldsSchema = z.object({
   signatureName: z.string().trim().min(2).max(160),
   /** The signer's position at the pharmacy, printed on the CBPM declaration. */
   signerPosition: z.string().trim().min(1).max(80),
-  /** The Customer CBPM Order Declaration (cbpm-declaration.ts), ticked on "Check and sign". */
+  /** The Customer CBPM Order Declaration (cbpm-declaration.ts), signed on the form's first step. */
   cbpmDeclaration: z.literal(true, { error: 'Tick the CBPM declaration to make it.' }),
   idempotencyKey: z.string().trim().min(8).max(128),
 });

@@ -1,10 +1,18 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ApiRequestError, getCbpmDeclaration, submitCuraleafAccountForm, type CbpmDeclarationText, type CompanyLookup } from '../shared/api';
 import type { PharmsmartWelcome } from './types';
-import { Answered, NeedMark, RequiredKey, Field, FormBottom, FormIntro, FormTop, Row, Section, Stepper, SummaryCard } from '../components/OnboardingFormParts';
+import { Answered, NeedMark, RequiredKey, Field, FormBottom, FormIntro, FormTop, Section, Stepper } from '../components/OnboardingFormParts';
 import { curaleafFieldsFromCompany } from './company-prefill';
-import { CURALEAF_FIELD_LABELS, curaleafFormProblems, curaleafProblemsFromServer, describeCuraleafProblems, type CuraleafFieldProblem } from './curaleafFormRules';
+import {
+  CURALEAF_FIELD_LABELS,
+  curaleafDeclarationGate,
+  curaleafFormProblems,
+  curaleafProblemsFromServer,
+  curaleafStepFor,
+  describeCuraleafProblems,
+  type CuraleafFieldProblem,
+} from './curaleafFormRules';
 
 const LABELS: Record<keyof Fields, string> = CURALEAF_FIELD_LABELS;
 
@@ -23,33 +31,44 @@ type Fields = {
   accountsEmail: string;
   pharmacyPhone: string;
   accountsPhone: string;
-  faxNumber: string;
 };
 
 /**
- * The contact is the pharmacy's main contact PharmSmart sends, or else whoever signed in.
- * The rest comes from the pharmacy details PharmSmart sends. A field left empty stays blank.
+ * PharmSmart sends the pharmacy's name, address and GPhC (Dec 2026 payload), and no person.
+ * The signer is whoever is signed in on the portal, else typed. The invoice address starts
+ * as the delivery address. A field left empty stays blank.
  */
 function blank(welcome: PharmsmartWelcome): Fields {
   const name = [welcome.firstName, welcome.lastName].filter(Boolean).join(' ').trim();
   const prefill = welcome.prefill ?? {};
-  const from = (key: keyof NonNullable<PharmsmartWelcome['prefill']>) => prefill[key]?.trim() ?? '';
+  const deliveryAddress = prefill.deliveryAddress?.trim() ?? '';
   return {
-    pharmacistName: from('contactName') || name,
+    pharmacistName: name,
     signerPosition: '',
-    pharmacyName: from('pharmacyName'),
-    registeredCompanyName: from('registeredCompanyName'),
-    invoiceAddress: from('invoiceAddress') || from('deliveryAddress'),
-    deliveryAddress: from('deliveryAddress'),
+    pharmacyName: prefill.pharmacyName?.trim() ?? '',
+    registeredCompanyName: '',
+    invoiceAddress: deliveryAddress,
+    deliveryAddress,
     gphcNumber: welcome.gphcNumber?.trim() ?? '',
-    pharmacyEmail: from('pharmacyEmail'),
-    accountsEmail: from('accountsEmail'),
-    pharmacyPhone: from('pharmacyPhone'),
-    accountsPhone: from('accountsPhone'),
-    faxNumber: from('faxNumber'),
+    pharmacyEmail: '',
+    accountsEmail: '',
+    pharmacyPhone: '',
+    accountsPhone: '',
   };
 }
 
+/** A value PharmSmart holds for the premises: shown, not edited here. */
+function FromPharmsmart({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="wpa-answered">
+      <div className="wpa-answered__row">
+        <span className="wpa-answered__label">{label}</span>
+        <span className="wpa-tiny">From PharmSmart</span>
+      </div>
+      <div className="wpa-answered__value">{value}</div>
+    </div>
+  );
+}
 
 export function CuraleafAccountForm({
   open,
@@ -90,7 +109,7 @@ export function CuraleafAccountForm({
   const [alreadyReceived, setAlreadyReceived] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   busyRef.current = busy;
-  // Curaleaf's CBPM declaration: the server's wording, ticked on "Check and sign".
+  // Curaleaf's CBPM declaration: the server's wording, signed on step 1 before the pharmacy details.
   const [declaration, setDeclaration] = useState<CbpmDeclarationText | null>(null);
   const [declarationFailed, setDeclarationFailed] = useState(false);
   const [declarationAttempt, setDeclarationAttempt] = useState(0);
@@ -145,20 +164,26 @@ export function CuraleafAccountForm({
 
   const scrollTop = () => bodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
 
-  /** Back to "Your details" with the fields that need fixing opened and named. */
+  /** Back to the step with the first field that needs fixing, opened and named. */
   const showProblems = (found: CuraleafFieldProblem[]) => {
     setProblems(found);
     setError(describeCuraleafProblems(found));
-    setStep(1);
+    setStep(found.some(problem => curaleafStepFor(problem.field) === 1) ? 1 : 2);
     scrollTop();
   };
 
-  const toCheck = () => {
-    // The server's rules (lengths, a full email address), checked before the summary.
-    const found = curaleafFormProblems(fields);
-    if (found.length) { showProblems(found); return; }
+  /** Step 1 is Curaleaf's CBPM declaration: the pharmacy details open only once it is signed. */
+  const toDetails = () => {
+    if (!declaration) return;
+    const gate = curaleafDeclarationGate(fields, declared);
+    if (gate.problems.length) { showProblems(gate.problems); return; }
     setProblems([]);
     setError(null);
+    if (gate.needsTick) {
+      setDeclareProblem('Tick the box to make the CBPM declaration.');
+      return;
+    }
+    setDeclareProblem(null);
     setStep(2);
     scrollTop();
   };
@@ -166,15 +191,14 @@ export function CuraleafAccountForm({
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
-    if (step === 1) { toCheck(); return; }
+    if (step === 1) { toDetails(); return; }
     const found = curaleafFormProblems(fields);
     if (found.length) { showProblems(found); return; }
-    if (!declaration) return;
-    if (!declared) {
+    if (!declaration || !declared) {
+      setStep(1);
       setDeclareProblem('Tick the box to make the CBPM declaration.');
       return;
     }
-    setDeclareProblem(null);
     setBusy(true);
     setError(null);
     try {
@@ -195,11 +219,12 @@ export function CuraleafAccountForm({
       }
       const named = cause instanceof ApiRequestError && cause.details.length ? curaleafProblemsFromServer(cause.details, fields) : [];
       setBusy(false);
-      // The tick is on this step, not a field on "Your details": say so here.
+      // The tick is not a field: refused, it goes back to the declaration step.
       const fieldProblems = named.filter(problem => (problem.field as string) !== 'cbpmDeclaration');
       if (fieldProblems.length) { showProblems(fieldProblems); return; }
       if (named.length) {
         setDeclared(false);
+        setStep(1);
         setDeclareProblem('Tick the box to make the CBPM declaration.');
         return;
       }
@@ -213,6 +238,9 @@ export function CuraleafAccountForm({
   };
   /** Filled in for the pharmacy (PharmSmart or Companies House): shown as a read row with Change. */
   const filledFor = (key: keyof Fields) => Boolean(pharmsmartStart[key]) || fromCompany.includes(key);
+  /** PharmSmart's GPhC is the premises it signed in from: shown, not edited. The public page types it. */
+  const gphcFromPharmsmart = Boolean(pharmsmartStart.gphcNumber);
+  const odsCode = welcome.odsCode?.trim() ?? '';
   const INPUT: Record<keyof Fields, Record<string, unknown>> = {
     pharmacyName: { required: true, autoComplete: 'organization' },
     registeredCompanyName: { required: true },
@@ -225,10 +253,12 @@ export function CuraleafAccountForm({
     pharmacyPhone: { required: true, type: 'tel', autoComplete: 'tel' },
     accountsEmail: { required: true, type: 'email', autoComplete: 'email' },
     accountsPhone: { required: true, type: 'tel', autoComplete: 'tel' },
-    faxNumber: { type: 'tel', autoComplete: 'off' },
   };
   const HINTS: Partial<Record<keyof Fields, string>> = {
-    signerPosition: 'The pharmacist / contact\'s position at the pharmacy, for example Superintendent Pharmacist. It goes on the CBPM declaration.',
+    registeredCompanyName: 'The company that owns the pharmacy, as on Companies House. The declaration is made on its behalf.',
+    pharmacistName: 'Your full name. It is your signature on the declaration and the account form.',
+    signerPosition: 'Your position at the pharmacy, for example Superintendent Pharmacist.',
+    invoiceAddress: 'Starts as the delivery address. Change it if invoices go elsewhere.',
     accountsEmail: 'Main contact for invoices.',
     accountsPhone: 'Main contact for invoices.',
   };
@@ -237,11 +267,12 @@ export function CuraleafAccountForm({
     : <input className="input" name={key} aria-label={label} value={fields[key]} onChange={set(key)} {...INPUT[key]} />);
 
   /** A card of questions: filled-in answers first as read rows, then boxes for the rest. */
-  const group = (title: string, keys: Array<keyof Fields>) => {
+  const group = (title: string, keys: Array<keyof Fields>, before?: ReactNode) => {
     const filled = keys.filter(filledFor);
     const open = keys.filter(key => !filledFor(key));
     return (
       <Section title={title}>
+        {before}
         {filled.map(key => (
           <Answered key={key} label={LABELS[key]} value={fields[key] || '—'} problem={problemFor(key)} optional={!INPUT[key].required}>
             {control(key, LABELS[key])}
@@ -249,7 +280,7 @@ export function CuraleafAccountForm({
           </Answered>
         ))}
         {open.length ? (
-          <div className={filled.length ? 'wpa-grid has-rows-above' : 'wpa-grid'}>
+          <div className={filled.length || before ? 'wpa-grid has-rows-above' : 'wpa-grid'}>
             {open.map(key => (
               <Field key={key} label={LABELS[key]} hint={HINTS[key]} problem={problemFor(key)} optional={!INPUT[key].required} wide={key === 'invoiceAddress' || key === 'deliveryAddress' ? open.length === 1 : false}>
                 {control(key)}
@@ -261,9 +292,18 @@ export function CuraleafAccountForm({
     );
   };
 
-  const filledCount = (Object.keys(fields) as Array<keyof Fields>).filter(filledFor).length;
+  const detailKeys: Array<keyof Fields> = ['pharmacyName', 'gphcNumber', 'deliveryAddress', 'invoiceAddress'];
+  const filledCount = detailKeys.filter(filledFor).length;
   const signature = fields.pharmacistName.trim();
+  const position = fields.signerPosition.trim();
   const companyName = fields.registeredCompanyName.trim() || 'the registered company';
+  const pharmacyKeys: Array<keyof Fields> = gphcFromPharmsmart ? ['pharmacyName'] : ['pharmacyName', 'gphcNumber'];
+  const premises = gphcFromPharmsmart || odsCode ? (
+    <>
+      {gphcFromPharmsmart ? <FromPharmsmart label={LABELS.gphcNumber} value={fields.gphcNumber} /> : null}
+      {odsCode ? <FromPharmsmart label="ODS code" value={odsCode} /> : null}
+    </>
+  ) : undefined;
 
   return createPortal(
     <div className="onboarding-dialog" role="presentation">
@@ -278,7 +318,7 @@ export function CuraleafAccountForm({
           disabled={busy}
           closeRef={closeRef}
         >
-          <Stepper steps={['Your Details', 'Check and Sign']} current={step} onGo={index => (index === 1 ? setStep(1) : toCheck())} locked={busy || Boolean(alreadyReceived)} />
+          <Stepper steps={['Declaration', 'Pharmacy Details']} current={step} onGo={index => (index === 1 ? setStep(1) : toDetails())} locked={busy || Boolean(alreadyReceived)} />
         </FormTop>
         <div className="wpa-body" ref={bodyRef}>
           <div className="wpa-content">
@@ -287,36 +327,9 @@ export function CuraleafAccountForm({
 
             {step === 1 ? (
               <>
-                <FormIntro title="Your Details">These go onto the Curaleaf account form, so you can order stock from Curaleaf Laboratories.</FormIntro>
+                <FormIntro title="Declaration">Curaleaf Laboratories needs this declaration before it opens an account for cannabis-based medicines. Sign it first. The pharmacy details come next.</FormIntro>
                 <RequiredKey />
-                {filledCount ? (
-                  <p className="wpa-note">We filled in {filledCount === 1 ? 'one detail' : `${filledCount} details`} for you. Check each one is right for your pharmacy, and use Change to correct it.</p>
-                ) : null}
-                {group('The Pharmacy', ['pharmacyName', 'registeredCompanyName', 'gphcNumber', 'pharmacistName', 'signerPosition'])}
-                {group('Addresses', ['invoiceAddress', 'deliveryAddress'])}
-                {group('Contact Details', ['pharmacyEmail', 'pharmacyPhone', 'accountsEmail', 'accountsPhone', 'faxNumber'])}
-              </>
-            ) : (
-              <>
-                <FormIntro title="Check and Sign">Check your answers. They are written onto the Curaleaf account form exactly as shown.</FormIntro>
-                <SummaryCard title="The Pharmacy" step={1} onEdit={() => setStep(1)}>
-                  <Row label="Pharmacy name" value={fields.pharmacyName} />
-                  <Row label="Registered company name" value={fields.registeredCompanyName} />
-                  <Row label="GPhC premises number" value={fields.gphcNumber} />
-                  <Row label="Pharmacist / contact" value={fields.pharmacistName} />
-                  <Row label="Position" value={fields.signerPosition} />
-                </SummaryCard>
-                <SummaryCard title="Addresses" step={1} onEdit={() => setStep(1)}>
-                  <Row label="Invoice address" value={fields.invoiceAddress} />
-                  <Row label="Delivery address" value={fields.deliveryAddress} />
-                </SummaryCard>
-                <SummaryCard title="Contact Details" step={1} onEdit={() => setStep(1)}>
-                  <Row label="Pharmacy email" value={fields.pharmacyEmail} />
-                  <Row label="Pharmacy telephone" value={fields.pharmacyPhone} />
-                  <Row label="Accounts email" value={fields.accountsEmail} />
-                  <Row label="Accounts telephone" value={fields.accountsPhone} />
-                  <Row label="Fax number" value={fields.faxNumber} />
-                </SummaryCard>
+                {group('Who is Signing', ['registeredCompanyName', 'pharmacistName', 'signerPosition'])}
                 <h4>CBPM Declaration</h4>
                 {declaration ? (
                   <div className="wpa-card cbpm-declaration" aria-label="Customer CBPM Order Declaration">
@@ -346,17 +359,33 @@ export function CuraleafAccountForm({
                   </div>
                 ) : declarationFailed ? (
                   <div className="wpa-card">
-                    <p className="wpa-alert" role="alert">The CBPM declaration could not be loaded, so the form cannot be submitted yet.</p>
+                    <p className="wpa-alert" role="alert">The CBPM declaration could not be loaded, so the form cannot continue yet.</p>
                     <button type="button" className="btn btn-sm" onClick={() => setDeclarationAttempt(attempt => attempt + 1)}>Try Again</button>
                   </div>
                 ) : (
                   <div className="wpa-card"><p className="wpa-muted" role="status">Loading the CBPM declaration…</p></div>
                 )}
-                <h4>Signature</h4>
                 <div className="wpa-card">
-                  <p className="curaleaf-account-form__sign"><strong className={signature ? undefined : 'is-empty'}>{signature || 'Add the pharmacist / contact name'}</strong></p>
-                  <small className="wpa-tiny">Signed with the pharmacist / contact name, on the account form and the CBPM declaration. The date is added when you submit.</small>
+                  <p className="curaleaf-account-form__sign"><strong className={signature ? undefined : 'is-empty'}>{signature || 'Add your full name'}</strong></p>
+                  <small className="wpa-tiny">Your signature, on the declaration and the account form. The date is added when you submit.</small>
                 </div>
+              </>
+            ) : (
+              <>
+                <FormIntro title="Pharmacy Details">These go onto the Curaleaf account form, so you can order stock from Curaleaf Laboratories.</FormIntro>
+                <p className="wpa-banner is-green" role="status">
+                  <span>
+                    <strong>Declaration signed</strong> by {signature}{position ? `, ${position},` : ''} for {companyName}.{' '}
+                    <button type="button" className="wpa-link" onClick={() => { setStep(1); scrollTop(); }} disabled={busy}>Change</button>
+                  </span>
+                </p>
+                <RequiredKey />
+                {filledCount ? (
+                  <p className="wpa-note">We filled in {filledCount === 1 ? 'one detail' : `${filledCount} details`} from PharmSmart. Check each one is right for your pharmacy, and use Change to correct it.</p>
+                ) : null}
+                {group('The Pharmacy', pharmacyKeys, premises)}
+                {group('Addresses', ['deliveryAddress', 'invoiceAddress'])}
+                {group('Contact Details', ['pharmacyEmail', 'pharmacyPhone', 'accountsEmail', 'accountsPhone'])}
                 <h4>What Happens Next</h4>
                 <div className="wpa-card is-soft">
                   <ol>
@@ -374,7 +403,7 @@ export function CuraleafAccountForm({
           ) : (
             <>
               {step === 2 ? <button type="button" className="wpa-back" onClick={() => { setStep(1); scrollTop(); }} disabled={busy}>Back</button> : null}
-              <button className="btn btn-primary wpa-next" type="submit" disabled={busy || (step === 2 && !declaration)}>
+              <button className="btn btn-primary wpa-next" type="submit" disabled={busy || !declaration}>
                 {step === 1 ? 'Continue' : busy ? 'Submitting…' : 'Submit'} <span aria-hidden="true">→</span>
               </button>
             </>
