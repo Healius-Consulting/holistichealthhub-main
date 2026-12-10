@@ -675,9 +675,17 @@ export default function Patients() {
 
       {filtered.length ? (
         <div className="patient-hub-rows">
-          {filtered.map(({ record, status }) => status ? (
-            <PatientDirectoryCard key={record.key} record={record} status={status} onSelect={() => openPatientFromBoard(record.key)} />
-          ) : null)}
+          {(() => {
+            // The workspace tour points at the first enquiry, the first Referred and the first Active patient.
+            const tourTaken = new Set<string>();
+            return filtered.map(({ record, status }) => {
+              if (!status) return null;
+              const target = patientTourTarget(record, status);
+              const tourTarget = target && !tourTaken.has(target) ? target : undefined;
+              if (tourTarget) tourTaken.add(tourTarget);
+              return <PatientDirectoryCard key={record.key} record={record} status={status} tourTarget={tourTarget} onSelect={() => openPatientFromBoard(record.key)} />;
+            });
+          })()}
         </div>
       ) : (
         <div className="order-crm-empty">
@@ -791,9 +799,18 @@ function isTrainingSandboxEnquiryId(id: string) {
   return id.startsWith('training-');
 }
 
-function PatientDirectoryCard({ record, status, onSelect }: {
+/** Which tour step a patient row can stand for. */
+function patientTourTarget(record: CrmRecord, status: PatientDirectoryStatus) {
+  if (record.kind === 'enquiry') return 'patients-enquiry-record';
+  if (status === 'Referred') return 'patients-referred-record';
+  if (status === 'Active') return 'patients-active-record';
+  return undefined;
+}
+
+function PatientDirectoryCard({ record, status, tourTarget, onSelect }: {
   record: CrmRecord;
   status: PatientDirectoryStatus;
+  tourTarget?: string;
   onSelect: () => void;
 }) {
   const orders = record.patient?.orders ?? [];
@@ -805,7 +822,7 @@ function PatientDirectoryCard({ record, status, onSelect }: {
   const unseen = Boolean(record.enquiry && record.enquiry.opened === false && !record.enquiry.closedAt);
 
   return (
-    <button type="button" className={`patient-hub-row${unseen ? ' is-new' : ''}`} onClick={onSelect} aria-label={unseen ? `${record.name}, new enquiry, not yet opened` : undefined}>
+    <button type="button" className={`patient-hub-row${unseen ? ' is-new' : ''}`} data-tour={tourTarget} onClick={onSelect} aria-label={unseen ? `${record.name}, new enquiry, not yet opened` : undefined}>
       <strong className={unseen ? 'has-fresh-dot' : undefined}>{unseen ? <><i className="nav-fresh-dot row-fresh-dot" aria-hidden="true" /><span>{record.name}</span></> : record.name}</strong>
       <span><em>Date of birth</em>{formatPatientDob(record.dob)}</span>
       {record.enquiry?.closedAt ? (

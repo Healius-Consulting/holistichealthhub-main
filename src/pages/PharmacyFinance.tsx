@@ -259,7 +259,7 @@ export default function PharmacyFinance() {
 
   return (
     <div className="page-body order-crm patient-crm pharmacy-finance" aria-busy={loading} data-tour="finance">
-      <section className="order-crm-summary" aria-label={`${periodLabel} summary`} aria-live="polite">
+      <section className="order-crm-summary" aria-label={`${periodLabel} summary`} aria-live="polite" data-tour="finance-summary">
         <div className="order-crm-summary__tiles">
           <article className="order-crm-metric">
             <span className="order-crm-metric__icon" aria-hidden="true"><PoundSterling size={16} /></span>

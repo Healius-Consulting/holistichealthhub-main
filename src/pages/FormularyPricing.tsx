@@ -196,7 +196,7 @@ export default function FormularyPricing() {
         </div>
 
         {/* Focusable so a keyboard can scroll it sideways when it is wider than the ledger. */}
-        <div className="pricing-table pricing-table--readonly" role="table" aria-label="Curaleaf products: name, strength, pack size, your price and wholesale" tabIndex={0}>
+        <div className="pricing-table pricing-table--readonly" data-tour="catalogue-table" role="table" aria-label="Curaleaf products: name, strength, pack size, your price and wholesale" tabIndex={0}>
           <div className="pricing-table__head" role="row">
             <span role="columnheader">Name</span>
             <span role="columnheader">Strength</span>
