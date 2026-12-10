@@ -367,6 +367,13 @@ export async function getAuthCsrf() {
 export type PharmsmartLoginResult =
   | { status: 'ready'; customToken: string }
   | {
+    /** A 6-digit code went to `email`: send it back with `codeTicket` to finish setup. */
+    status: 'verify';
+    codeTicket: string;
+    email: string;
+    pharmacyName: string | null;
+  }
+  | {
     status: 'setup';
     ticket: string;
     missing: Array<'email' | 'name'>;
@@ -398,7 +405,7 @@ export async function redeemPharmsmartLogin(token: string) {
   });
 }
 
-export async function completePharmsmartSetup(input: { ticket: string; email: string; firstName: string; lastName: string }) {
+export async function completePharmsmartSetup(input: { ticket: string; email: string; firstName: string; lastName: string } | { codeTicket: string; code: string }) {
   if (!csrfToken) await getAuthCsrf();
   return performApiRequest<PharmsmartLoginResult>('/v1/auth/pharmsmart/setup', {
     method: 'POST',

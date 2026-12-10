@@ -30,6 +30,7 @@ export const EMAIL_EVENT_NAMES = [
   'collection.completed',
   'staff.invited',
   'staff.password_reset',
+  'staff.pharmsmart_email_code',
   'staff.2fa_enabled',
   'staff.2fa_disabled',
   'pharmacy_onboarding.terms_accepted',
@@ -67,6 +68,7 @@ export const EMAIL_TEMPLATE_CODES = [
   'pharmacy_enquiry_declined',
   'pharmacy_staff_invite',
   'pharmacy_password_reset',
+  'pharmacy_sso_email_code',
   'pharmacy_2fa_enabled',
   'pharmacy_2fa_disabled',
   'pharmacy_new_patient_referred',
@@ -125,6 +127,7 @@ const FROM_ALIAS: Record<EmailTemplateCode, EmailFromAlias> = {
   pharmacy_enquiry_declined: 'orders',
   pharmacy_staff_invite: 'accounts',
   pharmacy_password_reset: 'accounts',
+  pharmacy_sso_email_code: 'accounts',
   pharmacy_2fa_enabled: 'accounts',
   pharmacy_2fa_disabled: 'accounts',
   pharmacy_new_patient_referred: 'orders',
@@ -1095,6 +1098,27 @@ export const EMAILS = {
         paragraphs: ['Use the button below to choose a new password for the Holistic Health Hub staff portal.'],
         cta: actionLink ? { label: 'Reset password', href: actionLink } : undefined,
         footerNote: `If you did not request this, you can ignore this email. The link expires after a short time. For help signing in, email ${mailLink(primaryAddress(keyContact('hhhPlatform')))}.`,
+      });
+    },
+  },
+  pharmacy_sso_email_code: {
+    audience: 'staff',
+    events: ['staff.pharmsmart_email_code'],
+    schedule: 'immediate',
+    summary: 'Sent when someone signs in through PharmSmart for the first time and enters their email. It holds a 6-digit code they type on the sign-in page to prove the address is theirs. The code expires after 10 minutes and is never stored.',
+    replyTo: 'IT',
+    render: (payload) => {
+      const code = value(payload, 'code');
+      return render({
+        kind: 'pharmacy_sso_email_code',
+        payload,
+        subject: 'Your Holistic Health Hub verification code',
+        preheader: 'Enter this code on the sign-in page to confirm your email.',
+        title: 'Confirm your email',
+        text: `Your Holistic Health Hub verification code is ${code}\n\nEnter it on the sign-in page to confirm this is your email. It expires in 10 minutes.\n\nFor help signing in, email ${primaryAddress(keyContact('hhhPlatform'))}.`,
+        paragraphs: ['Enter this code on the Holistic Health Hub sign-in page to confirm this is your email. It expires in 10 minutes.'],
+        highlight: code ? { label: 'Verification code', value: code } : undefined,
+        footerNote: `If you did not try to sign in through PharmSmart, you can ignore this email. For help signing in, email ${mailLink(primaryAddress(keyContact('hhhPlatform')))}.`,
       });
     },
   },

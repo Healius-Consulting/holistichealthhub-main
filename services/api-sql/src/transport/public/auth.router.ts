@@ -1,3 +1,4 @@
+import { sendEmailNow } from '../../application/workers/deliver-messages.js';
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { z } from 'zod';
 import { fetchPharmsmartPharmacyInfo } from '../../application/identity/pharmsmart-pharmacy-client.js';
@@ -45,12 +46,19 @@ const pharmsmartLoginSchema = z.object({
 }).strict();
 
 // PharmSmart no longer sends the person's details: a new person types all three once.
-const pharmsmartSetupSchema = z.object({
-  ticket: z.string().trim().min(20).max(4_000),
-  email: z.string().trim().email().max(254),
-  firstName: z.string().trim().min(1).max(80),
-  lastName: z.string().trim().min(1).max(80),
-}).strict();
+// Step 1: name and email (a code is emailed). Step 2: the code ticket and the code.
+const pharmsmartSetupSchema = z.union([
+  z.object({
+    ticket: z.string().trim().min(20).max(4_000),
+    email: z.string().trim().email().max(254),
+    firstName: z.string().trim().min(1).max(80),
+    lastName: z.string().trim().min(1).max(80),
+  }).strict(),
+  z.object({
+    codeTicket: z.string().trim().min(20).max(4_000),
+    code: z.string().trim().regex(/^\d{6}$/),
+  }).strict(),
+]);
 
 function firebaseAuthErrorCode(error: unknown) {
   if (!error || typeof error !== 'object') return null;
@@ -135,12 +143,19 @@ export function createAuthRouter(): Router {
       return { ...request, termsAccepted: terms.length > 0, signupTermsRequired: on && !applicationSent };
     },
     termsRequired: async () => (await partnerTermsState({ content: platformContent, repo: partnerTermsRepo })).on,
+    sendEmailCode: ({ to, code, idempotencyKey }) => sendEmailNow({
+      templateCode: 'pharmacy_sso_email_code',
+      to: [to],
+      payload: { code },
+      attachments: [],
+      idempotencyKey,
+    }),
     findStaffByKey: key => identityRepo.findStaffByPharmsmartUserKey(key),
     findEmailOwner: async email => {
       try {
         const user = await auth.getUserByEmail(email);
         const profile = await identityRepo.findStaffUser(user.uid);
-        return profile ?? 'unlinked';
+        return profile ? { ...profile, pharmsmartSso: user.customClaims?.pharmsmartSso === true } : 'unlinked';
       } catch (error) {
         if (firebaseAuthErrorCode(error) === 'auth/user-not-found') return null;
         throw error;
@@ -159,11 +174,11 @@ export function createAuthRouter(): Router {
       });
     },
     createAccount: async input => {
-      // The email was typed, not checked: it is a contact label, not a verified sign-in.
+      // Only reached once the person typed the code emailed to this address.
       const user = await auth.createUser({
         email: input.email,
         displayName: input.displayName,
-        emailVerified: false,
+        emailVerified: true,
       });
       try {
         await markPharmsmartAccount({ uid: user.uid, ...input });

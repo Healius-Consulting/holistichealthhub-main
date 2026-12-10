@@ -11,6 +11,10 @@ export interface AuthContextValue {
   signIn: (email: string, password: string) => Promise<void>;
   signInWithPharmsmart: (token: string) => Promise<void>;
   completePharmsmartSetup: (input: { email: string; firstName: string; lastName: string }) => Promise<void>;
+  /** Sends the 6-digit code from the email; on a match the PharmSmart sign-in opens. */
+  confirmPharmsmartEmailCode: (code: string) => Promise<void>;
+  /** Back from the code step to the name and email form. */
+  changePharmsmartEmail: () => void;
   clearPharmsmartSetup: () => void;
   signOutStaff: (reason?: string) => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;

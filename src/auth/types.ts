@@ -30,6 +30,9 @@ export interface PharmsmartSetup {
   missing: Array<'email' | 'name'>;
   /** The branch the new account will belong to. */
   pharmacyName: string | null;
+  /** Set once a 6-digit code was emailed: the code step shows, with these details for a resend. */
+  codeTicket?: string | null;
+  person?: { email: string; firstName: string; lastName: string } | null;
 }
 
 /** Curaleaf account form values PharmSmart sent. A missing key is left for the pharmacy to type. */

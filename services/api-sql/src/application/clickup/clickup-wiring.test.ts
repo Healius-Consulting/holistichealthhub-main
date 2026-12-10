@@ -123,6 +123,7 @@ function pharmsmartInfo() {
 function sso(recordFirstVisit: ConstructorParameters<typeof PharmsmartSsoService>[0]['recordFirstVisit'], requestStatus: PharmacyOnboardingStatus | null = null) {
   return new PharmsmartSsoService({
     fetchPharmacyInfo: async () => pharmsmartInfo(),
+    sendEmailCode: async () => undefined,
     listOrganisations: async () => [],
     findLatestOnboardingRequest: async () => (requestStatus ? { id: 'request-1', status: requestStatus, termsAccepted: true, pharmacyName: 'Test Pharmacy', registeredCompanyName: 'Test Pharmacy Ltd' } : null),
     findStaffByKey: async () => null,
