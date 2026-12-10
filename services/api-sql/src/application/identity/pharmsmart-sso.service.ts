@@ -182,7 +182,14 @@ export class PharmsmartSsoService {
     const matched = resolvePharmsmartPharmacy(pharmacies, { pharmacyKey: info.pharmacyKey, gphcNumber: info.gphcNumber });
     if (matched.status !== 'matched') {
       if (matched.reason === 'NOT_FOUND') {
-        await this.refuse(null, 'WELCOME', context, keys);
+        // What PharmSmart sent for the pharmacy (business details, no person), so admin can
+        // link the key when PharmSmart's GPhC differs from ours (pharmsmart-unmatched.service.ts).
+        await this.refuse(null, 'WELCOME', context, keys, {
+          gphcNumber: info.gphcNumber.slice(0, 40),
+          odsCode: info.odsCode,
+          pharmacyName: info.prefill.pharmacyName ?? null,
+          postcode: info.details.postcode ? info.details.postcode.slice(0, 12) : null,
+        });
         const gphcNumber = compactGphcNumber(info.gphcNumber);
         const request = gphcNumber ? await this.deps.findLatestOnboardingRequest(gphcNumber) : null;
         // PharmSmart's pharmacy key stays on our side: the ClickUp card has no PharmSmart id now.
@@ -447,14 +454,20 @@ export class PharmsmartSsoService {
     return { status: 'ready', customToken: await this.deps.createCustomToken(keyOwner.uid, { pharmsmartSso: true }) };
   }
 
-  private async refuse(organisationId: string | null, reason: string, context: PharmsmartRedeemContext, keys?: PharmsmartEntryKeys) {
+  private async refuse(
+    organisationId: string | null,
+    reason: string,
+    context: PharmsmartRedeemContext,
+    keys?: PharmsmartEntryKeys,
+    sent?: { gphcNumber: string; odsCode: string | null; pharmacyName: string | null; postcode: string | null },
+  ) {
     await this.deps.audit({
       organisationId,
       event: 'auth.pharmsmart_sso_refused',
       requestId: context.requestId,
       ipHash: context.ipHash,
       surface: 'pharmacy',
-      details: { reason, ...keys },
+      details: { reason, ...keys, ...(sent ? { sent } : {}) },
     });
   }
 }

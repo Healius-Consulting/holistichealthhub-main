@@ -41,6 +41,19 @@ const GET_PORTAL_ADMISSION_GQL = `
   }
 `;
 
+const LIST_UNATTACHED_AUDIT_GQL = `
+  query ListUnattachedAudit($event: String!, $since: Timestamp!, $limit: Int!) {
+    auditLogs(
+      where: { event: { eq: $event }, organisationId: { isNull: true }, occurredAt: { ge: $since } }
+      orderBy: { occurredAt: DESC }
+      limit: $limit
+    ) {
+      occurredAt
+      details
+    }
+  }
+`;
+
 const GET_STAFF_USER_GQL = `
   query GetStaffUserByUid($uid: String!) {
     staffUser(key: { uid: $uid }) {
@@ -474,6 +487,14 @@ export class SqlIdentityRepository implements IdentityRepositoryPort {
     await dataConnect.executeGraphql<unknown, { organisationId: string; revokedAt: string; revokeReason: string }>(REVOKE_ORGANISATION_SESSIONS_GQL, {
       variables: { organisationId: asUuid(organisationId), revokedAt, revokeReason: reason },
     });
+  }
+
+  async listUnattachedAuditByEvent(event: string, sinceIso: string, limit = 1000): Promise<Array<{ occurredAt: string; details: unknown }>> {
+    const result = await dataConnect.executeGraphql<{ auditLogs: Array<{ occurredAt: string; details: unknown }> }, { event: string; since: string; limit: number }>(
+      LIST_UNATTACHED_AUDIT_GQL,
+      { variables: { event, since: sinceIso, limit } },
+    );
+    return result.data.auditLogs ?? [];
   }
 
   async appendAudit(entry: AppendAuditInput): Promise<void> {

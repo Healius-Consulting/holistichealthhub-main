@@ -97,4 +97,6 @@ export interface IdentityRepositoryPort {
   touchSession(sessionHash: string, lastActivityAt: string, idleExpiresAt: string): Promise<void>;
   revokeSession(sessionHash: string, revokedAt: string, reason: string): Promise<void>;
   appendAudit(input: AppendAuditInput): Promise<void>;
+  /** Audit entries of one event with no branch, newest first (PharmSmart entries HHH couldn't match). */
+  listUnattachedAuditByEvent(event: string, sinceIso: string, limit?: number): Promise<Array<{ occurredAt: string; details: unknown }>>;
 }

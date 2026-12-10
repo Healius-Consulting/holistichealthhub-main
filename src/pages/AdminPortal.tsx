@@ -88,6 +88,7 @@ import AdminIntakeV2 from '../components/AdminIntakeV2';
 import { PatientDetailsForm } from './admin/PatientDetailsForm';
 import { FeeChart } from './admin/FeeChart';
 import { CopyFact, Fact, RecordCard, RecordSectionNav, useRecordSections, type RecordSection } from '../components/admin/RecordParts';
+import PharmsmartUnmatched from '../components/admin/PharmsmartUnmatched';
 import CuraleafConnectionPanel from '../components/CuraleafConnectionPanel';
 
 type OverviewManagePanel = 'summary' | 'identity' | 'staff' | 'curaleaf';
@@ -2043,6 +2044,11 @@ export default function AdminPortal() {
             ))}
           </div>
         </section>
+
+        <PharmsmartUnmatched
+          organisations={state.organisations}
+          onLinked={message => dispatch({ type: 'ADD_TOAST', message, toastType: 'success' })}
+        />
 
         {adminFinanceError ? (
           <div className="banner banner-amber" role="alert">
