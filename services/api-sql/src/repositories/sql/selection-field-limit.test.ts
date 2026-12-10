@@ -25,7 +25,7 @@ function widestSelection(gql: string): number {
   for (const token of body.match(/[{}]|[A-Za-z_][\w]*(?:\s*:\s*[A-Za-z_][\w]*)?|\.\.\.\s*\w+/g) ?? []) {
     if (token === '{') counts.push(0);
     else if (token === '}') widest = Math.max(widest, counts.pop() ?? 0);
-    else if (counts.length > 1 && !/^(query|mutation|fragment)$/.test(token)) counts[counts.length - 1]++;
+    else if (counts.length > 1 && !/^(query|mutation|fragment)$/.test(token)) counts[counts.length - 1] = (counts[counts.length - 1] ?? 0) + 1;
   }
   return widest;
 }
@@ -36,7 +36,7 @@ test('no query selects more than 50 fields on one object', () => {
   for (const file of readdirSync(dir).filter(name => name.endsWith('.ts') && !name.endsWith('.test.ts'))) {
     const source = readFileSync(new URL(file, dir), 'utf8');
     for (const match of source.matchAll(/const (\w+_GQL)\s*=\s*`([\s\S]*?)`;/g)) {
-      const width = widestSelection(match[2]);
+      const width = widestSelection(match[2] ?? "");
       if (width > LIMIT) offenders.push(`${file} ${match[1]}: ${width} fields`);
     }
   }
