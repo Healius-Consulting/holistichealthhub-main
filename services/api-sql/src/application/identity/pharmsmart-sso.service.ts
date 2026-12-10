@@ -1,6 +1,10 @@
+import { createHash } from 'node:crypto';
 import { HttpError } from '../../domain/common/errors.js';
 import {
   canReattachByEmail,
+  issuePharmsmartEmailCodeTicket,
+  newPharmsmartEmailCode,
+  readPharmsmartEmailCodeTicket,
   choosePharmsmartAccount,
   issuePharmsmartSetupTicket,
   parsePharmsmartPharmacyInfo,
@@ -41,6 +45,13 @@ type PharmacyLink = {
 
 export type PharmsmartLoginResult =
   | { status: 'ready'; customToken: string }
+  | {
+    /** A 6-digit code went to `email`: send it back with `codeTicket` to finish setup. */
+    status: 'verify';
+    codeTicket: string;
+    email: string;
+    pharmacyName: string | null;
+  }
   | {
     status: 'setup';
     ticket: string;
@@ -120,6 +131,8 @@ export class PharmsmartSsoService {
     adoptAccount: (staff: PharmsmartStaffCandidate, pharmsmartUserKey: string) => Promise<void>;
     /** Creates the person's account. Throws if the key was taken in the meantime (the caller looks it up again). */
     createAccount: (input: { email: string; displayName: string; organisationId: string; pharmsmartUserKey: string }) => Promise<string>;
+    /** Emails the setup verification code. Throws if it could not be sent. */
+    sendEmailCode: (input: { to: string; code: string; idempotencyKey: string }) => Promise<void>;
     /** Saves the pharmacy key on a branch that has none. */
     linkPharmacyKey: (organisationId: string, pharmacyKey: string) => Promise<boolean>;
     /** Fills blank branch details and queues differences for review. Best effort: never fails sign-in. */
@@ -236,13 +249,26 @@ export class PharmsmartSsoService {
     }, keys);
   }
 
+  /**
+   * Setup, in two steps. First the person's name and email: a 6-digit code goes to that email and
+   * a code ticket comes back (`verify`). Then the code: once it matches, the email is proven, so
+   * it reattaches their existing PharmSmart-made login here or creates their account, verified.
+   */
   async completeSetup(input: {
-    ticket: string;
+    ticket?: string | null;
     email?: string | null;
     firstName?: string | null;
     lastName?: string | null;
+    codeTicket?: string | null;
+    code?: string | null;
   }, context: PharmsmartRedeemContext): Promise<PharmsmartLoginResult> {
-    const claims = readPharmsmartSetupTicket(input.ticket, this.deps.setupSecret);
+    const confirming = Boolean(input.codeTicket);
+    const verified = confirming ? readPharmsmartEmailCodeTicket(input.codeTicket ?? '', input.code ?? '', this.deps.setupSecret) : null;
+    const claims = confirming ? verified : readPharmsmartSetupTicket(input.ticket ?? '', this.deps.setupSecret);
+    if (confirming && !verified) {
+      await this.refuse(null, 'EMAIL_CODE_INVALID', context);
+      throw new HttpError(400, 'That code is not right, or it has expired. Check the email, or send a new code.', 'PHARMSMART_EMAIL_CODE_INVALID');
+    }
     if (!claims) {
       throw new HttpError(401, 'This PharmSmart sign-in has expired. Open the link from PharmSmart again.', 'PHARMSMART_TOKEN_EXPIRED');
     }
@@ -270,40 +296,71 @@ export class PharmsmartSsoService {
       return this.openPerson(claims.organisationId, claims.pharmsmartUserKey, branch.name ?? null, context, { via: 'setup', pharmacyKeyLinked: false }, keys);
     }
 
-    const person = {
-      email: pharmsmartPersonEmail(input.email),
-      firstName: input.firstName?.replace(/\s+/g, ' ').trim() || null,
-      lastName: input.lastName?.replace(/\s+/g, ' ').trim() || null,
-    };
-    if (pharmsmartSetupGaps(person).length > 0 || !person.email) {
+    const person = verified
+      ? { email: verified.email, firstName: verified.firstName, lastName: verified.lastName }
+      : {
+        email: pharmsmartPersonEmail(input.email),
+        firstName: input.firstName?.replace(/\s+/g, ' ').trim() || null,
+        lastName: input.lastName?.replace(/\s+/g, ' ').trim() || null,
+      };
+    if (pharmsmartSetupGaps(person).length > 0 || !person.email || !person.firstName || !person.lastName) {
       throw new HttpError(400, 'Add your first name, last name and email.', 'PHARMSMART_SETUP_INCOMPLETE');
     }
-    // The email is typed, not checked. It reattaches only a login the old PharmSmart sign-in made
-    // at this same pharmacy that has no person key yet (see canReattachByEmail); never a password
-    // account, an admin, another pharmacy's login, or one already keyed to someone else.
+    // An email that already signs in elsewhere is refused before any code is sent. Only a login
+    // the old PharmSmart sign-in made at this same pharmacy, with no person key yet, can be
+    // reattached (see canReattachByEmail): never a password account, an admin or another pharmacy.
     const emailOwner = await this.deps.findEmailOwner(person.email);
-    if (emailOwner && emailOwner !== 'unlinked' && canReattachByEmail(emailOwner, claims.organisationId)) {
-      await this.deps.adoptAccount(emailOwner, claims.pharmsmartUserKey);
-      await this.deps.audit({
-        organisationId: claims.organisationId,
-        actorUid: emailOwner.uid,
-        actorRole: 'PHARMACY_STAFF',
-        event: 'auth.pharmsmart_account_reattached',
-        recordType: 'StaffUser',
-        recordId: emailOwner.uid,
-        requestId: context.requestId,
-        ipHash: context.ipHash,
-        surface: 'pharmacy',
-        details: { account: 'pharmsmart-sso', via: 'email', ...keys },
-      });
-      return { status: 'ready', customToken: await this.deps.createCustomToken(emailOwner.uid, { pharmsmartSso: true }) };
-    }
-    if (emailOwner) {
+    const reattach = emailOwner && emailOwner !== 'unlinked' && canReattachByEmail(emailOwner, claims.organisationId) ? emailOwner : null;
+    if (emailOwner && !reattach) {
       await this.refuse(claims.organisationId, 'EMAIL_IN_USE', context, keys);
       const passwordAccount = emailOwner !== 'unlinked' && !emailOwner.pharmsmartSso && emailOwner.organisationId === claims.organisationId;
       throw new HttpError(409, passwordAccount
         ? 'This email already signs in to Holistic Health Hub with a password. Sign in with your email and password, or use a different email here.'
         : 'This email already has a Holistic Health Hub sign-in. Use a different email.', 'EMAIL_IN_USE');
+    }
+
+    if (!verified) {
+      const code = newPharmsmartEmailCode();
+      const codeTicket = issuePharmsmartEmailCodeTicket({
+        organisationId: claims.organisationId,
+        pharmsmartUserKey: claims.pharmsmartUserKey,
+        email: person.email,
+        firstName: person.firstName,
+        lastName: person.lastName,
+      }, code, this.deps.setupSecret);
+      try {
+        await this.deps.sendEmailCode({ to: person.email, code, idempotencyKey: `pharmsmart-email-code:${createHash('sha256').update(codeTicket).digest('hex').slice(0, 40)}` });
+      } catch (error) {
+        console.error('[PharmSmart setup] Verification code email failed:', error instanceof Error ? error.message : error);
+        throw new HttpError(502, 'We could not send the code just now. Check the email address and try again.', 'PHARMSMART_EMAIL_CODE_UNSENT');
+      }
+      await this.deps.audit({
+        organisationId: claims.organisationId,
+        event: 'auth.pharmsmart_email_code_sent',
+        requestId: context.requestId,
+        ipHash: context.ipHash,
+        surface: 'pharmacy',
+        details: { reattach: Boolean(reattach), ...keys },
+      });
+      return { status: 'verify', codeTicket, email: person.email, pharmacyName: branch.name ?? null };
+    }
+
+    // The code matched: the email is theirs.
+    if (reattach) {
+      await this.deps.adoptAccount(reattach, claims.pharmsmartUserKey);
+      await this.deps.audit({
+        organisationId: claims.organisationId,
+        actorUid: reattach.uid,
+        actorRole: 'PHARMACY_STAFF',
+        event: 'auth.pharmsmart_account_reattached',
+        recordType: 'StaffUser',
+        recordId: reattach.uid,
+        requestId: context.requestId,
+        ipHash: context.ipHash,
+        surface: 'pharmacy',
+        details: { account: 'pharmsmart-sso', via: 'email-code', ...keys },
+      });
+      return { status: 'ready', customToken: await this.deps.createCustomToken(reattach.uid, { pharmsmartSso: true }) };
     }
 
     const displayName = pharmsmartDisplayName(person);

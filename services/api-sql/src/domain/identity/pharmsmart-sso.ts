@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 
 /**
  * What a PharmSmart SSO payload says about the pharmacy (Dec 2026 payload). Missing or
@@ -225,6 +225,73 @@ export function readPharmsmartSetupTicket(ticket: string, secret: string, now = 
     return {
       organisationId: parsed.organisationId,
       pharmsmartUserKey: parsed.pharmsmartUserKey,
+      exp: parsed.exp,
+    };
+  } catch {
+    return null;
+  }
+}
+
+const EMAIL_CODE_MS = 10 * 60 * 1000;
+
+/** What a person typed at setup, held in a signed ticket until they enter the emailed code. */
+export type PharmsmartEmailCodeClaims = {
+  organisationId: string;
+  pharmsmartUserKey: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  exp: number;
+};
+
+/** A 6-digit code, zero-padded. */
+export function newPharmsmartEmailCode(): string {
+  return String(randomInt(0, 1_000_000)).padStart(6, '0');
+}
+
+function emailCodeSignature(secret: string, body: string, code: string) {
+  // Separate from the setup ticket's signature, so one can never be read as the other.
+  return createHmac('sha256', secret).update(`pharmsmart-email-code.${body}.${code}`).digest('base64url');
+}
+
+/**
+ * The code is never stored: it is mixed into the ticket's signature, so only the ticket and
+ * the right code together verify. The ticket holds the typed name and email, not the code.
+ */
+export function issuePharmsmartEmailCodeTicket(
+  claims: Omit<PharmsmartEmailCodeClaims, 'exp'>,
+  code: string,
+  secret: string,
+  now = Date.now(),
+) {
+  const payload: PharmsmartEmailCodeClaims = { ...claims, exp: now + EMAIL_CODE_MS };
+  const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  return `${body}.${emailCodeSignature(secret, body, code)}`;
+}
+
+export function readPharmsmartEmailCodeTicket(
+  ticket: string,
+  code: string,
+  secret: string,
+  now = Date.now(),
+): PharmsmartEmailCodeClaims | null {
+  const typed = code.replace(/\s+/g, '');
+  if (!/^\d{6}$/.test(typed)) return null;
+  const [body, signature, extra] = ticket.split('.');
+  if (!body || !signature || extra) return null;
+  const left = Buffer.from(signature);
+  const right = Buffer.from(emailCodeSignature(secret, body, typed));
+  if (left.length !== right.length || !timingSafeEqual(left, right)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as Partial<PharmsmartEmailCodeClaims>;
+    if (!parsed.organisationId || !parsed.pharmsmartUserKey || !parsed.email || !parsed.firstName || !parsed.lastName) return null;
+    if (typeof parsed.exp !== 'number' || parsed.exp < now) return null;
+    return {
+      organisationId: parsed.organisationId,
+      pharmsmartUserKey: parsed.pharmsmartUserKey,
+      email: parsed.email,
+      firstName: parsed.firstName,
+      lastName: parsed.lastName,
       exp: parsed.exp,
     };
   } catch {

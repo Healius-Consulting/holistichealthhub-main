@@ -42,6 +42,7 @@ Operational pharmacy emails go to the pharmacy email, or the superintendent when
 
 - `pharmacy_staff_invite` (staff.invited): Sent when an HHH admin invites pharmacy staff or a platform admin. Reply-To: `IT@holistichealthhub.live`.
 - `pharmacy_password_reset` (staff.password_reset): Sent from the staff login form, or when an HHH admin queues a reset. Reply-To: `IT@holistichealthhub.live`.
+- `pharmacy_sso_email_code` (staff.pharmsmart_email_code): Sent when someone signs in through PharmSmart for the first time and enters their email. It holds a 6-digit code they type on the sign-in page to prove the address is theirs. The code expires after 10 minutes and is never stored. Reply-To: `IT@holistichealthhub.live`.
 - `pharmacy_2fa_enabled` (staff.2fa_enabled): Sent after a staff member enrols an authenticator app. Reply-To: `IT@holistichealthhub.live`.
 - `pharmacy_2fa_disabled` (staff.2fa_disabled): Sent after an HHH admin removes the authenticator app. Reply-To: `IT@holistichealthhub.live`.
 

@@ -69,38 +69,76 @@ export function ConfigurationRequired() {
 }
 
 function PharmsmartSetupForm() {
-  const { state, completePharmsmartSetup, clearPharmsmartSetup } = useAuth();
+  const { state, completePharmsmartSetup, confirmPharmsmartEmailCode, changePharmsmartEmail, clearPharmsmartSetup } = useAuth();
   const setup = state.pharmsmartSetup;
-  const [email, setEmail] = useState('');
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
+  const [email, setEmail] = useState(setup?.person?.email ?? '');
+  const [firstName, setFirstName] = useState(setup?.person?.firstName ?? '');
+  const [lastName, setLastName] = useState(setup?.person?.lastName ?? '');
+  const [code, setCode] = useState('');
   const [saving, setSaving] = useState(false);
   if (!setup) return null;
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const run = async (work: () => Promise<void>) => {
     setSaving(true);
-    try {
-      await completePharmsmartSetup({ email: email.trim(), firstName: firstName.trim(), lastName: lastName.trim() });
-    } finally {
-      setSaving(false);
-    }
+    try { await work(); } finally { setSaving(false); }
   };
-
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void run(() => completePharmsmartSetup({ email: email.trim(), firstName: firstName.trim(), lastName: lastName.trim() }));
+  };
   const opening = saving || state.phase === 'loading';
+
+  if (setup.codeTicket) {
+    const sentTo = setup.person?.email ?? email;
+    const confirm = (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      void run(() => confirmPharmsmartEmailCode(code));
+    };
+    const resend = () => {
+      setCode('');
+      const person = setup.person;
+      if (person) void run(() => completePharmsmartSetup(person));
+    };
+    return (
+      <AuthShell>
+        <form className="card staff-login-card" onSubmit={confirm}>
+          <div className="staff-login-heading"><div className="resource-icon"><Mail size={20} aria-hidden="true" /></div><div><p className="staff-login-kicker">PharmSmart Sign-In</p><h2>Check Your Email</h2></div></div>
+          <p className="staff-login-note">We sent a 6-digit code to <strong>{sentTo}</strong>. Enter it here to confirm it's your email. It expires in 10 minutes.</p>
+          <label className="staff-login-field">Verification code<div className="staff-login-input"><input
+            value={code}
+            onChange={event => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="[0-9]{6}"
+            maxLength={6}
+            required
+            autoFocus
+            aria-describedby="pharmsmart-code-hint"
+            placeholder="123456"
+          /></div></label>
+          <p className="staff-login-note" id="pharmsmart-code-hint">Not there? Check your junk folder, or send a new code.</p>
+          {state.error && <div className="banner banner-red" role="alert"><AlertCircle size={15} /> {state.error}</div>}
+          <button className="btn btn-primary staff-login-submit" type="submit" disabled={opening || code.length !== 6}>{opening ? <LoaderCircle size={16} /> : <LogIn size={16} />} {opening ? 'Checking…' : 'Confirm and Continue'}</button>
+          <button className="btn btn-sm auth-link-button" type="button" onClick={resend} disabled={opening}>Send a New Code</button>
+          <button className="btn btn-sm auth-link-button" type="button" onClick={changePharmsmartEmail} disabled={opening}>Use a Different Email</button>
+        </form>
+      </AuthShell>
+    );
+  }
+
   return (
     <AuthShell>
       <form className="card staff-login-card" onSubmit={submit}>
         <div className="staff-login-heading"><div className="resource-icon"><LockKeyhole size={20} aria-hidden="true" /></div><div><p className="staff-login-kicker">PharmSmart Sign-In</p><h2>Add Your Name and Email</h2></div></div>
         <p className="staff-login-note">
-          First time opening Holistic Health Hub from PharmSmart{setup.pharmacyName ? <> for <strong>{setup.pharmacyName}</strong></> : null}. Add your name and email once. Next time PharmSmart opens it straight away.
+          First time opening Holistic Health Hub from PharmSmart{setup.pharmacyName ? <> for <strong>{setup.pharmacyName}</strong></> : null}. Add your name and email once. We'll email you a code to confirm it. Next time PharmSmart opens it straight away.
         </p>
         <label className="staff-login-field">First name<div className="staff-login-input"><input value={firstName} onChange={event => setFirstName(event.target.value)} autoComplete="given-name" maxLength={80} required /></div></label>
         <label className="staff-login-field">Last name<div className="staff-login-input"><input value={lastName} onChange={event => setLastName(event.target.value)} autoComplete="family-name" maxLength={80} required /></div></label>
         <label className="staff-login-field">Your email<div className="staff-login-input"><Mail size={16} /><input type="email" value={email} onChange={event => setEmail(event.target.value)} autoComplete="email" required placeholder="name@pharmacy.co.uk" /></div></label>
-        <p className="staff-login-note">Use your own email, not the pharmacy inbox. Pharmacy messages still go to the pharmacy inbox.</p>
+        <p className="staff-login-note">Use your own email, not the pharmacy inbox. If you already use Holistic Health Hub through PharmSmart, use the same email and your account carries on as before.</p>
         {state.error && <div className="banner banner-red" role="alert"><AlertCircle size={15} /> {state.error}</div>}
-        <button className="btn btn-primary staff-login-submit" type="submit" disabled={opening}>{opening ? <LoaderCircle size={16} /> : <LogIn size={16} />} {opening ? 'Opening…' : 'Continue'}</button>
+        <button className="btn btn-primary staff-login-submit" type="submit" disabled={opening}>{opening ? <LoaderCircle size={16} /> : <LogIn size={16} />} {opening ? 'Sending…' : 'Send Code'}</button>
         <button className="btn btn-sm auth-link-button" type="button" onClick={clearPharmsmartSetup}>Use Email and Password Instead</button>
       </form>
     </AuthShell>

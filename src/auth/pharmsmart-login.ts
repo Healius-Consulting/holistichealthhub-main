@@ -98,7 +98,7 @@ export function pharmsmartRedeemNext(result: PharmsmartLoginResult):
       },
     };
   }
-  if (result.status === 'setup') return { action: 'setup' };
+  if (result.status === 'setup' || result.status === 'verify') return { action: 'setup' };
   return { action: 'session', customToken: result.customToken };
 }
 

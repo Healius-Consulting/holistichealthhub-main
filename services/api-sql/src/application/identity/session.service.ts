@@ -46,26 +46,6 @@ export async function assertPharmacyOpenForSession(
   }
 }
 
-/**
- * Password sign-in needs a verified email and a TOTP second factor. A PharmSmart sign-in
- * needs neither: PharmSmart signed the person in with its own second factor, and HHH knows
- * them by PharmSmart's person key. Their email is typed once at setup as a contact address,
- * so it is not verified, and it is never a way in (keyed logins have no password or reset).
- */
-export function assertSignInFactors(
-  decoded: { email_verified?: boolean; firebase?: unknown },
-  pharmsmartSso: boolean,
-): void {
-  if (pharmsmartSso) return;
-  if (!decoded.email_verified) {
-    throw new HttpError(403, 'Verify your email before using the staff portal.', 'EMAIL_NOT_VERIFIED');
-  }
-  const secondFactor = (decoded.firebase as Record<string, unknown> | undefined)?.sign_in_second_factor;
-  if (secondFactor !== 'totp') {
-    throw new HttpError(403, 'A TOTP second-factor sign-in is required.', 'MFA_TOTP_REQUIRED');
-  }
-}
-
 export class SessionService {
   constructor(
     private readonly identityRepo = new SqlIdentityRepository(),
@@ -88,9 +68,18 @@ export class SessionService {
       throw new HttpError(401, 'Sign in again before starting a staff session.', 'RECENT_LOGIN_REQUIRED');
     }
 
-    // 3. Sign-in factors (see assertSignInFactors).
+    // 3. Validate email verification. Password sign-in still requires TOTP.
+    // A PharmSmart redemption does not: PharmSmart already completed its own second factor.
     const pharmsmartSso = isPharmsmartSsoSignIn(decoded);
-    assertSignInFactors(decoded, pharmsmartSso);
+    if (!decoded.email_verified) {
+      throw new HttpError(403, 'Verify your email before using the staff portal.', 'EMAIL_NOT_VERIFIED');
+    }
+    if (!pharmsmartSso) {
+      const secondFactor = (decoded.firebase as Record<string, unknown> | undefined)?.sign_in_second_factor;
+      if (secondFactor !== 'totp') {
+        throw new HttpError(403, 'A TOTP second-factor sign-in is required.', 'MFA_TOTP_REQUIRED');
+      }
+    }
 
     // 4. Resolve surface & role. A PharmSmart session always uses the SQL
     // pharmacy account, never a role claim that could reach administration.
