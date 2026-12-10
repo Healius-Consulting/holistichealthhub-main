@@ -50,8 +50,9 @@ const organisation: OrganisationRecord = {
   archivedAt: null,
 };
 
-function createRepos(current: OrganisationRecord | null = organisation) {
+function createRepos(current: OrganisationRecord | null = organisation, others: Array<Pick<OrganisationRecord, 'id' | 'name' | 'tradingName' | 'gphcNumber'>> = []) {
   let stored = current;
+  const gphcMoves: Array<{ organisationId: string; from: string; to: string }> = [];
   const profileUpdates: unknown[] = [];
   const brandUpdates: unknown[] = [];
   const statusUpdates: unknown[] = [];
@@ -62,6 +63,7 @@ function createRepos(current: OrganisationRecord | null = organisation) {
   const odsUpdates: Array<string | null> = [];
 
   return {
+    gphcMoves,
     odsUpdates,
     profileUpdates,
     brandUpdates,
@@ -73,6 +75,9 @@ function createRepos(current: OrganisationRecord | null = organisation) {
     organisationRepo: {
       async findOrganisationById() {
         return stored;
+      },
+      async listOrganisations() {
+        return [...(stored ? [stored] : []), ...others] as OrganisationRecord[];
       },
       async updateOrganisationProfile(_id: string, input: Partial<OrganisationRecord> & { superintendentName?: string }) {
         if (!stored) return;
@@ -119,6 +124,12 @@ function createRepos(current: OrganisationRecord | null = organisation) {
       },
     },
     normaliseHostname: (value: string) => value.toLowerCase(),
+    onboardingRequests: {
+      async moveGphc(input: { organisationId: string; from: string; to: string }) {
+        gphcMoves.push(input);
+        return 1;
+      },
+    },
   };
 }
 
@@ -194,6 +205,30 @@ describe('resolveOrganisationStatusChange', () => {
 });
 
 describe('updateAdminOrganisationDetails', () => {
+  it('corrects the GPhC on the branch and its onboarding request together', async () => {
+    const deps = createRepos();
+    const result = await updateAdminOrganisationDetails(organisation.id, { gphcNumber: ' 1033340 ' }, deps);
+    assert.equal(result.organisation.gphcNumber, '1033340');
+    assert.equal(result.requestsMoved, 1);
+    assert.deepEqual(deps.gphcMoves, [{ organisationId: organisation.id, from: organisation.gphcNumber, to: '1033340' }]);
+  });
+
+  it('leaves the onboarding request alone when the GPhC is resubmitted unchanged', async () => {
+    const deps = createRepos();
+    const result = await updateAdminOrganisationDetails(organisation.id, { gphcNumber: ` ${organisation.gphcNumber} `, name: 'Renamed Pharmacy Ltd' }, deps);
+    assert.equal(result.requestsMoved, 0);
+    assert.deepEqual(deps.gphcMoves, []);
+  });
+
+  it('refuses a GPhC another branch already has, naming it, and changes nothing', async () => {
+    const deps = createRepos(organisation, [{ id: 'other-branch', name: 'Lansdales Pharma Limited', tradingName: 'Lansdales', gphcNumber: '1033340' }]);
+    await assert.rejects(
+      () => updateAdminOrganisationDetails(organisation.id, { gphcNumber: '1033 340', name: 'Renamed Pharmacy Ltd' }, deps),
+      (error: unknown) => error instanceof HttpError && error.statusCode === 409 && error.code === 'GPHC_ALREADY_ON_PLATFORM' && /Lansdales/.test(error.message),
+    );
+    assert.deepEqual([deps.profileUpdates, deps.gphcMoves], [[], []]);
+  });
+
   it('updates profile, brand and domains and returns the organisation', async () => {
     const deps = createRepos();
     const result = await updateAdminOrganisationDetails(organisation.id, {
