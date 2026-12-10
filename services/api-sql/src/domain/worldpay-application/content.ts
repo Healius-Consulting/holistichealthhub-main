@@ -78,7 +78,7 @@ export const WORLDPAY_CONTENT_DEFAULTS: WorldpayContent = {
       'Please find attached a card processing application for [legal name], trading as [trading name], a GPhC-registered pharmacy and Holistic Health Hub partner.',
       '- Product: ecommerce with payment links (API credentials required for the Holistic Health Hub platform)\n- GPhC premises number: [GPhC number]\n- Contact at the pharmacy: [contact name], [position], [phone], [contact email]',
       '[If own website]Website: [URL][/If]',
-      '[If no website]This pharmacy does not have a website of its own. It takes card payments only by Worldpay payment link issued from the Holistic Health Hub platform, so the website given is https://www.holistichealthhub.live/. The attached Holistic Health Hub — service information for Worldpay sets out the transaction and money flows, the consumer journey, the terms and conditions, who provides which service, and the KYC/CDD checks on patients.[/If]',
+      '[If no website]This pharmacy does not have a website of its own. It takes card payments only by Worldpay payment link issued from the Holistic Health Hub platform, so the website given is https://holistichealthhub.live/. The attached Holistic Health Hub — service information for Worldpay sets out the transaction and money flows, the consumer journey, the terms and conditions, who provides which service, and the KYC/CDD checks on patients.[/If]',
       'Please send any questions on the application to the contact above.',
       'Holistic Health Hub',
     ].join('\n\n'),
