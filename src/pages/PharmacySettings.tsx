@@ -61,11 +61,16 @@ const SETTINGS_SECTIONS = [
 export type SettingsSection = typeof SETTINGS_SECTIONS[number]['id'];
 
 /** The element that actually scrolls this page (the workspace main area, not the window). */
+/**
+ * The element the page scrolls in. Found by its overflow alone: when Settings first opens its
+ * cards are still loading, so the page may not overflow yet, and the window was picked instead.
+ * The bar then pinned 32px low with cards showing above it, and the section highlight stalled.
+ */
 function scrollParentOf(element: HTMLElement | null): HTMLElement {
   let node = element?.parentElement ?? null;
   while (node && node !== document.body) {
     const { overflowY } = getComputedStyle(node);
-    if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight) return node;
+    if (overflowY === 'auto' || overflowY === 'scroll') return node;
     node = node.parentElement;
   }
   return document.scrollingElement as HTMLElement;
@@ -238,6 +243,7 @@ export default function PharmacySettings({ initialSection }: { initialSection?: 
     let frame = 0;
     const update = () => {
       frame = 0;
+      pin();
       const line = (navRef.current?.getBoundingClientRect().bottom ?? 0) + 40;
       let current: SettingsSection = 'organisation';
       for (const section of SETTINGS_SECTIONS) {
