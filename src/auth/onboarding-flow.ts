@@ -2,8 +2,8 @@ import type { PharmsmartTermsRequest, PharmsmartWelcome } from './types';
 
 /**
  * The sign-up runs Curaleaf form, then Partner Terms (only while HHH has them switched
- * on), then Worldpay (which can be skipped). Each step opens the next; Worldpay stays
- * shut until the steps before it are done.
+ * on). The Curaleaf form leads into the Terms. Worldpay is optional: it unlocks once those
+ * are done, but never opens by itself, and set-up is finished without it.
  */
 export type OnboardingSetupState = {
   /** The request the Curaleaf form created, once it has been sent. */
@@ -23,7 +23,7 @@ export function initialSetupState(welcome: Pick<PharmsmartWelcome, 'onboardingRe
   return { termsRequest: null, termsAccepted: false, termsRequired, worldpay: 'locked' };
 }
 
-/** The Curaleaf form went in. Without a Terms step it has already gone to Curaleaf, and Worldpay opens. */
+/** The Curaleaf form went in. Without a Terms step it has already gone to Curaleaf, and Worldpay unlocks. */
 export function afterCuraleafSent(state: OnboardingSetupState, request: PharmsmartTermsRequest): OnboardingSetupState {
   return { ...state, termsRequest: request, worldpay: !state.termsRequired && state.worldpay === 'locked' ? 'open' : state.worldpay };
 }
@@ -36,9 +36,9 @@ export function worldpayUnlocked(state: OnboardingSetupState) {
   return Boolean(state.termsRequest) && (state.termsAccepted || !state.termsRequired);
 }
 
-/** Done once the Curaleaf form (and the Terms, when asked for) are in and Worldpay is either sent or skipped. */
+/** Done once the Curaleaf form (and the Terms, when asked for) are in. Worldpay is optional and never holds it up. */
 export function setupFinished(state: OnboardingSetupState) {
-  return worldpayUnlocked(state) && (state.worldpay === 'sent' || state.worldpay === 'skipped');
+  return worldpayUnlocked(state);
 }
 
 /** The welcome states that replace the forms with a message. `terms_outstanding` resumes the forms instead. */
@@ -47,13 +47,13 @@ export function requestStateView(state: PharmsmartWelcome['onboardingRequest']):
 }
 
 /**
- * Where "Set up now" takes the visitor (FB-03): every click opens something.
- * The first step not done opens its form ("Before you start" for the Curaleaf form);
- * with every step done or skipped, it brings the set-up card into view.
+ * Where "Set up now" takes the visitor (FB-03): every click does something.
+ * The first required step not done opens its form ("Before you start" for the Curaleaf
+ * form); once those are in, it brings the set-up card into view, where the optional
+ * Worldpay form waits to be chosen. It never opens the Worldpay form itself.
  */
-export function setUpNowTarget(state: OnboardingSetupState): 'curaleaf' | 'terms' | 'worldpay' | 'card' {
+export function setUpNowTarget(state: OnboardingSetupState): 'curaleaf' | 'terms' | 'card' {
   if (!state.termsRequest) return 'curaleaf';
   if (state.termsRequired && !state.termsAccepted) return 'terms';
-  if (state.worldpay !== 'sent' && state.worldpay !== 'skipped') return 'worldpay';
   return 'card';
 }

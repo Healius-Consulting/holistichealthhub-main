@@ -36,22 +36,30 @@ test('the demo list mirrors the server\'s fixed list, in order, with the same ow
   const block = server.slice(server.indexOf('export const GO_LIVE_CHECKLIST'), server.indexOf('] as const satisfies'));
   const serverItems = [...block.matchAll(/key: '([a-z_]+)',\s*section: '(\w+)',[\s\S]*?label: '([^']+)',[\s\S]*?owners: \[([^\]]*)\],\s*kind: '(\w+)'/g)]
     .map(match => ({ key: match[1], section: match[2], label: match[3], owners: match[4]!.replace(/'/g, '').split(/,\s*/).join('/'), kind: match[5] }));
-  assert.equal(serverItems.length, 12);
+  assert.equal(serverItems.length, 11);
   assert.deepEqual(
     DEMO_CHECKLIST_ITEMS.map(item => ({ key: item.key, section: item.section, label: item.label, owners: item.owners.join('/'), kind: item.kind })),
     serverItems,
   );
 });
 
-test('the demo checklist starts live with Terms accepted, Worldpay not started and nothing self-ticked', () => {
+test('the demo list mirrors the server\'s groups and buttons too', () => {
+  const server = readFileSync(new URL('../services/api-sql/src/domain/organisation/go-live-checklist.ts', import.meta.url), 'utf8');
+  const block = server.slice(server.indexOf('export const GO_LIVE_CHECKLIST'), server.indexOf('] as const satisfies'));
+  const serverItems = [...block.matchAll(/key: '([a-z_]+)',\s*section: '\w+',\s*group: '(\w+)',[\s\S]*?link: (null|'\w+'),/g)]
+    .map(match => [match[1], match[2], match[3] === 'null' ? null : match[3]!.replace(/'/g, '')]);
+  assert.deepEqual(DEMO_CHECKLIST_ITEMS.map(item => [item.key, item.group, item.link]), serverItems);
+});
+
+test('the demo checklist starts live, with the demo explored, Worldpay not started and nothing self-ticked', () => {
   const view = demoChecklist(organisationId);
   const done = Object.fromEntries(view.items.map(item => [item.key, item.done]));
   assert.equal(done.platform_live, true);
-  assert.equal(done.partner_terms_accepted, true);
-  assert.equal(done.worldpay_setup, false);
-  assert.equal(done.worldpay_credentials_validated, undefined);
+  assert.equal(done.demo_explored, true);
+  assert.equal(done.worldpay_payments, false);
+  assert.equal(done.partner_terms_accepted, undefined);
   assert.equal(view.items.filter(item => item.kind === 'self' && item.done).length, 0);
-  assert.deepEqual(view.sections.map(section => [section.section, section.percent]), [['required', 50], ['optional', 0]]);
+  assert.deepEqual(view.sections.map(section => [section.section, section.percent]), [['required', 33], ['optional', 13]]);
 });
 
 test('demo ticks go to the local demo store, survive a reload and clear with the demo', () => {
@@ -66,8 +74,8 @@ test('demo ticks go to the local demo store, survive a reload and clear with the
   assert.equal(demoChecklist(organisationId).items.find(item => item.key === 'formulary_uploaded')!.done, false);
 });
 
-test('auto and link items cannot be ticked in demo either', () => {
-  for (const key of ['platform_live', 'partner_terms_accepted', 'worldpay_setup', 'made_up']) {
+test('auto items cannot be ticked in demo either', () => {
+  for (const key of ['platform_live', 'demo_explored', 'worldpay_payments', 'made_up']) {
     assert.throws(() => setDemoChecklistItem(organisationId, key, true));
   }
 });
@@ -100,6 +108,34 @@ test('the API client guard also refuses a checklist tick while demo is on', () =
   }
 });
 
+test('the record that the demo was opened gets through the guard, and nothing that only starts like it', () => {
+  setDemoNetworkGuard(true);
+  try {
+    assert.doesNotThrow(() => assertNotDemoWrite('POST', '/v1/portal/go-live-checklist/demo-opened'));
+    assert.throws(() => assertNotDemoWrite('POST', '/v1/portal/go-live-checklist/demo-opened/x'), DemoModeWriteError);
+    assert.throws(() => assertNotDemoWrite('POST', '/v1/portal/go-live-checklist/items/demo_explored'), DemoModeWriteError);
+  } finally {
+    setDemoNetworkGuard(false);
+  }
+});
+
+test('opening demo mode, from anywhere, records it before demo starts', () => {
+  const hook = readFileSync(new URL('../src/components/useDemoMode.ts', import.meta.url), 'utf8');
+  const turnOn = hook.slice(hook.indexOf('const turnOn'), hook.indexOf('const returnToLive'));
+  assert.ok(turnOn.indexOf('recordDemoOpened()') > 0);
+  assert.ok(turnOn.indexOf('recordDemoOpened()') < turnOn.indexOf('enterDemo('));
+});
+
+test('the login prompt waits for go-live, and never comes back for Worldpay', () => {
+  const item = (key: string, done: boolean) => ({ key, done });
+  const due = (live: boolean, requiredComplete: boolean) => goLivePromptDue({ items: [item('platform_live', live), item('sops_approved', requiredComplete)], requiredComplete });
+  assert.equal(due(false, false), false, 'not before go-live: that waits on HHH and Curaleaf');
+  assert.equal(due(true, false), true);
+  assert.equal(due(true, true), false);
+  const prompt = readFileSync(new URL('../src/components/GoLiveChecklist.tsx', import.meta.url), 'utf8');
+  assert.match(prompt, /goLivePromptDue\(checklist\)/);
+});
+
 test('Return to live, Reset demo and entering demo clear the demo checklist', () => {
   const source = readFileSync(new URL('../src/training/demoMode.ts', import.meta.url), 'utf8');
   for (const name of ['enterDemo', 'resetDemo', 'leaveDemo']) {
@@ -109,7 +145,7 @@ test('Return to live, Reset demo and entering demo clear the demo checklist', ()
   }
 });
 
-import { checklistDetailSegments, checklistDetailText, parseChecklistTarget } from '../src/shared/goLiveChecklist.ts';
+import { checklistDetailSegments, checklistDetailText, checklistGroupOf, goLivePromptDue, parseChecklistTarget } from '../src/shared/goLiveChecklist.ts';
 import { GO_LIVE_CHECKLIST as SERVER_ITEMS } from '../services/api-sql/src/domain/organisation/go-live-checklist.ts';
 import { settingsHref, settingsTargetFromSearch } from '../src/routing/settingsLink.ts';
 
@@ -139,4 +175,11 @@ test('Settings links round-trip through the address bar', () => {
   assert.deepEqual(settingsTargetFromSearch(href.slice(href.indexOf('?'))), { section: 'assets', focus: 'content-pack-group-0.1' });
   assert.equal(settingsTargetFromSearch('?section=admin'), null);
   assert.deepEqual(settingsTargetFromSearch('?section=organisation&focus=<script>'), { section: 'organisation', focus: null });
+});
+
+test('every item lands under a heading, even from an API older than the one list', () => {
+  assert.equal(checklistGroupOf({ group: 'get_to_know', section: 'optional' }), 'get_to_know');
+  assert.equal(checklistGroupOf({ group: null as never, section: 'optional' }), 'extras');
+  assert.equal(checklistGroupOf({ group: 'platform_live', section: 'required' }), 'platform_live');
+  assert.equal(checklistGroupOf({ group: 'made_up' as never, section: 'required' }), 'service_live');
 });

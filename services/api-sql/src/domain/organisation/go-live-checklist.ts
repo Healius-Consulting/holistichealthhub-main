@@ -1,69 +1,55 @@
 import { nameBasedUuid, sameUuid, uuidKey } from '../common/uuid.js';
 
 /**
- * The go-live checklist (brief 2.5, list fixed by Shay on 18 Nov 2026).
+ * The go-live checklist (brief 2.5). One list, on the pharmacy's Onboarding page; it
+ * replaced the separate Onboarding queue on 11 Dec 2026.
  *
- * Two sections, Required first, then Optional. Each item has an owner and a status.
+ * Four groups: Your account (HHH and Curaleaf), Before you take patients (the
+ * pharmacy's self-declared Required items), Get to know the platform, and Optional.
  * Nothing on the platform is gated by it: Live is decided only by the Curaleaf
- * connection (2.1). Three items tick themselves from what the platform already
- * knows; everything else is a self-declaration the pharmacy ticks.
+ * connection (2.1). Worldpay is optional at every stage and never becomes Required.
  *
  * The list is fixed here in code. To add an item, add it to GO_LIVE_CHECKLIST.
  */
 
 export type ChecklistSection = 'required' | 'optional';
+/** Required: platform_live (Your account), service_live (Before you take patients). Optional: get_to_know, extras. */
+export type ChecklistGroup = 'platform_live' | 'service_live' | 'get_to_know' | 'extras';
 export type ChecklistOwner = 'Pharmacy' | 'HHH' | 'Curaleaf';
-/** auto: ticks itself. self: the pharmacy ticks it. link: done by completing the linked form. */
-export type ChecklistItemKind = 'auto' | 'self' | 'link';
-/** Worldpay items swap over once the pharmacy has started with Worldpay. */
-type ChecklistVisibility = 'always' | 'worldpay_started' | 'worldpay_not_started' | 'terms_required';
+/** auto: ticks itself from what the platform knows. self: the pharmacy ticks it. */
+export type ChecklistItemKind = 'auto' | 'self';
+/** A button on the item: the Worldpay form, or switching to the demo account. */
+export type ChecklistLink = 'worldpay_form' | 'demo' | null;
 
 export interface ChecklistItemDefinition {
   key: string;
   section: ChecklistSection;
-  /** Required has two groups: platform live, then service live (self-declared). */
-  group: 'platform_live' | 'service_live' | null;
+  group: ChecklistGroup;
   label: string;
   detail: string | null;
   owners: ChecklistOwner[];
   kind: ChecklistItemKind;
-  visibility: ChecklistVisibility;
-  link: 'worldpay_form' | null;
+  link: ChecklistLink;
 }
+
+/** The record of the first time anyone at the branch opened the demo account (a stored tick). */
+export const DEMO_EXPLORED_KEY = 'demo_explored';
+
+/**
+ * The Worldpay item's helper line once the pharmacy has started: it sent the form, or
+ * said it already takes online payments with Worldpay.
+ */
+export const WORLDPAY_STARTED_DETAIL = 'If you sent the form, our team passes it to Worldpay, who contact you. Once your Worldpay account is open, connect it using the guide in [Pack 0, Onboarding, in Settings > Assets](pack:0.1). This ticks itself once connected.';
 
 export const GO_LIVE_CHECKLIST = [
   {
     key: 'platform_live',
     section: 'required',
     group: 'platform_live',
-    label: 'Curaleaf PHAR code and API key entered, platform live',
-    detail: 'Ticks itself when HHH enters the live Curaleaf credentials.',
+    label: 'Curaleaf account open and platform live',
+    detail: 'Curaleaf Laboratories open your account, then HHH enters your PHAR code and API key. This ticks itself.',
     owners: ['HHH', 'Curaleaf'],
     kind: 'auto',
-    visibility: 'always',
-    link: null,
-  },
-  {
-    key: 'partner_terms_accepted',
-    section: 'required',
-    group: 'platform_live',
-    label: 'Partner Terms accepted',
-    detail: 'Ticks itself once the current Partner Terms are signed.',
-    owners: ['Pharmacy'],
-    kind: 'auto',
-    // Hidden, and out of the percentage, while HHH has the Partner Terms switched off.
-    visibility: 'terms_required',
-    link: null,
-  },
-  {
-    key: 'worldpay_credentials_validated',
-    section: 'required',
-    group: 'platform_live',
-    label: 'Worldpay credentials validated',
-    detail: 'To connect your Worldpay account, see the guide in [Pack 0, Onboarding, in Settings > Assets](pack:0.1).',
-    owners: ['Pharmacy'],
-    kind: 'auto',
-    visibility: 'worldpay_started',
     link: null,
   },
   {
@@ -74,7 +60,6 @@ export const GO_LIVE_CHECKLIST = [
     detail: 'Find the SOPs in [Pack A, Compliance, in Settings > Assets](pack:A.1).',
     owners: ['Pharmacy'],
     kind: 'self',
-    visibility: 'always',
     link: null,
   },
   {
@@ -85,84 +70,86 @@ export const GO_LIVE_CHECKLIST = [
     detail: 'Find the Formulary in [Pack 0, Onboarding, in Settings > Assets](pack:0.2).',
     owners: ['Pharmacy'],
     kind: 'self',
-    visibility: 'always',
     link: null,
   },
   {
-    key: 'worldpay_setup',
+    key: 'demo_explored',
     section: 'optional',
-    group: null,
-    label: 'Set up card payments with Worldpay',
-    detail: 'Send the Worldpay form. Once it is sent, this moves to Required as "Worldpay credentials validated".',
+    group: 'get_to_know',
+    label: 'Explore the demo account',
+    detail: 'Try every screen on example patients and orders. Nothing you do there is real or sent anywhere. This ticks itself the first time anyone at your pharmacy opens it, and you can go back whenever you like. Want a walk-through? [Book a call with our team](training)',
     owners: ['Pharmacy'],
-    kind: 'link',
-    visibility: 'worldpay_not_started',
-    link: 'worldpay_form',
+    kind: 'auto',
+    link: 'demo',
   },
   {
     key: 'staff_training',
     section: 'optional',
-    group: null,
+    group: 'get_to_know',
     label: 'Staff training completed',
     detail: 'HHH session attended or materials read. [Book a training session](training)',
     owners: ['Pharmacy'],
     kind: 'self',
-    visibility: 'always',
     link: null,
   },
   {
-    key: 'patientsmart_campaign',
+    key: 'worldpay_payments',
     section: 'optional',
-    group: null,
-    label: 'PatientSmart campaign set up',
-    detail: 'Log in to PatientSmart from your Pharmsmart dashboard and set up your Holistic Health Hub campaign to tell your patients about the service.',
+    group: 'extras',
+    label: 'Card payments with Worldpay (optional)',
+    detail: 'Lets patients pay by card through a secure link. Without it, patients pay in the pharmacy. Send the form now, later or not at all: nothing else waits on it. Already sent us a Worldpay form by email? You don\'t need to do it again.',
     owners: ['Pharmacy'],
-    kind: 'self',
-    visibility: 'always',
-    link: null,
-  },
-  {
-    key: 'website_updated',
-    section: 'optional',
-    group: null,
-    label: 'Website updated with the HHH kit',
-    detail: 'Download the Website kit from [Pack C, Marketing, in Settings > Assets](pack:C.1) and send it to your web developer.',
-    owners: ['Pharmacy'],
-    kind: 'self',
-    visibility: 'always',
-    link: null,
-  },
-  {
-    key: 'posters_leaflets',
-    section: 'optional',
-    group: null,
-    label: 'Posters/leaflets created and printed',
-    detail: 'Add your logo in [Settings > Organisation](settings:organisation#settings-card-logo), then download Counter print from [Pack C, Marketing](pack:C.2), and send the print-ready PDFs to your printer.',
-    owners: ['Pharmacy'],
-    kind: 'self',
-    visibility: 'always',
-    link: null,
+    kind: 'auto',
+    link: 'worldpay_form',
   },
   {
     key: 'branding_details',
     section: 'optional',
-    group: null,
+    group: 'extras',
     label: 'Details, colour scheme and logo added',
     detail: 'Check your pharmacy and contact details, brand colour, website and logo in [Settings > Organisation](settings:organisation).',
     owners: ['Pharmacy'],
     kind: 'self',
-    visibility: 'always',
     link: null,
   },
   {
     key: 'delivery_enabled',
     section: 'optional',
-    group: null,
-    label: 'Delivery enabled, if offering it',
-    detail: 'Turn on Offer Pharmacy Delivery in [Settings > Organisation > Pharmacy](settings:organisation#settings-card-pharmacy). Leave this unticked if you offer collection only.',
+    group: 'extras',
+    label: 'Delivery switched on, or collection only',
+    detail: 'Offering delivery? Turn on Offer Pharmacy Delivery in [Settings > Organisation > Pharmacy](settings:organisation#settings-card-pharmacy). Collection only? Just tick this.',
     owners: ['Pharmacy'],
     kind: 'self',
-    visibility: 'always',
+    link: null,
+  },
+  {
+    key: 'website_updated',
+    section: 'optional',
+    group: 'extras',
+    label: 'Website updated with the HHH kit',
+    detail: 'Download the Website kit from [Pack C, Marketing, in Settings > Assets](pack:C.1) and send it to your web developer.',
+    owners: ['Pharmacy'],
+    kind: 'self',
+    link: null,
+  },
+  {
+    key: 'posters_leaflets',
+    section: 'optional',
+    group: 'extras',
+    label: 'Posters/leaflets created and printed',
+    detail: 'Add your logo in [Settings > Organisation](settings:organisation#settings-card-logo), then download Counter print from [Pack C, Marketing](pack:C.2), and send the print-ready PDFs to your printer.',
+    owners: ['Pharmacy'],
+    kind: 'self',
+    link: null,
+  },
+  {
+    key: 'patientsmart_campaign',
+    section: 'optional',
+    group: 'extras',
+    label: 'PatientSmart campaign set up',
+    detail: 'Log in to PatientSmart from your Pharmsmart dashboard and set up your Holistic Health Hub campaign to tell your patients about the service.',
+    owners: ['Pharmacy'],
+    kind: 'self',
     link: null,
   },
 ] as const satisfies readonly ChecklistItemDefinition[];
@@ -173,7 +160,6 @@ export function checklistDefinition(key: string): ChecklistItemDefinition | null
   return (GO_LIVE_CHECKLIST as readonly ChecklistItemDefinition[]).find(item => item.key === key) ?? null;
 }
 
-/** A stored tick. Only self-declared items are stored; auto items are worked out each time. */
 /**
  * The row id for a branch's checklist item, the same every time. Data Connect's upsert
  * matches on the table key (`id`), so a tick must name it: a random id would add a row
@@ -184,6 +170,10 @@ export function checklistItemId(organisationId: string, itemKey: string): string
   return nameBasedUuid('go-live-checklist', uuidKey(organisationId), itemKey);
 }
 
+/**
+ * A stored tick. Self-declared items are stored, and so is the first opening of the demo
+ * account (DEMO_EXPLORED_KEY); every other auto item is worked out each time.
+ */
 export interface ChecklistTickRecord {
   organisationId: string;
   itemKey: string;
@@ -196,11 +186,6 @@ export interface ChecklistTickRecord {
 /** What the platform already knows about the branch, for the items that tick themselves. */
 export interface ChecklistSignals {
   organisationStatus: string;
-  worldpayEnabled: boolean;
-  /** When the current Partner Terms version was signed for this branch, or null. */
-  termsAcceptedAt: string | null;
-  /** Whether the Partner Terms are switched on. Off (or omitted): the Terms item is not on the checklist. */
-  termsRequired?: boolean;
   /** When the branch last sent the Worldpay form, or null. */
   worldpayFormSubmittedAt: string | null;
   /** When live Worldpay credentials last passed validation, or null. */
@@ -210,16 +195,20 @@ export interface ChecklistSignals {
 export interface ChecklistItemView {
   key: string;
   section: ChecklistSection;
-  group: ChecklistItemDefinition['group'];
+  group: ChecklistGroup;
   label: string;
   detail: string | null;
   owners: ChecklistOwner[];
   kind: ChecklistItemKind;
-  link: ChecklistItemDefinition['link'];
+  link: ChecklistLink;
   done: boolean;
+  /** Where a not-done item stands while it waits on someone else ("Under process", "In progress"), or null. */
+  status: string | null;
+  /** When that status began, where known (when the pharmacy started with Worldpay). */
+  statusAt: string | null;
   /** When it was ticked (or, for auto items, when the platform saw it happen, where known). */
   doneAt: string | null;
-  /** Who ticked or last unticked a self-declared item. Null for auto items. */
+  /** Who ticked or last unticked a self-declared item, or first opened the demo. Null for other auto items. */
   tickedByUid: string | null;
   tickedAt: string | null;
 }
@@ -237,7 +226,7 @@ export interface GoLiveChecklistView {
   sections: ChecklistSectionSummary[];
   /** Over every item shown, both sections. Sent to ClickUp. */
   percent: number;
-  /** Every Required item is done. The login prompt stops once this is true. */
+  /** Every Required item is done. The login prompt (live branches only) stops once this is true. */
   requiredComplete: boolean;
   /** Every item shown is done. */
   complete: boolean;
@@ -261,23 +250,25 @@ export function worldpayValidatedAt(connection: {
   return connection.lastSuccessfulAt ?? connection.validatedAt ?? null;
 }
 
-/** Started with Worldpay: the form has been sent, Worldpay is switched on, or a live merchant is validated. */
-export function worldpayStarted(signals: ChecklistSignals) {
-  return Boolean(signals.worldpayFormSubmittedAt || signals.worldpayEnabled || signals.worldpayValidatedAt);
-}
+type ItemState = { done: boolean; doneAt: string | null; status: string | null; statusAt: string | null; detail: string | null };
 
-function visible(definition: ChecklistItemDefinition, signals: ChecklistSignals) {
-  if (definition.visibility === 'worldpay_started') return worldpayStarted(signals);
-  if (definition.visibility === 'worldpay_not_started') return !worldpayStarted(signals);
-  if (definition.visibility === 'terms_required') return Boolean(signals.termsRequired);
-  return true;
-}
-
-function autoState(key: string, signals: ChecklistSignals): { done: boolean; doneAt: string | null } {
-  if (key === 'platform_live') return { done: signals.organisationStatus === 'LIVE', doneAt: null };
-  if (key === 'partner_terms_accepted') return { done: Boolean(signals.termsAcceptedAt), doneAt: signals.termsAcceptedAt };
-  if (key === 'worldpay_credentials_validated') return { done: Boolean(signals.worldpayValidatedAt), doneAt: signals.worldpayValidatedAt };
-  return { done: false, doneAt: null };
+function autoState(definition: ChecklistItemDefinition, signals: ChecklistSignals, record: ChecklistTickRecord | null): ItemState {
+  const plain = { status: null, statusAt: null, detail: definition.detail };
+  if (definition.key === 'platform_live') {
+    const live = signals.organisationStatus === 'LIVE';
+    return { ...plain, done: live, doneAt: null, status: live ? null : 'Under process' };
+  }
+  if (definition.key === DEMO_EXPLORED_KEY) {
+    const opened = record?.status === 'DONE';
+    return { ...plain, done: opened, doneAt: opened ? record!.tickedAt : null };
+  }
+  if (definition.key === 'worldpay_payments') {
+    if (signals.worldpayValidatedAt) return { ...plain, done: true, doneAt: signals.worldpayValidatedAt };
+    if (signals.worldpayFormSubmittedAt) {
+      return { done: false, doneAt: null, status: 'In progress', statusAt: signals.worldpayFormSubmittedAt, detail: WORLDPAY_STARTED_DETAIL };
+    }
+  }
+  return { ...plain, done: false, doneAt: null };
 }
 
 export function percentOf(done: number, total: number) {
@@ -286,28 +277,29 @@ export function percentOf(done: number, total: number) {
 
 export function buildGoLiveChecklist(organisationId: string, signals: ChecklistSignals, ticks: ChecklistTickRecord[]): GoLiveChecklistView {
   const byKey = new Map(ticks.filter(tick => sameUuid(tick.organisationId, organisationId)).map(tick => [tick.itemKey, tick]));
-  const items: ChecklistItemView[] = (GO_LIVE_CHECKLIST as readonly ChecklistItemDefinition[])
-    .filter(definition => visible(definition, signals))
-    .map(definition => {
-      const tick = definition.kind === 'self' ? byKey.get(definition.key) ?? null : null;
-      const state = definition.kind === 'auto'
-        ? autoState(definition.key, signals)
-        : { done: tick?.status === 'DONE', doneAt: tick?.status === 'DONE' ? tick.tickedAt : null };
-      return {
-        key: definition.key,
-        section: definition.section,
-        group: definition.group,
-        label: definition.label,
-        detail: definition.detail,
-        owners: [...definition.owners],
-        kind: definition.kind,
-        link: definition.link,
-        done: state.done,
-        doneAt: state.doneAt,
-        tickedByUid: tick?.tickedByUid ?? null,
-        tickedAt: tick?.tickedAt ?? null,
-      };
-    });
+  const items: ChecklistItemView[] = (GO_LIVE_CHECKLIST as readonly ChecklistItemDefinition[]).map(definition => {
+    // Self items read their tick; the demo item reads the record of its first opening.
+    const tick = definition.kind === 'self' || definition.key === DEMO_EXPLORED_KEY ? byKey.get(definition.key) ?? null : null;
+    const state: ItemState = definition.kind === 'auto'
+      ? autoState(definition, signals, tick)
+      : { done: tick?.status === 'DONE', doneAt: tick?.status === 'DONE' ? tick.tickedAt : null, status: null, statusAt: null, detail: definition.detail };
+    return {
+      key: definition.key,
+      section: definition.section,
+      group: definition.group,
+      label: definition.label,
+      detail: state.detail,
+      owners: [...definition.owners],
+      kind: definition.kind,
+      link: definition.link,
+      done: state.done,
+      doneAt: state.doneAt,
+      status: state.done ? null : state.status,
+      statusAt: state.done ? null : state.statusAt,
+      tickedByUid: tick?.tickedByUid ?? null,
+      tickedAt: tick?.tickedAt ?? null,
+    };
+  });
   const sections = (['required', 'optional'] as const).map(section => {
     const inSection = items.filter(item => item.section === section);
     const done = inSection.filter(item => item.done).length;

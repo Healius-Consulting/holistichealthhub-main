@@ -39,30 +39,6 @@ const UPSERT_TICK_GQL = `
   }
 `;
 
-const TERMS_FOR_DOCUMENT_GQL = `
-  query PartnerTermsSignedForOrganisation($organisationId: UUID!, $documentId: UUID!) {
-    partnerTermsAcceptances(
-      where: { organisationId: { eq: $organisationId }, documentId: { eq: $documentId } }
-      orderBy: [{ acceptedAt: ASC }]
-      limit: 1
-    ) {
-      acceptedAt
-    }
-  }
-`;
-
-const TERMS_FOR_ORGANISATION_GQL = `
-  query PartnerTermsAcceptedForOrganisation($organisationId: UUID!) {
-    partnerTermsAcceptances(
-      where: { organisationId: { eq: $organisationId } }
-      orderBy: [{ acceptedAt: ASC }]
-      limit: 1
-    ) {
-      acceptedAt
-    }
-  }
-`;
-
 const WORLDPAY_FORM_FOR_GPHC_GQL = `
   query WorldpayFormSubmittedForGphc($gphcNumber: String!) {
     pharmacyWorldpaySubmissions(
@@ -98,25 +74,11 @@ export class SqlGoLiveChecklistRepository {
     });
   }
 
-  /** When this branch signed the given Terms version; without one, its first acceptance of any version. */
-  async termsAcceptedAt(organisationId: string, documentId?: string | null): Promise<string | null> {
-    const result = documentId
-      ? await dataConnect.executeGraphql<{ partnerTermsAcceptances: Array<{ acceptedAt: string }> }, { organisationId: string; documentId: string }>(
-        TERMS_FOR_DOCUMENT_GQL,
-        { variables: { organisationId: asUuid(organisationId), documentId: asUuid(documentId) } },
-      )
-      : await dataConnect.executeGraphql<{ partnerTermsAcceptances: Array<{ acceptedAt: string }> }, { organisationId: string }>(
-        TERMS_FOR_ORGANISATION_GQL,
-        { variables: { organisationId: asUuid(organisationId) } },
-      );
-    return result.data.partnerTermsAcceptances?.[0]?.acceptedAt ?? null;
-  }
-
   /**
    * When this branch started with Worldpay: the latest old-form note for this GPhC
    * (stored compact, as that form writes it), or its Worldpay application once
    * submitted, or once it said it already takes online payments with Worldpay
-   * (spec G-01). From then the checklist shows "Worldpay credentials validated".
+   * (spec G-01). From then the checklist's Worldpay item reads "In progress".
    */
   async worldpayFormSubmittedAt(compactGphc: string, organisationId?: string): Promise<string | null> {
     const [result, application] = await Promise.all([
