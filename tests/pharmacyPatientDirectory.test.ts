@@ -34,6 +34,23 @@ describe('pharmacyPatientDirectory', () => {
     assert.equal(mapped.conditions?.[0], 'chronic_pain');
   });
 
+  it('keeps an inactive patient orderable: inactive is 56 days unpaid, not a suspension', async () => {
+    const { canCreateOrderForPatient } = await import('../src/utils/patientOrderEligibility.ts');
+    const base = {
+      id: 'p2', organisationId: 'org1', firstName: 'Jordan', surname: 'Mercer', dob: '1969-09-15',
+      email: 'jordan@example.com', mobile: '', address: '', postcode: '', conditions: [], primaryCondition: null,
+      referralSource: null, triedTwoTreatments: null, psychiatricExclusion: null, heardAbout: null, marketingConsent: null,
+      createdAt: '2026-05-01T10:00:00.000Z', updatedAt: '2026-05-01T10:00:00.000Z',
+    };
+    const inactive = mapPortalPatientRecord({ ...base, status: 'inactive' } as never);
+    assert.equal(inactive.commercialStatus, 'Inactive');
+    assert.equal(inactive.status, 'HHH approved');
+    assert.equal(canCreateOrderForPatient(inactive), true);
+    assert.equal(derivePatientJourneyStage({ crmPatient: inactive, submission: null, orderCount: 3, isNegativeEligibility: () => false }), 'active');
+    // Only a status the portal does not know locks the record.
+    assert.equal(mapPortalPatientRecord({ ...base, status: 'unknown' } as never).status, 'Suspended');
+  });
+
   it('builds a unified clinical profile from CRM data', () => {
     const profile = patientClinicalProfile({
       crmPatient: {

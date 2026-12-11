@@ -25,7 +25,7 @@ import {
   portalSourceLabel,
   type PatientJourneyStage,
 } from '../utils/pharmacyPatientDirectory';
-import { cancellationRefundDue, orderAwaitingCuraleafCancel, orderCancellationResolution, orderRequiresCuraleafCancel } from '../utils/orderStage';
+import { cancellationRefundDue, orderAwaitingCuraleafCancel, orderCancellationResolution, orderFulfilmentHeadline, orderRequiresCuraleafCancel } from '../utils/orderStage';
 import {
   directoryContextFromHistory,
   patientCrmUrl,
@@ -45,6 +45,10 @@ import {
   patientCrmGroup,
   patientCrmRecordKey,
   patientCrmStatusMeta,
+  patientAttention,
+  patientStatusPill,
+  patientUrgencyRank,
+  type PatientAttention,
   type PatientCrmIcon,
   type PatientDirectoryChip,
   type PatientDirectoryStatus,
@@ -56,7 +60,6 @@ const NOT_RECORDED = 'Not recorded';
 const EMPTY_FIELD = '—';
 /** A blank form answer: shown, because a missing detail is itself information, but muted. */
 const notAnswered = <span className="pharmacy-details__empty">Not answered</span>;
-const notRecorded = <span className="pharmacy-details__empty">{NOT_RECORDED}</span>;
 
 /**
  * Older eligibility records often stored the postcode as the whole address, which
@@ -109,6 +112,17 @@ interface CrmRecord {
   needsAction: boolean;
   readyForCollection: boolean;
   overdueCollection: boolean;
+  /** Paid orders left on the shelf ten days or more, longest first. */
+  overdueOrders: OverdueCollection[];
+}
+
+/** A record as the list and its dialog show it: one status, and whether it waits on the pharmacy. */
+interface DirectoryItem {
+  record: CrmRecord;
+  status: PatientDirectoryStatus | null;
+  attention: PatientAttention | null;
+  rank: number;
+  pill: { label: string; className: string };
 }
 
 const CRM_ICONS: Record<PatientCrmIcon, LucideIcon> = {
@@ -212,21 +226,27 @@ function deriveJourneyStage(p: UnifiedPatient): PatientJourneyStage {
   });
 }
 
-function journeyLabel(stage: PatientJourneyStage) {
-  if (stage === 'declined') return 'Declined';
-  if (stage === 'suspended') return 'Suspended';
-  return PATIENT_JOURNEY_STEPS[patientJourneyStepIndex(stage)]?.label ?? 'Enquiry';
+/** Medicine left on the shelf this many days is a follow-up call. */
+const COLLECTION_FOLLOW_UP_DAYS = 10;
+
+interface OverdueCollection {
+  order: PatientOrder;
+  /** Days since its oldest uncollected prescription was ready. */
+  days: number;
 }
 
-function hasOverdueCollection(orders: PatientOrder[]) {
-  return orders.some(order => (
-    order.payment.status === 'paid'
-    && order.prescriptions.some(rx => {
-      if (rx.status !== 'ready' || !rx.readyAt) return false;
-      const diffDays = Math.floor((Date.now() - new Date(rx.readyAt).getTime()) / (1000 * 60 * 60 * 24));
-      return diffDays >= 10;
-    })
-  ));
+function overdueCollections(orders: PatientOrder[], now = Date.now()): OverdueCollection[] {
+  const overdue: OverdueCollection[] = [];
+  for (const order of orders) {
+    if (order.payment.status !== 'paid') continue;
+    let days = -1;
+    for (const rx of order.prescriptions) {
+      if (rx.status !== 'ready' || !rx.readyAt) continue;
+      days = Math.max(days, Math.floor((now - new Date(rx.readyAt).getTime()) / (1000 * 60 * 60 * 24)));
+    }
+    if (days >= COLLECTION_FOLLOW_UP_DAYS) overdue.push({ order, days });
+  }
+  return overdue.sort((left, right) => right.days - left.days);
 }
 
 function latestOrder(orders: PatientOrder[]) {
@@ -348,8 +368,9 @@ export default function Patients() {
     return initial ? [{ key: initial, layer: allocateRecordLayer() }] : [];
   });
   const [statusChip, setStatusChip] = useState<PatientDirectoryChip>('all');
-  const [sortBy, setSortBy] = useState<PatientSortKey>('name');
-  const [sortDirection, setSortDirection] = useState<PatientSortDirection>(PATIENT_SORT_DEFAULT_DIRECTION.name);
+  // Most urgent first: what waits on the pharmacy tops the list, whatever the name.
+  const [sortBy, setSortBy] = useState<PatientSortKey>('attention');
+  const [sortDirection, setSortDirection] = useState<PatientSortDirection>(PATIENT_SORT_DEFAULT_DIRECTION.attention);
   const changeSort = (key: PatientSortKey) => {
     setSortBy(key);
     setSortDirection(PATIENT_SORT_DEFAULT_DIRECTION[key]);
@@ -380,6 +401,7 @@ export default function Patients() {
     const patientEmails = new Set(patients.map(patient => patient.email.toLowerCase()));
     const patientRecords: CrmRecord[] = patients.map(patient => {
       const status = deriveStatus(patient);
+      const overdueOrders = overdueCollections(patient.orders);
       return {
         key: patientCrmRecordKey('patient', patient.id),
         kind: 'patient',
@@ -401,7 +423,8 @@ export default function Patients() {
         hasOpenOrder: patientHasOpenOrder(patient),
         needsAction: patientNeedsAction(patient),
         readyForCollection: status.label === 'Ready to Collect',
-        overdueCollection: hasOverdueCollection(patient.orders),
+        overdueCollection: overdueOrders.length > 0,
+        overdueOrders,
       };
     });
     // An open enquiry always shows, even from someone already on file: it is a new
@@ -433,6 +456,7 @@ export default function Patients() {
         needsAction: false,
         readyForCollection: false,
         overdueCollection: false,
+        overdueOrders: [],
       }));
     const groupOrder = ['needs-action', 'enquiries', 'ready', 'on-order', 'care', 'declined'] as const;
     return [...patientRecords, ...enquiryRecords].sort((left, right) => {
@@ -441,24 +465,33 @@ export default function Patients() {
     });
   }, [enquiries, patients]);
 
+  const directory = useMemo(() => new Map<string, DirectoryItem>(records.map(record => {
+    const status = directoryStatusOf(record);
+    const meta = crmMeta(record);
+    const group = patientCrmGroup(record);
+    const attention = patientAttention({
+      group,
+      statusLabel: meta.label,
+      directoryStatus: status,
+      overdueCollection: record.overdueCollection,
+      unseenEnquiry: Boolean(record.enquiry && record.enquiry.opened === false && !record.enquiry.closedAt),
+    });
+    return [record.key, { record, status, attention, rank: patientUrgencyRank(attention, group), pill: patientStatusPill(meta, group, status) }];
+  })), [records]);
+
   const { rows: filtered, chipCounts } = useMemo(() => {
-    const statusOf = (record: CrmRecord): PatientDirectoryStatus | null => {
-      if (record.kind === 'enquiry') return record.enquiry ? enquiryDirectoryStatus(record.enquiry.displayStatus) : null;
-      if (record.patient?.crmPatient?.commercialStatus) return record.patient.crmPatient.commercialStatus;
-      if (record.journey === 'declined' || record.journey === 'suspended') return 'Declined';
-      if (record.journey === 'referred') return 'Referred';
-      if (record.journey === 'active') return 'Active';
-      return null;
-    };
-    const searched = records
-      .map(record => ({ record, status: statusOf(record) }))
+    const searched = Array.from(directory.values())
       .filter(item => item.status && recordMatchesQuery(item.record, search));
     // Each tab's count honours the search.
     const counts = Object.fromEntries(PATIENT_DIRECTORY_CHIPS.map(chip => [chip, searched.filter(item =>
-      directoryStatusMatchesChip(item.status!, chip)).length])) as Record<PatientDirectoryChip, number>;
+      directoryStatusMatchesChip(item.status!, chip, item.attention)).length])) as Record<PatientDirectoryChip, number>;
     const rows = searched
-      .filter(item => directoryStatusMatchesChip(item.status!, statusChip))
+      .filter(item => directoryStatusMatchesChip(item.status!, statusChip, item.attention))
       .sort((left, right) => {
+        if (sortBy === 'attention') {
+          const byRank = sortDirection === 'asc' ? left.rank - right.rank : right.rank - left.rank;
+          return byRank || left.record.name.localeCompare(right.record.name, 'en', { sensitivity: 'base' });
+        }
         const sortValue = (record: CrmRecord) => {
           if (sortBy === 'referral') return String(record.patient?.crmPatient?.referredAt || '');
           if (sortBy === 'payment') return latestPaidAt(record.patient?.orders ?? [])?.toISOString() ?? '';
@@ -468,7 +501,7 @@ export default function Patients() {
           || left.record.name.localeCompare(right.record.name, 'en', { sensitivity: 'base' });
       });
     return { rows, chipCounts: counts };
-  }, [records, search, sortBy, sortDirection, statusChip]);
+  }, [directory, search, sortBy, sortDirection, statusChip]);
   const freshEnquiryCount = records.filter(record => record.enquiry?.opened === false && !record.enquiry.closedAt).length;
   const [hubFiltersOpen, setHubFiltersOpen] = useState(false);
 
@@ -591,7 +624,7 @@ export default function Patients() {
   const SortIcon = sortDirection === 'asc' ? ArrowUpNarrowWide : ArrowDownWideNarrow;
   const sortDirectionText = patientSortDirectionLabel(sortBy, sortDirection);
   // What sits behind "Sort & filter" and differs from the default: the count on its button.
-  const hubFilterCount = sortBy !== 'name' || sortDirection !== 'asc' ? 1 : 0;
+  const hubFilterCount = sortBy !== 'attention' || sortDirection !== 'asc' ? 1 : 0;
 
   return (
     <div className="page-body order-crm patient-crm pharmacy-patients">
@@ -623,7 +656,8 @@ export default function Patients() {
             disabled={refreshing}
             aria-label="Refresh patient list"
           >
-            <RefreshCw size={14} aria-hidden="true" className={refreshing ? 'is-spinning' : undefined} /> {refreshing ? 'Refreshing' : 'Refresh'}
+            <RefreshCw size={14} aria-hidden="true" className={refreshing ? 'is-spinning' : undefined} />
+            <span className="patient-hub-bar__label">{refreshing ? 'Refreshing' : 'Refresh'}</span>
           </button>
         </div>
         <div className="order-crm-filters" role="group" aria-label="Patient status">
@@ -632,7 +666,7 @@ export default function Patients() {
               key={chip}
               type="button"
               aria-pressed={statusChip === chip}
-              className={statusChip === chip ? 'active' : ''}
+              className={[statusChip === chip ? 'active' : '', chip === 'Needs Attention' && chipCounts[chip] ? 'is-attention' : ''].filter(Boolean).join(' ')}
               onClick={() => setStatusChip(chip)}
             >
               {chip === 'Enquiries' && freshEnquiryCount ? <i className="nav-fresh-dot" aria-hidden="true" /> : null}
@@ -647,6 +681,7 @@ export default function Patients() {
                 label="Sort"
                 value={sortBy}
                 options={[
+                  { value: 'attention', label: 'Urgency' },
                   { value: 'name', label: 'Name' },
                   { value: 'referral', label: 'Referral Date' },
                   { value: 'payment', label: 'Last Payment Date' },
@@ -675,15 +710,23 @@ export default function Patients() {
 
       {filtered.length ? (
         <div className="patient-hub-rows">
+          {/* Column names once, for sighted readers; each row carries its own labels for screen readers. */}
+          <div className="patient-hub-head" aria-hidden="true">
+            <span>Patient</span>
+            <span>Date of Birth</span>
+            <span>Referred</span>
+            <span>Last Order</span>
+            <span>Status</span>
+          </div>
           {(() => {
             // The workspace tour points at the first enquiry, the first Referred and the first Active patient.
             const tourTaken = new Set<string>();
-            return filtered.map(({ record, status }) => {
-              if (!status) return null;
-              const target = patientTourTarget(record, status);
+            return filtered.map(item => {
+              if (!item.status) return null;
+              const target = patientTourTarget(item.record, item.status);
               const tourTarget = target && !tourTaken.has(target) ? target : undefined;
               if (tourTarget) tourTaken.add(tourTarget);
-              return <PatientDirectoryCard key={record.key} record={record} status={status} tourTarget={tourTarget} onSelect={() => openPatientFromBoard(record.key)} />;
+              return <PatientDirectoryCard key={item.record.key} item={item} tourTarget={tourTarget} onSelect={() => openPatientFromBoard(item.record.key)} />;
             });
           })()}
         </div>
@@ -696,13 +739,15 @@ export default function Patients() {
       )}
 
       {openPatients.map(entry => {
-        const record = records.find(item => item.key === entry.key);
-        if (!record) return null;
+        const item = directory.get(entry.key);
+        if (!item) return null;
+        const { record, pill } = item;
         return (
           <RecordDialog key={entry.key} label={`${record.name} record`} layer={entry.layer} onClose={() => closePatientRecord(entry.key)}>
             {record.patient ? (
               <PatientCrmDetail
                 record={record}
+                pill={pill}
                 workspaceLive={sandboxPortal || isOpenPharmacyWorkspace(state.workspaceMode)}
                 trainingDraft={Boolean(record.patient.crmPatient && isTrainingSandboxPatient(record.patient.crmPatient))}
                 onCreateOrder={() => handleCreateOrder(record.patient!)}
@@ -725,7 +770,7 @@ export default function Patients() {
                 }}
               />
             ) : (
-              <EnquiryCrmDetail record={record} />
+              <EnquiryCrmDetail record={record} pill={pill} />
             )}
           </RecordDialog>
         );
@@ -734,16 +779,6 @@ export default function Patients() {
   );
 }
 
-
-const DIRECTORY_STATUS_CLASS: Record<PatientDirectoryStatus, string> = {
-  Referred: ' is-referred',
-  Active: ' is-active',
-  Inactive: ' is-inactive',
-  Declined: ' is-declined',
-  Withdrawn: ' is-withdrawn',
-  'New enquiry': ' is-new',
-  'In progress': ' is-progress',
-};
 
 function HubSelect<T extends string>({
   label,
@@ -807,57 +842,57 @@ function patientTourTarget(record: CrmRecord, status: PatientDirectoryStatus) {
   return undefined;
 }
 
-function PatientDirectoryCard({ record, status, tourTarget, onSelect }: {
-  record: CrmRecord;
-  status: PatientDirectoryStatus;
+function PatientDirectoryCard({ item, tourTarget, onSelect }: {
+  item: DirectoryItem;
   tourTarget?: string;
   onSelect: () => void;
 }) {
+  const { record, pill } = item;
+  const status = item.status!;
   const orders = record.patient?.orders ?? [];
   const lastOrder = latestOrder(orders);
   const lastPayment = latestPaidAt(orders);
   const referredAt = record.patient?.crmPatient?.referredAt;
-  const collectionOverdue = record.overdueCollection;
-  const reorderOverdue = status === 'Inactive';
   const unseen = Boolean(record.enquiry && record.enquiry.opened === false && !record.enquiry.closedAt);
+  const overdue = record.overdueOrders[0];
+  // The column is the referral date. An enquiry has none, so it shows when it
+  // arrived or closed instead, and says which.
+  const since = record.enquiry?.closedAt
+    ? { label: statusText(status), date: formatUkDate(record.enquiry.closedAt, 'Not recorded') }
+    : record.enquiry
+      ? { label: 'Received', date: formatUkDate(record.enquiry.submittedAt, 'Not recorded') }
+      : { label: 'Referred', date: referredAt ? formatUkDate(referredAt, 'Not recorded') : 'Not recorded' };
+  const pillTitle = status === 'Inactive' && pill.label === 'Inactive'
+    ? `Reorder overdue. ${lastPayment ? `Last payment ${formatUkDate(lastPayment)}` : 'Last payment not recorded'}.`
+    : undefined;
 
   return (
-    <button type="button" className={`patient-hub-row${unseen ? ' is-new' : ''}`} data-tour={tourTarget} onClick={onSelect} aria-label={unseen ? `${record.name}, new enquiry, not yet opened` : undefined}>
-      <strong className={unseen ? 'has-fresh-dot' : undefined}>{unseen ? <><i className="nav-fresh-dot row-fresh-dot" aria-hidden="true" /><span>{record.name}</span></> : record.name}</strong>
+    <button type="button" className={`patient-hub-row${unseen ? ' is-new' : ''}${item.attention ? ' needs-attention' : ''}`} data-tour={tourTarget} onClick={onSelect} aria-label={unseen ? `${record.name}, new enquiry, not yet opened` : undefined}>
+      <span className="patient-hub-row__name">
+        <strong className={unseen ? 'has-fresh-dot' : undefined}>{unseen ? <><i className="nav-fresh-dot row-fresh-dot" aria-hidden="true" /><span>{record.name}</span></> : record.name}</strong>
+        {overdue ? (
+          <span className="patient-hub-tag">
+            <AlertTriangle size={12} aria-hidden="true" />
+            Collection overdue · {overdue.days} days
+          </span>
+        ) : null}
+      </span>
       <span><em>Date of birth</em>{formatPatientDob(record.dob)}</span>
-      {record.enquiry?.closedAt ? (
-        <span><em>{statusText(status)}</em>{formatUkDate(record.enquiry.closedAt, 'Not recorded')}</span>
-      ) : record.enquiry ? (
-        <span><em>Received</em>{formatUkDate(record.enquiry.submittedAt, 'Not recorded')}</span>
-      ) : (
-        <span><em>Referred</em>{referredAt ? formatUkDate(referredAt, 'Not recorded') : 'Not recorded'}</span>
-      )}
+      <span className={since.label === 'Referred' ? undefined : 'is-labelled'}><em>{since.label}</em>{since.date}</span>
       <span><em>Last order</em>{lastOrder ? formatUkDate(lastOrder.date) : 'No orders yet'}</span>
-      <span className={`order-stage-pill${DIRECTORY_STATUS_CLASS[status]}`}>{statusText(status)}</span>
-      {collectionOverdue || reorderOverdue ? (
-        <span className="patient-hub-row__alerts">
-          {collectionOverdue ? (
-            <span className="patient-directory-card__alert">
-              <AlertTriangle size={14} aria-hidden="true" />
-              <span>
-                <strong>Collection follow-up overdue</strong>
-                <small>A prescription has remained uncollected for at least 10 days.</small>
-              </span>
-            </span>
-          ) : null}
-          {reorderOverdue ? (
-            <span className="patient-directory-card__alert">
-              <AlertTriangle size={14} aria-hidden="true" />
-              <span>
-                <strong>Reorder overdue</strong>
-                <small>{lastPayment ? `Last payment ${formatUkDate(lastPayment)}` : 'Last payment not recorded'}</small>
-              </span>
-            </span>
-          ) : null}
-        </span>
-      ) : null}
+      <span className={`order-stage-pill ${pill.className}`} title={pillTitle}>{pill.label}</span>
     </button>
   );
+}
+
+/** Where a record sits in care, for the tabs: enquiry stage, or Referred, Active, Inactive, Declined. */
+function directoryStatusOf(record: CrmRecord): PatientDirectoryStatus | null {
+  if (record.kind === 'enquiry') return record.enquiry ? enquiryDirectoryStatus(record.enquiry.displayStatus) : null;
+  if (record.patient?.crmPatient?.commercialStatus) return record.patient.crmPatient.commercialStatus;
+  if (record.journey === 'declined' || record.journey === 'suspended') return 'Declined';
+  if (record.journey === 'referred') return 'Referred';
+  if (record.journey === 'active') return 'Active';
+  return null;
 }
 
 function crmMeta(record: CrmRecord) {
@@ -986,8 +1021,20 @@ function PatientJourneyRail({ stage }: { stage: PatientJourneyStage }) {
   );
 }
 
-function PatientCrmDetail({ record, workspaceLive, trainingDraft = false, onCreateOrder, onOpenOrder, onConditionsSaved }: {
+/** Paid orders on the move show where they are; the Orders board uses the same words. */
+const FULFILMENT_TONE: Record<string, string> = {
+  'Ready to Collect': 'ready',
+  Collected: 'collected',
+  'Part Collected': 'partial',
+  'Split Fulfilment': 'partial',
+  'Split Delivery': 'partial',
+  'Out for Delivery': 'dispatched',
+  'Stock Received': 'delivered',
+};
+
+function PatientCrmDetail({ record, pill, workspaceLive, trainingDraft = false, onCreateOrder, onOpenOrder, onConditionsSaved }: {
   record: CrmRecord;
+  pill: DirectoryItem['pill'];
   workspaceLive: boolean;
   trainingDraft?: boolean;
   onCreateOrder: () => void;
@@ -997,11 +1044,14 @@ function PatientCrmDetail({ record, workspaceLive, trainingDraft = false, onCrea
   const patient = record.patient!;
   const meta = crmMeta(record);
   const Icon = CRM_ICONS[meta.icon];
+  const inCare = record.journey === 'active';
   const clinical = patientClinicalProfile({ crmPatient: patient.crmPatient, submission: patient.submission });
   const conditions = clinical.conditions;
   const primaryCondition = clinical.primaryCondition;
   const referredOnly = patient.crmPatient?.commercialStatus === 'Referred' || record.journey === 'referred';
-  const canOrder = !referredOnly && (workspaceLive || trainingDraft) && canCreateOrderForPatient(patient.crmPatient);
+  // A referred patient's first order is what makes them Active, so they can be ordered for here,
+  // as on Create Order.
+  const canOrder = (workspaceLive || trainingDraft) && canCreateOrderForPatient(patient.crmPatient);
   const orderGate = newOrderGateMessage(workspaceLive, patient, trainingDraft);
   const foundService = clinical.heardAbout || portalSourceLabel(clinical.referralSource) || null;
   const treatmentCheck = clinical.triedTwoTreatments === true ? 'Yes' : clinical.triedTwoTreatments === false ? 'No' : null;
@@ -1019,6 +1069,9 @@ function PatientCrmDetail({ record, workspaceLive, trainingDraft = false, onCrea
     && !(order.prescriptions.length > 0 && order.prescriptions.every(prescription => prescription.status === 'collected'))).length;
   const referredAt = patient.crmPatient?.referredAt ?? patient.submission?.reviewedAt ?? null;
   const [expandedOrderId, setExpandedOrderId] = useState<number | null>(null);
+  // Once a patient is in care the form answers are history: the conditions stay in
+  // view and the rest folds away.
+  const [showAnswers, setShowAnswers] = useState(!inCare);
   const [editingConditions, setEditingConditions] = useState(false);
   const [savingConditions, setSavingConditions] = useState(false);
   const [conditionError, setConditionError] = useState<string | null>(null);
@@ -1055,66 +1108,80 @@ function PatientCrmDetail({ record, workspaceLive, trainingDraft = false, onCrea
           <span className={`order-crm-record__stage order-tone--${meta.tone}`} aria-hidden="true"><Icon size={20} /></span>
           <div className="order-crm-record__titles">
             <strong>{patient.name}</strong>
-            <span className="order-crm-record__ref">DOB {formatPatientDob(patient.dob)}</span>
+            <span className="order-crm-record__ref">DOB {formatPatientDob(patient.dob)}{referredAt ? ` · Referred ${fmtDate(referredAt)}` : ''}</span>
           </div>
         </div>
         <div className="order-crm-record__hero-end">
-          <span className={`order-stage-pill order-tone--${meta.tone}`}>{meta.label}</span>
+          <span className={`order-stage-pill ${pill.className}`}>{pill.label}</span>
           <RecordDialogClose />
         </div>
       </div>
-      {/* The figures strip below carries the order count, so the header keeps only the
-          action. A referred-only patient has no action, so no header under the title bar. */}
-      {referredOnly ? null : (
-        <header className="order-crm-record__header">
-          <div className="order-crm-record__toolbar patient-record__toolbar">
-            <div className="order-crm-record__actions" role="group" aria-label="Patient actions">
-              <button
-                className="btn btn-primary btn-sm"
-                type="button"
-                disabled={!canOrder}
-                aria-describedby={!canOrder ? 'patient-order-gate-tip' : undefined}
-                onClick={onCreateOrder}
-              >
-                {!canOrder ? <Lock size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
-                New Order
-              </button>
+      <header className="order-crm-record__header">
+        <div className="order-crm-record__toolbar patient-record__toolbar">
+          {patient.mobile || patient.email ? (
+            <div className="patient-record__contact" role="group" aria-label="Contact the patient">
+              {patient.mobile ? (
+                <a className="btn btn-secondary btn-sm" href={`tel:${patient.mobile.replace(/[^\d+]/g, '')}`}>
+                  <Phone size={14} aria-hidden="true" /> Call {patient.mobile}
+                </a>
+              ) : null}
+              {patient.email ? (
+                <a className="btn btn-secondary btn-sm" href={`mailto:${patient.email}`}>
+                  <Mail size={14} aria-hidden="true" /> Email
+                </a>
+              ) : null}
             </div>
+          ) : null}
+          <div className="order-crm-record__actions" role="group" aria-label="Patient actions">
+            <button
+              className="btn btn-primary btn-sm"
+              type="button"
+              disabled={!canOrder}
+              aria-describedby={!canOrder ? 'patient-order-gate-tip' : undefined}
+              onClick={onCreateOrder}
+            >
+              {!canOrder ? <Lock size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
+              New Order
+            </button>
           </div>
-          {!canOrder && orderGate ? <span id="patient-order-gate-tip" className="patient-crm-gate">{orderGate}</span> : null}
-        </header>
-      )}
+        </div>
+        {!canOrder && orderGate ? <span id="patient-order-gate-tip" className="patient-crm-gate">{orderGate}</span> : null}
+      </header>
 
       <PatientJourneyRail stage={record.journey} />
 
       <div className="patient-crm-detail__body pharmacy-dashboard patient-record">
-        <div className="pharmacy-summary__metrics patient-record__glance">
-          <div className="pharmacy-summary__metric">
-            <small>Orders</small>
-            <strong>{patient.orders.length}</strong>
-            <span>{openOrders ? `${openOrders} in progress` : patient.orders.length ? 'None in progress' : 'None yet'}</span>
-          </div>
-          <div className="pharmacy-summary__metric">
-            <small>Last order</small>
-            <strong>{lastOrderAt ? fmtDate(lastOrderAt) : 'None'}</strong>
-            <span>{lastOrderAt ? 'Most recent order' : 'No orders placed'}</span>
-          </div>
-          <div className="pharmacy-summary__metric">
-            <small>Paid</small>
-            <strong>{money(paidTotal)}</strong>
-            <span>{paidCount} paid order{paidCount === 1 ? '' : 's'}</span>
-          </div>
-          <div className="pharmacy-summary__metric">
-            <small>Referred</small>
-            <strong>{referredAt ? fmtDate(referredAt) : 'Not yet'}</strong>
-            <span>{journeyLabel(record.journey)}</span>
-          </div>
-        </div>
-
-        {record.overdueCollection ? (
-          <div className="patient-record-alert" role="alert">
+        {record.overdueOrders.length ? (
+          <div className="patient-record-alert patient-record-alert--top" role="alert">
             <AlertTriangle size={18} aria-hidden="true" />
-            <span><strong>Collection follow-up overdue</strong><small>A prescription has remained uncollected for at least 10 days. Contact the patient.</small></span>
+            <span>
+              <strong>Collection follow-up overdue</strong>
+              <small>
+                {record.overdueOrders.map(({ order, days }) => `Order ${orderReference(order)} has been ready to collect for ${days} days.`).join(' ')}
+                {' '}Contact the patient to arrange collection.
+              </small>
+            </span>
+          </div>
+        ) : null}
+
+        {/* With no orders the figures would all read zero; the Orders section says it once. */}
+        {patient.orders.length ? (
+          <div className="pharmacy-summary__metrics patient-record__glance">
+            <div className="pharmacy-summary__metric">
+              <small>Orders</small>
+              <strong>{patient.orders.length}</strong>
+              <span>{openOrders ? `${openOrders} in progress` : 'None in progress'}</span>
+            </div>
+            <div className="pharmacy-summary__metric">
+              <small>Last order</small>
+              <strong>{lastOrderAt ? fmtDate(lastOrderAt) : 'None'}</strong>
+              <span>Most recent order</span>
+            </div>
+            <div className="pharmacy-summary__metric">
+              <small>Paid</small>
+              <strong>{money(paidTotal)}</strong>
+              <span>{paidCount} paid order{paidCount === 1 ? '' : 's'}</span>
+            </div>
           </div>
         ) : null}
 
@@ -1163,15 +1230,30 @@ function PatientCrmDetail({ record, workspaceLive, trainingDraft = false, onCrea
             ) : conditions.length > 0 ? (
               <ConditionList conditions={conditions} primaryCondition={primaryCondition || conditions[0]} />
             ) : null}
-            <dl className="pharmacy-details__list">
-              {conditions.length === 0 && !editingConditions ? <Fact label="Conditions">{notAnswered}</Fact> : null}
-              <Fact label="Tried two or more treatments">{treatmentCheck ?? notAnswered}</Fact>
-              <Fact label="Psychosis check">{psychosisCheck ?? notAnswered}</Fact>
-              <Fact label="How they found the service">{foundService ?? notAnswered}</Fact>
-              <Fact label="Marketing contact">{marketing ?? notAnswered}</Fact>
-              <Fact label="Reviewed by">{patient.submission?.reviewerDisplay ?? notRecorded}</Fact>
-              <Fact label="Decision recorded">{patient.submission?.reviewedAt ? fmtDate(patient.submission.reviewedAt) : notRecorded}</Fact>
-            </dl>
+            {showAnswers || editingConditions ? (
+              <dl className="pharmacy-details__list" id={`patient-form-answers-${patient.id}`}>
+                {conditions.length === 0 && !editingConditions ? <Fact label="Conditions">{notAnswered}</Fact> : null}
+                <Fact label="Tried two or more treatments">{treatmentCheck ?? notAnswered}</Fact>
+                <Fact label="Psychosis check">{psychosisCheck ?? notAnswered}</Fact>
+                <Fact label="How they found the service">{foundService ?? notAnswered}</Fact>
+                <Fact label="Marketing contact">{marketing ?? notAnswered}</Fact>
+                {/* HHH's review: shown when recorded. A blank here says nothing about the patient. */}
+                {patient.submission?.reviewerDisplay ? <Fact label="Reviewed by">{patient.submission.reviewerDisplay}</Fact> : null}
+                {patient.submission?.reviewedAt ? <Fact label="Decision recorded">{fmtDate(patient.submission.reviewedAt)}</Fact> : null}
+              </dl>
+            ) : null}
+            {inCare && !editingConditions ? (
+              <button
+                type="button"
+                className="btn btn-sm patient-record__answers-toggle"
+                aria-expanded={showAnswers}
+                aria-controls={`patient-form-answers-${patient.id}`}
+                onClick={() => setShowAnswers(open => !open)}
+              >
+                <ChevronDown size={14} aria-hidden="true" className={showAnswers ? 'is-open' : undefined} />
+                {showAnswers ? 'Hide Form Answers' : 'Show Form Answers'}
+              </button>
+            ) : null}
             {patient.submission && patient.submission.calls.length > 0 ? (
               <p className="admin-intake-note">{patient.submission.calls.length} patient call{patient.submission.calls.length === 1 ? '' : 's'} logged</p>
             ) : null}
@@ -1302,6 +1384,14 @@ function PatientCrmDetail({ record, workspaceLive, trainingDraft = false, onCrea
                       ? 'Payment stays paid until you refund or replace this order.'
                       : 'Choose replacement or refund in Orders.';
                 const AlertIcon = curaleafLock || exceptionReason === 'cancelled' ? XCircle : refunded ? CheckCircle : AlertTriangle;
+                // A paid order with nothing wrong leads with where it is (Ready to Collect,
+                // Collected); payment is the thing to show only while it is the open question.
+                const headline = !curaleafLock && !exceptionReason && order.payment.status === 'paid' ? orderFulfilmentHeadline(order) : null;
+                const statusPill = headline
+                  ? { label: headline.label, className: `order-tone--${FULFILMENT_TONE[headline.label] ?? 'curaleaf-picking'}` }
+                  : { label: paymentLabel, className: paymentPill };
+                const itemCount = productNames.length ? `${productNames.length} item${productNames.length === 1 ? '' : 's'}` : null;
+                const metaLine = [fmtDate(order.date), headline ? 'Paid' : fulfilmentLabel, itemCount].filter(Boolean).join(' · ');
                 const orderTitle = `${order.redoContext ? 'Replacement' : 'Order'} ${orderReference(order)}`;
                 const lines = order.prescriptions.flatMap(prescription => prescription.items);
                 const expanded = expandedOrderId === order.id;
@@ -1321,13 +1411,10 @@ function PatientCrmDetail({ record, workspaceLive, trainingDraft = false, onCrea
                       <span className="patient-chart-order__head">
                         <strong>{orderTitle}</strong>
                         <span className="patient-chart-order__amount">{money(order.payment.amount || orderRevenue(order))}</span>
-                        <span className={`order-stage-pill ${paymentPill}`}>{paymentLabel}</span>
+                        <span className={`order-stage-pill ${statusPill.className}`}>{statusPill.label}</span>
                         <ChevronDown className={`patient-chart-order__chevron${expanded ? ' is-open' : ''}`} size={15} aria-hidden="true" />
                       </span>
-                      <span className="patient-chart-order__meta">
-                        {fmtDate(order.date)} · {fulfilmentLabel}
-                        {productNames.length ? ` · ${productNames.length} item${productNames.length === 1 ? '' : 's'}` : ''}
-                      </span>
+                      <span className="patient-chart-order__meta">{metaLine}</span>
                     </button>
 
                     {exceptionReason || curaleafLock ? (
@@ -1359,7 +1446,7 @@ function PatientCrmDetail({ record, workspaceLive, trainingDraft = false, onCrea
   );
 }
 
-function EnquiryCrmDetail({ record }: { record: CrmRecord }) {
+function EnquiryCrmDetail({ record, pill }: { record: CrmRecord; pill: DirectoryItem['pill'] }) {
   const enquiry = record.enquiry!;
   const meta = crmMeta(record);
   const Icon = CRM_ICONS[meta.icon];
@@ -1380,27 +1467,26 @@ function EnquiryCrmDetail({ record }: { record: CrmRecord }) {
           </div>
         </div>
         <div className="order-crm-record__hero-end">
-          <span className={`order-stage-pill order-tone--${meta.tone}`}>{meta.label}</span>
+          <span className={`order-stage-pill ${pill.className}`}>{pill.label}</span>
           <RecordDialogClose />
         </div>
       </div>
+      {/* Nothing to do here yet, so no buttons: a plain line says what happens next. */}
       <header className="order-crm-record__header">
         <div className="order-crm-record__toolbar">
           <div className="order-crm-record__value">
             <small>{closed ? meta.label : 'Received'}</small>
             <strong>{fmtDate(closed && enquiry.closedAt ? enquiry.closedAt : enquiry.submittedAt)}</strong>
           </div>
-          <div className="order-crm-record__actions" role="group" aria-label="Enquiry actions">
-            <button className="btn btn-primary btn-sm" type="button" disabled>
-              <Lock size={14} aria-hidden="true" /> Orders Locked
-            </button>
-          </div>
         </div>
-        <span className="patient-crm-gate">
-          {closed
-            ? `${meta.description} Received ${fmtDate(enquiry.submittedAt)}.`
-            : 'HHH may still move this enquiry. Referral marks them referred; orders stay locked until the workspace is live.'}
-        </span>
+        <p className="patient-enquiry-next">
+          {closed ? <Lock size={14} aria-hidden="true" /> : <Clock3 size={14} aria-hidden="true" />}
+          <span>
+            {closed
+              ? `${meta.description} Received ${fmtDate(enquiry.submittedAt)}.`
+              : 'HHH is reviewing this enquiry and may still pass it to another pharmacy. Once HHH refers the patient to you, you can start their first order.'}
+          </span>
+        </p>
       </header>
       {closed ? null : <PatientJourneyRail stage="enquiry" />}
       <div className="patient-crm-detail__body pharmacy-dashboard patient-record">

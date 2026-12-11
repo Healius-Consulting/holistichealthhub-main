@@ -13,6 +13,10 @@ import {
   patientCrmLane,
   patientCrmRecordKey,
   patientCrmStatusMeta,
+  patientAttention,
+  patientStatusPill,
+  patientUrgencyRank,
+  PATIENT_DIRECTORY_CHIPS,
   recordMatchesPatientFilter,
 } from '../src/utils/patientCrm.ts';
 
@@ -150,4 +154,87 @@ test('list tags follow the queue group and use distinct tones', () => {
   );
   assert.equal(patientCrmStatusMeta({ ...onOrder, statusLabel: 'Awaiting payment' }).label, 'Awaiting Payment');
   assert.equal(patientCrmStatusMeta({ ...onOrder, statusLabel: 'Awaiting payment' }).tone, 'warning');
+});
+
+const attentionOf = (record: typeof active, extra: Partial<Parameters<typeof patientAttention>[0]> = {}) => {
+  const meta = patientCrmStatusMeta(record);
+  return patientAttention({
+    group: patientCrmGroup(record),
+    statusLabel: meta.label,
+    directoryStatus: 'Active',
+    overdueCollection: false,
+    unseenEnquiry: false,
+    ...extra,
+  });
+};
+
+test('Needs Attention gathers what waits on the pharmacy, and nothing that waits on others', () => {
+  assert.equal(attentionOf(needsAction), 'action');
+  assert.equal(attentionOf(ready, { overdueCollection: true }), 'collection-overdue');
+  assert.equal(attentionOf(onOrder, { statusLabel: 'Awaiting Payment' }), 'awaiting-payment');
+  assert.equal(attentionOf(active, { directoryStatus: 'Inactive' }), 'reorder-overdue');
+  // A closed record cannot be reordered, so it is not on the list.
+  assert.equal(attentionOf(declined, { directoryStatus: 'Inactive' }), null);
+  assert.equal(patientAttention({ group: 'enquiries', statusLabel: 'New Enquiry', directoryStatus: 'New enquiry', overdueCollection: false, unseenEnquiry: true }), 'new-enquiry');
+  // Waiting on the patient or Curaleaf, or already seen: not the pharmacy's move.
+  assert.equal(attentionOf(ready), null);
+  assert.equal(attentionOf(onOrder), null);
+  assert.equal(attentionOf(active), null);
+  assert.equal(patientAttention({ group: 'enquiries', statusLabel: 'New Enquiry', directoryStatus: 'New enquiry', overdueCollection: false, unseenEnquiry: false }), null);
+});
+
+test('the Needs Attention tab sits second and filters on attention alone', () => {
+  assert.equal(PATIENT_DIRECTORY_CHIPS[1], 'Needs Attention');
+  assert.equal(directoryStatusMatchesChip('Active', 'Needs Attention', 'collection-overdue'), true);
+  assert.equal(directoryStatusMatchesChip('Active', 'Needs Attention', null), false);
+  assert.equal(directoryStatusMatchesChip('Active', 'Active', 'collection-overdue'), true);
+});
+
+test('the list opens most urgent first: action, overdue collection, payment, enquiry, reorder, then the rest', () => {
+  const ranks = [
+    patientUrgencyRank('action', 'needs-action'),
+    patientUrgencyRank('collection-overdue', 'ready'),
+    patientUrgencyRank('awaiting-payment', 'on-order'),
+    patientUrgencyRank('new-enquiry', 'enquiries'),
+    patientUrgencyRank('reorder-overdue', 'care'),
+    patientUrgencyRank(null, 'ready'),
+    patientUrgencyRank(null, 'on-order'),
+    patientUrgencyRank(null, 'enquiries'),
+    patientUrgencyRank(null, 'care'),
+    patientUrgencyRank(null, 'declined'),
+  ];
+  assert.deepEqual([...ranks].sort((a, b) => a - b), ranks);
+  assert.equal(new Set(ranks).size, ranks.length);
+  assert.equal(PATIENT_SORT_DEFAULT_DIRECTION.attention, 'asc');
+  assert.equal(patientSortDirectionLabel('attention', 'asc'), 'Most urgent first');
+});
+
+test('one status per patient: the moving order while there is one, otherwise where they sit in care', () => {
+  const pill = (record: typeof active, status: Parameters<typeof patientStatusPill>[2]) =>
+    patientStatusPill(patientCrmStatusMeta(record), patientCrmGroup(record), status);
+  assert.deepEqual(pill(ready, 'Active'), { label: 'Ready to Collect', className: 'order-tone--ready' });
+  assert.deepEqual(pill(needsAction, 'Active'), { label: 'Needs Action', className: 'order-tone--danger' });
+  assert.deepEqual(pill(active, 'Active'), { label: 'Active', className: 'order-tone--paid' });
+  assert.deepEqual(pill(active, 'Inactive'), { label: 'Inactive', className: 'order-tone--warning' });
+  assert.deepEqual(pill({ ...active, journey: 'referred' }, 'Referred'), { label: 'Referred', className: 'is-referred' });
+  assert.equal(pill(enquiry, 'New enquiry').label, 'New Enquiry');
+});
+
+
+test('the patient record and list share one status, and referred patients can be ordered for', async () => {
+  const { readFileSync } = await import('node:fs');
+  const page = readFileSync(new URL('../src/pages/Patients.tsx', import.meta.url), 'utf8');
+  // The dialog takes the list's pill, so the two never disagree.
+  assert.match(page, /<PatientCrmDetail\s+record=\{record\}\s+pill=\{pill\}/);
+  assert.match(page, /<EnquiryCrmDetail record=\{record\} pill=\{pill\} \/>/);
+  // Referred no longer hides New Order: Create Order already takes referred patients.
+  assert.match(page, /const canOrder = \(workspaceLive \|\| trainingDraft\) && canCreateOrderForPatient\(patient\.crmPatient\);/);
+  assert.doesNotMatch(page, /\{referredOnly \? null : \(\s*<header/);
+  // The overdue warning leads the record and names the order.
+  assert.match(page, /patient-record-alert patient-record-alert--top/);
+  assert.match(page, /Order \$\{orderReference\(order\)\} has been ready to collect for \$\{days\} days\./);
+  // The enquiry record has no disabled button standing in for a message.
+  assert.doesNotMatch(page, /Orders Locked/);
+  const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+  assert.match(css, /\.patient-record-alert\.patient-record-alert--top\{ order: -1; \}/);
 });
