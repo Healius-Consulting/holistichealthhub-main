@@ -519,10 +519,6 @@ export function sqlOnboardingEmails(): OnboardingEmails {
       findOrganisation: orgId => organisations.findOrganisationById(orgId),
       checklistRepo,
       findWorldpayConnection: orgId => integrations.findConnection(orgId, 'WORLDPAY'),
-      partnerTerms: async () => {
-        const state = await partnerTermsState({ content, repo: new SqlPartnerTermsRepository() });
-        return { on: state.on, documentId: state.document?.id ?? null };
-      },
       // Reading the checklist never reports progress to ClickUp.
       clickup: { checklistProgress: async () => undefined },
     }, id),

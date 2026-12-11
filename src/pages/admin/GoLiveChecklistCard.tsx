@@ -1,8 +1,26 @@
 import { useEffect, useState } from 'react';
 import { describeApiError, getAdminGoLiveChecklist } from '../../shared/api';
-import { ownerLabel, sectionSummary, type GoLiveChecklist } from '../../shared/goLiveChecklist';
+import { CHECKLIST_GROUPS, ownerLabel, sectionSummary, type GoLiveChecklist, type GoLiveChecklistItem } from '../../shared/goLiveChecklist';
 import { formatRequestDate } from './requestFormat';
 import '../../components/GoLiveChecklist.css';
+
+const GROUP_TITLE = Object.fromEntries(CHECKLIST_GROUPS.map(entry => [entry.group, entry.title]));
+
+function statusCell(item: GoLiveChecklistItem) {
+  if (item.done) return `Done${item.doneAt ? ` ${formatRequestDate(item.doneAt)}` : ''}`;
+  if (item.status) return `${item.status}${item.statusAt ? ` since ${formatRequestDate(item.statusAt)}` : ''}`;
+  return item.link === 'worldpay_form' ? 'Not started' : 'Open';
+}
+
+function tickedByCell(item: GoLiveChecklistItem) {
+  if (item.tickedAt) {
+    const who = item.tickedByName || item.tickedByUid || 'Unknown';
+    // The demo item's record is its first opening, never unticked.
+    if (item.kind === 'auto') return `First opened by ${who}, ${formatRequestDate(item.tickedAt)}`;
+    return `${who}, ${formatRequestDate(item.tickedAt)}${item.done ? '' : ' (unticked)'}`;
+  }
+  return item.kind === 'auto' ? 'Automatic' : '—';
+}
 
 /**
  * Admin view of a branch's go-live checklist (2.5): completion per section, and every
@@ -46,18 +64,12 @@ export function GoLiveChecklistCard({ organisationId }: { organisationId: string
             {checklist.items.map(item => (
               <tr key={item.key} className={item.done ? 'is-done' : undefined}>
                 <td>
-                  <small>{item.section === 'required' ? 'Required' : 'Optional'}</small>
+                  <small>{item.section === 'required' ? 'Required' : 'Optional'} · {GROUP_TITLE[item.group] ?? ''}</small>
                   {item.label}
                 </td>
                 <td>{ownerLabel(item.owners)}</td>
-                <td>{item.done ? `Done${item.doneAt ? ` ${formatRequestDate(item.doneAt)}` : ''}` : item.kind === 'link' ? 'Form Not Sent' : 'Open'}</td>
-                <td>
-                  {item.kind === 'auto'
-                    ? 'Automatic'
-                    : item.tickedAt
-                      ? `${item.tickedByName || item.tickedByUid || 'Unknown'}, ${formatRequestDate(item.tickedAt)}${item.done ? '' : ' (unticked)'}`
-                      : '—'}
-                </td>
+                <td>{statusCell(item)}</td>
+                <td>{tickedByCell(item)}</td>
               </tr>
             ))}
           </tbody>

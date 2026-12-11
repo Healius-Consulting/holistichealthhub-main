@@ -5,7 +5,9 @@
  *
  * Signing in, keeping the session alive and signing out are not demo data, so /v1/auth/ is exempt:
  * without it the session would lock mid-demo and Sign out would fail. Nor is the Partner Terms
- * login gate, which must be signable whatever mode the pharmacy left the portal in.
+ * login gate, which must be signable whatever mode the pharmacy left the portal in, nor the
+ * record that the branch opened the demo account (it ticks the real checklist, and is sent as
+ * demo mode starts, so it can land just after the guard goes up).
  */
 let demoWritesBlocked = false;
 
@@ -26,6 +28,7 @@ export function demoNetworkGuardActive() {
 
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const PARTNER_TERMS_GATE_WRITES = ['/v1/portal/pharmacy/partner-terms/gate/', '/v1/portal/pharmacy/onboarding/terms'];
+const DEMO_OPENED_WRITE = '/v1/portal/go-live-checklist/demo-opened';
 
 export function assertNotDemoWrite(method: string, path: string) {
   if (!demoWritesBlocked) return;
@@ -34,5 +37,7 @@ export function assertNotDemoWrite(method: string, path: string) {
   if (path.startsWith('/v1/auth/')) return;
   // The Partner Terms login gate is a real obligation, not demo data: holding it and signing go through.
   if (PARTNER_TERMS_GATE_WRITES.some(prefix => path.startsWith(prefix))) return;
+  // Exactly this path: it carries no demo data, only "someone opened the demo".
+  if (path === DEMO_OPENED_WRITE) return;
   throw new DemoModeWriteError(verb, path);
 }

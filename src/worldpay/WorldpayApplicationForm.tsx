@@ -479,7 +479,7 @@ function StartStep({ answers, view, onChoose }: { answers: WorldpayAnswers; view
   const panel = view.content.pricingPanel;
   return (
     <>
-      <FormIntro title="Apply for a Worldpay Account">This lets your pharmacy take card payments by payment link through Holistic Health Hub.</FormIntro>
+      <FormIntro title="Apply for a Worldpay Account">Optional. This lets your pharmacy take card payments by payment link through Holistic Health Hub. Nothing else on the platform waits on it, so you can close this and come back later, or not at all.</FormIntro>
       <RequiredKey />
       <div className="wpa-start">
         <section className="wpa-price" aria-label="What it costs">

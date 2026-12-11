@@ -27,7 +27,8 @@ test('the onboarding page copy follows the 19 Nov 2026 brief', () => {
 test('the Partner Terms step only shows in sign-up while HHH has the Terms switched on', () => {
   const guide = read('../src/auth/PharmsmartOnboardingGuide.tsx');
   assert.match(guide, /\{setup\.termsRequired \? \(\s*<li/);
-  assert.match(guide, /of \{setup\.termsRequired \? 3 : 2\} done/);
+  // Worldpay is optional, so only the Curaleaf form and the Terms count as steps.
+  assert.match(guide, /of \{setup\.termsRequired \? 2 : 1\} done/);
 });
 
 test('the login gate has no way round it: no skip, close, Escape or backdrop, only Log out', () => {

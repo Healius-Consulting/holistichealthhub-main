@@ -127,7 +127,6 @@ export function PharmsmartWelcome({
     const target = setUpNowTarget(setup);
     if (target === 'curaleaf') setQuickStartOpen(true);
     else if (target === 'terms') setTermsOpen(true);
-    else if (target === 'worldpay' && worldpayReady) setWorldpayOpen(true);
     else showSetupCard();
   };
 
@@ -291,13 +290,13 @@ export function PharmsmartWelcome({
           {choice === 'setup' ? (
             <section className="onb__panel" aria-labelledby="onb-setup">
               <div className="onb__panel-head">
-                <h2 id="onb-setup" ref={setupHeadingRef} tabIndex={-1}>{finished ? 'You are all set' : setup.termsRequired ? 'Three Steps to Set Up' : 'Two Steps to Set Up'}</h2>
-                <span className="onb__progress">{Number(submitted) + (setup.termsRequired ? Number(termsAccepted) : 0) + Number(setup.worldpay === 'sent')} of {setup.termsRequired ? 3 : 2} done</span>
+                <h2 id="onb-setup" ref={setupHeadingRef} tabIndex={-1}>{finished ? 'You are all set' : setup.termsRequired ? 'Two Steps to Set Up' : 'One Step to Set Up'}</h2>
+                <span className="onb__progress">{Number(submitted) + (setup.termsRequired ? Number(termsAccepted) : 0)} of {setup.termsRequired ? 2 : 1} done</span>
               </div>
               <p>
                 {finished
-                  ? `Your application is with our team and Curaleaf Laboratories. We will email the pharmacy address when your account is ready.${setup.worldpay === 'skipped' ? ' You can send the Worldpay form later.' : ''}`
-                  : 'Each step leads into the next and takes a few minutes. The Worldpay form can wait until later.'}
+                  ? `Your application is with our team and Curaleaf Laboratories. We will email the pharmacy address when your account is ready.${setup.worldpay === 'sent' ? '' : ' Card payments with Worldpay are optional: send the form now, later from your account, or not at all.'}`
+                  : 'Each step leads into the next and takes a few minutes. Card payments with Worldpay are optional and can wait, or be left out.'}
               </p>
               <ol className="onb__forms">
                 <li className={submitted ? 'is-done' : undefined}>
@@ -323,7 +322,7 @@ export function PharmsmartWelcome({
                 <li className={setup.worldpay === 'sent' ? 'is-done' : undefined}>
                   <div>
                     <h3>Worldpay Card Payments<NeedMark optional /></h3>
-                    <p>Lets patients pay by card through a secure link. You will need the bank account for payouts and each owner's date of birth and home address. You can skip this and do it later.</p>
+                    <p>Optional. Lets patients pay by card through a secure link; without it, patients pay in the pharmacy. You will need the bank account for payouts and each owner's date of birth and home address. Send it now, later from your account, or not at all.</p>
                   </div>
                   {setup.worldpay === 'sent'
                     ? <p className="onb__done">Sent</p>
@@ -413,10 +412,10 @@ export function PharmsmartWelcome({
                 pharmacyName: values.pharmacyName,
                 registeredCompanyName: values.registeredCompanyName,
               }));
-              // Straight on to the next step, with no stop on this page in between:
-              // the Terms when they are asked for, otherwise Worldpay (the application has gone).
+              // Straight on to the Terms when they are asked for. Otherwise the application has
+              // gone: back to the set-up card, where the optional Worldpay form waits to be chosen.
               if (setup.termsRequired) setTermsOpen(true);
-              else setWorldpayOpen(true);
+              else showSetupCard();
             }}
           />
           <PartnerTermsForm
@@ -432,8 +431,8 @@ export function PharmsmartWelcome({
             onAccepted={() => {
               setTermsOpen(false);
               setSetup(afterTermsAccepted);
-              // Then Worldpay, which the pharmacy can close to skip.
-              setWorldpayOpen(true);
+              // Back to the set-up card. Worldpay is optional and never opens by itself.
+              showSetupCard();
             }}
           />
           {setup.termsRequest ? (

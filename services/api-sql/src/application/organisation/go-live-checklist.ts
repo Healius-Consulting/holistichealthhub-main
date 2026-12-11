@@ -2,6 +2,7 @@ import { HttpError } from '../../domain/common/errors.js';
 import {
   buildGoLiveChecklist,
   checklistDefinition,
+  DEMO_EXPLORED_KEY,
   worldpayValidatedAt,
   type ChecklistTickRecord,
   type GoLiveChecklistView,
@@ -16,8 +17,6 @@ export type GoLiveChecklistDeps = {
   checklistRepo: {
     listTicks(organisationId: string): Promise<ChecklistTickRecord[]>;
     saveTick(tick: ChecklistTickRecord): Promise<void>;
-    /** When this branch signed the given Terms version (any version when omitted). */
-    termsAcceptedAt(organisationId: string, documentId?: string | null): Promise<string | null>;
     /**
      * When the branch sent the Worldpay form. Today this reads the GPhC-keyed
      * PharmacyWorldpaySubmission note; a per-branch "form submitted" record plugs in here.
@@ -25,8 +24,6 @@ export type GoLiveChecklistDeps = {
     worldpayFormSubmittedAt(compactGphc: string, organisationId?: string): Promise<string | null>;
   };
   findWorldpayConnection(organisationId: string): Promise<IntegrationConnectionRecord | null>;
-  /** Whether the Partner Terms are on, and the version to sign. Omitted: off. */
-  partnerTerms?: () => Promise<{ on: boolean; documentId: string | null }>;
   clickup: Pick<ClickupHooks, 'checklistProgress'>;
   now?: () => Date;
 };
@@ -39,21 +36,24 @@ async function organisationOrThrow(deps: GoLiveChecklistDeps, organisationId: st
 
 async function checklistFor(deps: GoLiveChecklistDeps, organisation: OrganisationRecord): Promise<GoLiveChecklistView> {
   const gphc = compactGphcNumber(organisation.gphcNumber);
-  const terms = await deps.partnerTerms?.().catch(() => ({ on: false, documentId: null })) ?? { on: false, documentId: null };
-  const [ticks, termsAcceptedAt, worldpayFormSubmittedAt, worldpay] = await Promise.all([
+  const [ticks, worldpayFormSubmittedAt, worldpay] = await Promise.all([
     deps.checklistRepo.listTicks(organisation.id),
-    terms.on ? deps.checklistRepo.termsAcceptedAt(organisation.id, terms.documentId) : Promise.resolve(null),
     gphc ? deps.checklistRepo.worldpayFormSubmittedAt(gphc, organisation.id) : Promise.resolve(null),
     deps.findWorldpayConnection(organisation.id),
   ]);
   return buildGoLiveChecklist(organisation.id, {
     organisationStatus: organisation.status,
-    worldpayEnabled: organisation.worldpayEnabled,
-    termsAcceptedAt,
-    termsRequired: terms.on,
     worldpayFormSubmittedAt,
     worldpayValidatedAt: worldpayValidatedAt(worldpay),
   }, ticks);
+}
+
+async function reportProgress(deps: GoLiveChecklistDeps, organisation: OrganisationRecord, view: GoLiveChecklistView) {
+  try {
+    await deps.clickup.checklistProgress({ organisation, percent: view.percent });
+  } catch {
+    // The hooks already swallow their own errors; this is belt and braces.
+  }
 }
 
 export async function loadGoLiveChecklist(deps: GoLiveChecklistDeps, organisationId: string): Promise<GoLiveChecklistView> {
@@ -62,7 +62,7 @@ export async function loadGoLiveChecklist(deps: GoLiveChecklistDeps, organisatio
 
 /**
  * The pharmacy ticks or unticks one of its self-declared items. Items that tick
- * themselves, and the Worldpay form link, can't be ticked by hand. ClickUp is told
+ * themselves (the Worldpay and demo items among them) can't be ticked by hand. ClickUp is told
  * the new overall percentage; that never fails the tick.
  */
 export async function setGoLiveChecklistItem(
@@ -74,9 +74,7 @@ export async function setGoLiveChecklistItem(
   if (definition.kind !== 'self') {
     throw new HttpError(
       409,
-      definition.kind === 'auto'
-        ? 'This item ticks itself when the platform sees it done, so it cannot be ticked by hand.'
-        : 'This item is done by sending the linked form.',
+      'This item ticks itself when the platform sees it done, so it cannot be ticked by hand.',
       'CHECKLIST_ITEM_NOT_SELF_DECLARED',
     );
   }
@@ -89,10 +87,33 @@ export async function setGoLiveChecklistItem(
     tickedAt: (deps.now?.() ?? new Date()).toISOString(),
   });
   const view = await checklistFor(deps, organisation);
-  try {
-    await deps.clickup.checklistProgress({ organisation, percent: view.percent });
-  } catch {
-    // The hooks already swallow their own errors; this is belt and braces.
+  await reportProgress(deps, organisation, view);
+  return view;
+}
+
+/**
+ * Someone at the branch is opening the demo account. The first time ticks "Explore the
+ * demo account" with who and when; later openings change nothing, so the date stays the
+ * first one. The portal calls this just before demo mode starts, because demo mode
+ * refuses every write.
+ */
+export async function recordDemoOpened(
+  deps: GoLiveChecklistDeps,
+  input: { organisationId: string; uid: string },
+): Promise<GoLiveChecklistView> {
+  const organisation = await organisationOrThrow(deps, input.organisationId);
+  const ticks = await deps.checklistRepo.listTicks(organisation.id);
+  if (ticks.some(tick => tick.itemKey === DEMO_EXPLORED_KEY && tick.status === 'DONE')) {
+    return checklistFor(deps, organisation);
   }
+  await deps.checklistRepo.saveTick({
+    organisationId: organisation.id,
+    itemKey: DEMO_EXPLORED_KEY,
+    status: 'DONE',
+    tickedByUid: input.uid,
+    tickedAt: (deps.now?.() ?? new Date()).toISOString(),
+  });
+  const view = await checklistFor(deps, organisation);
+  await reportProgress(deps, organisation, view);
   return view;
 }

@@ -1727,6 +1727,10 @@ export function getGoLiveChecklist() {
 export function setGoLiveChecklistItem(itemKey: string, done: boolean) {
   return apiRequest<import('./goLiveChecklist').GoLiveChecklist>(`/v1/portal/go-live-checklist/items/${encodeURIComponent(itemKey)}`, { method: 'POST', body: JSON.stringify({ done }) });
 }
+/** The first opening of the demo account ticks "Explore the demo account" for the branch. */
+export function recordDemoOpened() {
+  return apiRequest<import('./goLiveChecklist').GoLiveChecklist>('/v1/portal/go-live-checklist/demo-opened', { method: 'POST', body: '{}' });
+}
 export function getAdminGoLiveChecklist(organisationId: string) {
   return apiRequest<import('./goLiveChecklist').GoLiveChecklist>(`/v1/portal/admin/organisations/${encodeURIComponent(organisationId)}/go-live-checklist`, { skipGetCache: true });
 }

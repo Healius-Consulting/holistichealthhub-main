@@ -4,6 +4,7 @@ import {
   buildGoLiveChecklist,
   checklistItemId,
   GO_LIVE_CHECKLIST,
+  WORLDPAY_STARTED_DETAIL,
   worldpayValidatedAt,
   type ChecklistSignals,
   type ChecklistTickRecord,
@@ -15,9 +16,6 @@ const OTHER = '22222222-2222-4222-8222-222222222222';
 function signals(overrides: Partial<ChecklistSignals> = {}): ChecklistSignals {
   return {
     organisationStatus: 'ONBOARDING',
-    worldpayEnabled: false,
-    termsAcceptedAt: null,
-    termsRequired: true,
     worldpayFormSubmittedAt: null,
     worldpayValidatedAt: null,
     ...overrides,
@@ -28,63 +26,96 @@ function tick(itemKey: string, status: 'DONE' | 'OPEN' = 'DONE', organisationId 
   return { organisationId, itemKey, status, tickedByUid: 'staff-1', tickedAt: '2026-11-20T10:00:00.000Z' };
 }
 
-describe('go-live checklist list (brief 2.5)', () => {
-  it('lists Required first, then Optional, with the fixed owners', () => {
+describe('go-live checklist list (brief 2.5, one list from 11 Dec 2026)', () => {
+  it('runs Your account, Before you take patients, Get to know the platform, then Optional', () => {
     assert.deepEqual(
-      GO_LIVE_CHECKLIST.map(item => [item.section, item.key, item.owners.join('/')]),
+      GO_LIVE_CHECKLIST.map(item => [item.section, item.group, item.key, item.owners.join('/')]),
       [
-        ['required', 'platform_live', 'HHH/Curaleaf'],
-        ['required', 'partner_terms_accepted', 'Pharmacy'],
-        ['required', 'worldpay_credentials_validated', 'Pharmacy'],
-        ['required', 'sops_approved', 'Pharmacy'],
-        ['required', 'formulary_uploaded', 'Pharmacy'],
-        ['optional', 'worldpay_setup', 'Pharmacy'],
-        ['optional', 'staff_training', 'Pharmacy'],
-        ['optional', 'patientsmart_campaign', 'Pharmacy'],
-        ['optional', 'website_updated', 'Pharmacy'],
-        ['optional', 'posters_leaflets', 'Pharmacy'],
-        ['optional', 'branding_details', 'Pharmacy'],
-        ['optional', 'delivery_enabled', 'Pharmacy'],
+        ['required', 'platform_live', 'platform_live', 'HHH/Curaleaf'],
+        ['required', 'service_live', 'sops_approved', 'Pharmacy'],
+        ['required', 'service_live', 'formulary_uploaded', 'Pharmacy'],
+        ['optional', 'get_to_know', 'demo_explored', 'Pharmacy'],
+        ['optional', 'get_to_know', 'staff_training', 'Pharmacy'],
+        ['optional', 'extras', 'worldpay_payments', 'Pharmacy'],
+        ['optional', 'extras', 'branding_details', 'Pharmacy'],
+        ['optional', 'extras', 'delivery_enabled', 'Pharmacy'],
+        ['optional', 'extras', 'website_updated', 'Pharmacy'],
+        ['optional', 'extras', 'posters_leaflets', 'Pharmacy'],
+        ['optional', 'extras', 'patientsmart_campaign', 'Pharmacy'],
       ],
     );
   });
 
-  it('marks the three platform-known items auto, the Worldpay form a link, and the rest self-declared', () => {
+  it('has no Partner Terms item (the login gate already makes every branch sign) and no demo call', () => {
+    const keys = GO_LIVE_CHECKLIST.map(item => item.key as string);
+    for (const gone of ['partner_terms_accepted', 'worldpay_credentials_validated', 'worldpay_setup', 'demo_call']) {
+      assert.ok(!keys.includes(gone), gone);
+    }
+  });
+
+  it('marks Curaleaf, demo and Worldpay as ticking themselves, and the rest self-declared', () => {
     const kinds = Object.fromEntries(GO_LIVE_CHECKLIST.map(item => [item.key, item.kind]));
-    assert.equal(kinds.platform_live, 'auto');
-    assert.equal(kinds.partner_terms_accepted, 'auto');
-    assert.equal(kinds.worldpay_credentials_validated, 'auto');
-    assert.equal(kinds.worldpay_setup, 'link');
+    for (const key of ['platform_live', 'demo_explored', 'worldpay_payments']) assert.equal(kinds[key], 'auto', key);
     for (const key of ['sops_approved', 'formulary_uploaded', 'staff_training', 'patientsmart_campaign', 'website_updated', 'posters_leaflets', 'branding_details', 'delivery_enabled']) {
       assert.equal(kinds[key], 'self', key);
     }
   });
+
+  it('says on the Worldpay item itself that it is optional', () => {
+    const worldpay = GO_LIVE_CHECKLIST.find(item => item.key === 'worldpay_payments')!;
+    assert.equal(worldpay.section, 'optional');
+    assert.match(worldpay.label, /\(optional\)/);
+    assert.match(worldpay.detail, /now, later or not at all/);
+  });
 });
 
 describe('auto-ticking items', () => {
-  it('ticks Platform live only at LIVE', () => {
-    const at = (status: string) => buildGoLiveChecklist(ORG, signals({ organisationStatus: status }), []).items.find(item => item.key === 'platform_live')!.done;
-    assert.equal(at('ONBOARDING'), false);
-    assert.equal(at('PAUSED'), false);
-    assert.equal(at('LIVE'), true);
+  const item = (key: string, overrides: Partial<ChecklistSignals> = {}, ticks: ChecklistTickRecord[] = []) =>
+    buildGoLiveChecklist(ORG, signals(overrides), ticks).items.find(entry => entry.key === key)!;
+
+  it('ticks Platform live only at LIVE, and says Under process until then', () => {
+    assert.equal(item('platform_live', { organisationStatus: 'ONBOARDING' }).done, false);
+    assert.equal(item('platform_live', { organisationStatus: 'ONBOARDING' }).status, 'Under process');
+    assert.equal(item('platform_live', { organisationStatus: 'PAUSED' }).done, false);
+    const live = item('platform_live', { organisationStatus: 'LIVE' });
+    assert.equal(live.done, true);
+    assert.equal(live.status, null);
   });
 
-  it('ticks Partner Terms accepted from the acceptance, with its date', () => {
-    const view = buildGoLiveChecklist(ORG, signals({ termsAcceptedAt: '2026-11-19T09:00:00.000Z' }), []);
-    const item = view.items.find(entry => entry.key === 'partner_terms_accepted')!;
-    assert.equal(item.done, true);
-    assert.equal(item.doneAt, '2026-11-19T09:00:00.000Z');
+  it('ticks the demo item from the record of its first opening, with who and when', () => {
+    assert.equal(item('demo_explored').done, false);
+    const opened = item('demo_explored', {}, [tick('demo_explored')]);
+    assert.equal(opened.done, true);
+    assert.equal(opened.doneAt, '2026-11-20T10:00:00.000Z');
+    assert.equal(opened.tickedByUid, 'staff-1');
   });
 
-  it('ticks Worldpay credentials validated from the validated live connection', () => {
-    const view = buildGoLiveChecklist(ORG, signals({ worldpayEnabled: true, worldpayValidatedAt: '2026-11-21T09:00:00.000Z' }), []);
-    assert.equal(view.items.find(item => item.key === 'worldpay_credentials_validated')!.done, true);
+  it('shows Worldpay as open, then In progress once started, then done once connected', () => {
+    const fresh = item('worldpay_payments');
+    assert.deepEqual([fresh.done, fresh.status, fresh.statusAt], [false, null, null]);
+    assert.match(fresh.detail!, /not at all/);
+
+    const started = item('worldpay_payments', { worldpayFormSubmittedAt: '2026-11-20T09:00:00.000Z' });
+    assert.deepEqual([started.done, started.status, started.statusAt], [false, 'In progress', '2026-11-20T09:00:00.000Z']);
+    assert.equal(started.detail, WORLDPAY_STARTED_DETAIL);
+    assert.equal(started.section, 'optional');
+
+    const connected = item('worldpay_payments', { worldpayFormSubmittedAt: '2026-11-20T09:00:00.000Z', worldpayValidatedAt: '2026-11-21T09:00:00.000Z' });
+    assert.deepEqual([connected.done, connected.doneAt, connected.status], [true, '2026-11-21T09:00:00.000Z', null]);
   });
 
-  it('ignores a stored tick on an auto item', () => {
-    const view = buildGoLiveChecklist(ORG, signals(), [tick('platform_live'), tick('partner_terms_accepted')]);
-    assert.equal(view.items.find(item => item.key === 'platform_live')!.done, false);
-    assert.equal(view.items.find(item => item.key === 'partner_terms_accepted')!.done, false);
+  it('never lets Worldpay hold up Required, whatever stage it is at', () => {
+    for (const overrides of [{}, { worldpayFormSubmittedAt: '2026-11-20T09:00:00.000Z' }, { worldpayValidatedAt: '2026-11-20T09:00:00.000Z' }]) {
+      const view = buildGoLiveChecklist(ORG, signals({ organisationStatus: 'LIVE', ...overrides }), [tick('sops_approved'), tick('formulary_uploaded')]);
+      assert.equal(view.requiredComplete, true);
+      assert.equal(view.sections[0]!.total, 3);
+    }
+  });
+
+  it('ignores a stored tick on Curaleaf or Worldpay', () => {
+    const view = buildGoLiveChecklist(ORG, signals(), [tick('platform_live'), tick('worldpay_payments')]);
+    assert.equal(view.items.find(entry => entry.key === 'platform_live')!.done, false);
+    assert.equal(view.items.find(entry => entry.key === 'worldpay_payments')!.done, false);
   });
 
   it('counts only a live, ACTIVE, stored Worldpay connection that Worldpay answered as validated', () => {
@@ -97,28 +128,6 @@ describe('auto-ticking items', () => {
     assert.equal(worldpayValidatedAt({ ...base, lastSuccessfulAt: null }), null);
     assert.equal(worldpayValidatedAt(null), null);
   });
-});
-
-describe('Worldpay item switching', () => {
-  const keys = (overrides: Partial<ChecklistSignals>) => buildGoLiveChecklist(ORG, signals(overrides), []).items.map(item => item.key);
-
-  it('offers the Optional Worldpay set-up link until the pharmacy starts with Worldpay', () => {
-    const shown = keys({});
-    assert.ok(shown.includes('worldpay_setup'));
-    assert.ok(!shown.includes('worldpay_credentials_validated'));
-  });
-
-  for (const [label, overrides] of [
-    ['the form is submitted', { worldpayFormSubmittedAt: '2026-11-20T09:00:00.000Z' }],
-    ['worldpayEnabled is on', { worldpayEnabled: true }],
-    ['a live merchant is already validated', { worldpayValidatedAt: '2026-11-20T09:00:00.000Z' }],
-  ] as const) {
-    it(`moves to Required "Worldpay credentials validated" once ${label}`, () => {
-      const shown = keys(overrides);
-      assert.ok(shown.includes('worldpay_credentials_validated'));
-      assert.ok(!shown.includes('worldpay_setup'));
-    });
-  }
 });
 
 describe('self-declared ticks and percentages', () => {
@@ -141,22 +150,22 @@ describe('self-declared ticks and percentages', () => {
   });
 
   it('works out a percentage for each section and overall', () => {
-    // Required shown: platform live, terms, SOPs, formulary (4). Optional shown: Worldpay link + 6 (7).
-    const view = buildGoLiveChecklist(ORG, signals({ organisationStatus: 'LIVE', termsAcceptedAt: '2026-11-19T09:00:00.000Z' }), [
+    // Required: platform live, SOPs, formulary (3). Optional: demo, training, Worldpay + 5 (8).
+    const view = buildGoLiveChecklist(ORG, signals({ organisationStatus: 'LIVE' }), [
       tick('sops_approved'),
       tick('staff_training'),
     ]);
     assert.deepEqual(view.sections, [
-      { section: 'required', done: 3, total: 4, percent: 75 },
-      { section: 'optional', done: 1, total: 7, percent: 14 },
+      { section: 'required', done: 2, total: 3, percent: 67 },
+      { section: 'optional', done: 1, total: 8, percent: 13 },
     ]);
-    assert.equal(view.percent, 36);
+    assert.equal(view.percent, 27);
     assert.equal(view.requiredComplete, false);
     assert.equal(view.complete, false);
   });
 
   it('is required-complete once every Required item is done', () => {
-    const view = buildGoLiveChecklist(ORG, signals({ organisationStatus: 'LIVE', termsAcceptedAt: '2026-11-19T09:00:00.000Z' }), [
+    const view = buildGoLiveChecklist(ORG, signals({ organisationStatus: 'LIVE' }), [
       tick('sops_approved'),
       tick('formulary_uploaded'),
     ]);
@@ -178,12 +187,4 @@ describe('checklistItemId', () => {
     assert.notEqual(checklistItemId(branch, 'sops_approved'), checklistItemId(branch, 'staff_training'));
     assert.notEqual(checklistItemId(branch, 'sops_approved'), checklistItemId('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'sops_approved'));
   });
-});
-
-it('the Partner Terms item is off the checklist, and out of the percentage, while HHH has the Terms switched off', () => {
-  const on = buildGoLiveChecklist(ORG, signals(), []);
-  const off = buildGoLiveChecklist(ORG, signals({ termsRequired: false }), []);
-  assert.ok(on.items.some(item => item.key === 'partner_terms_accepted'));
-  assert.ok(!off.items.some(item => item.key === 'partner_terms_accepted'));
-  assert.equal(off.items.length, on.items.length - 1);
 });
