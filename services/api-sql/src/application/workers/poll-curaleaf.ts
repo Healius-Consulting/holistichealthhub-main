@@ -21,7 +21,7 @@ import {
 import { advanceFulfilmentStatus } from '../orders/curaleaf-fulfilment.js';
 import { dispatchEmailEvent } from '../notifications/email-dispatch.js';
 import { curaleafApiRequest } from '../integrations/curaleaf.service.js';
-import { persistCuraleafPrescriptionIdentity } from '../prescriptions/curaleaf-prescription-record.js';
+import { persistCuraleafPrescriptionIdentity, prescriptionUpdateFulfilmentStatus } from '../prescriptions/curaleaf-prescription-record.js';
 import { curaleafSubOrders, rxKeyForCuraleafIdentity, snapshotRxList } from '../prescriptions/snapshot-rx.js';
 import { recordVerifiedPrescriberInDirectory } from '../prescriptions/verified-prescriber-directory.js';
 import type { CuraleafPurchaseOrderLike, CuraleafShipmentLike } from '../orders/curaleaf-fulfilment.js';
@@ -339,7 +339,7 @@ async function pollKind(
                 prescriberId: typeof identity.prior.prescriberId === 'string' ? identity.prior.prescriberId : null,
                 prescriptionState,
                 purchaseOrder: null,
-                fulfilmentStatus: prescriptionState === 'EXPIRED' || prescriptionState === 'FULFILLED' ? 'EXCEPTION' : 'SUPPLIER_PENDING',
+                fulfilmentStatus: prescriptionUpdateFulfilmentStatus(snapshot, identity.rxKey, prescriptionState),
                 rxKey: identity.rxKey,
               });
             }
