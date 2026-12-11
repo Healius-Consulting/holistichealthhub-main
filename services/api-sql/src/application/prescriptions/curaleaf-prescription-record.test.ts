@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   asCuraleafPrescriptionState,
+  livePurchaseOrderId,
   normalizeCuraleafPurchaseOrder,
+  prescriptionUpdateFulfilmentStatus,
   stampCuraleafPrescriptionOnSnapshot,
 } from './curaleaf-prescription-record.js';
 
@@ -133,5 +135,77 @@ describe('stampCuraleafPrescriptionOnSnapshot', () => {
       prescriptionId: 'curaleaf-rx-3',
       purchaseOrder: { id: 'po-3' },
     }), /explicit prescription key/i);
+  });
+});
+
+describe('a placed purchase order outlives its prescription', () => {
+  // The 12 Nov 2026 UAT orders: placed at Curaleaf on 19 Nov, prescriptions expired on
+  // 10 Dec (28 days), and every order dropped into Needs Action while Curaleaf still held
+  // the purchase order.
+  const placed = {
+    prescriptions: [{ id: 'rx-a', serialNumber: 'PBUAT26111201', issueDate: '2026-11-12' }],
+    curaleaf: {
+      purchaseOrderId: 'po-1', id: 'po-1', state: 'CREATED', purchaseOrderState: 'CREATED',
+      status: 'purchase_order_submitted', prescriptionId: 'cl-rx-1', prescriptionState: 'ACTIVE',
+    },
+    curaleafSubOrders: {
+      'rx-a': {
+        purchaseOrderId: 'po-1', id: 'po-1', state: 'CREATED', purchaseOrderState: 'CREATED',
+        status: 'purchase_order_submitted', prescriptionId: 'cl-rx-1', prescriptionState: 'ACTIVE',
+      },
+    },
+  };
+
+  it('records EXPIRED but keeps the order submitted with its purchase order', () => {
+    const next = stampCuraleafPrescriptionOnSnapshot(placed, {
+      prescriptionId: 'cl-rx-1', prescriptionState: 'EXPIRED', purchaseOrder: null, rxKey: 'rx-a',
+    }) as Record<string, any>;
+    assert.equal(next.curaleaf.status, 'purchase_order_submitted');
+    assert.equal(next.curaleaf.prescriptionState, 'EXPIRED');
+    assert.equal(next.curaleaf.purchaseOrderId, 'po-1');
+    assert.equal(next.curaleafSubOrders['rx-a'].purchaseOrderId, 'po-1');
+  });
+
+  it('leaves fulfilment alone while Curaleaf holds a live purchase order', () => {
+    for (const state of ['EXPIRED', 'FULFILLED', 'ACTIVE', 'PENDING']) {
+      assert.equal(prescriptionUpdateFulfilmentStatus(placed, 'rx-a', state), undefined, state);
+    }
+    assert.equal(livePurchaseOrderId(placed, 'rx-a'), 'po-1');
+  });
+
+  it('still closes an expired prescription that was never placed', () => {
+    const unplaced = { prescriptions: [{ id: 'rx-a', serialNumber: 'S1' }], curaleaf: { prescriptionId: 'cl-rx-1' } };
+    assert.equal(livePurchaseOrderId(unplaced, 'rx-a'), null);
+    assert.equal(prescriptionUpdateFulfilmentStatus(unplaced, 'rx-a', 'EXPIRED'), 'EXCEPTION');
+    assert.equal(prescriptionUpdateFulfilmentStatus(unplaced, 'rx-a', 'ACTIVE'), 'SUPPLIER_PENDING');
+    const next = stampCuraleafPrescriptionOnSnapshot(unplaced, {
+      prescriptionId: 'cl-rx-1', prescriptionState: 'EXPIRED', rxKey: 'rx-a',
+    }) as Record<string, any>;
+    assert.equal(next.curaleaf.status, 'prescription_closed');
+  });
+
+  it('treats a cancelled purchase order as gone', () => {
+    const cancelled = {
+      ...placed,
+      curaleafSubOrders: { 'rx-a': { ...placed.curaleafSubOrders['rx-a'], state: 'CANCELLED', purchaseOrderState: 'CANCELLED' } },
+    };
+    assert.equal(livePurchaseOrderId(cancelled, 'rx-a'), null);
+    assert.equal(prescriptionUpdateFulfilmentStatus(cancelled, 'rx-a', 'EXPIRED'), 'EXCEPTION');
+  });
+
+  it('judges each prescription on its own purchase order', () => {
+    const multi = {
+      prescriptions: [{ id: '1', serialNumber: 'S1' }, { id: '2', serialNumber: 'S2' }],
+      curaleaf: { purchaseOrderId: 'po-1', purchaseOrderState: 'CREATED' },
+      curaleafSubOrders: { 1: { purchaseOrderId: 'po-1', purchaseOrderState: 'CREATED' } },
+    };
+    assert.equal(livePurchaseOrderId(multi, '1'), 'po-1');
+    assert.equal(livePurchaseOrderId(multi, '2'), null);
+    assert.equal(prescriptionUpdateFulfilmentStatus(multi, '2', 'EXPIRED'), 'EXCEPTION');
+  });
+
+  it('reads older single-prescription orders that only kept the root record', () => {
+    const legacy = { prescriptions: [{ serialNumber: 'S1' }], curaleaf: { purchaseOrderId: 'po-9', purchaseOrderState: 'CREATED' } };
+    assert.equal(livePurchaseOrderId(legacy), 'po-9');
   });
 });
