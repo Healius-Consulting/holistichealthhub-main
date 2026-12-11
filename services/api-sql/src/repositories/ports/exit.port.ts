@@ -116,6 +116,8 @@ export type ScrubTargets = {
   /** Copies still in storage. */
   filePaths: string[];
   orders: Array<{ id: string; quoteSnapshot: unknown }>;
+  /** The branch's Curaleaf and Worldpay credentials in Secret Manager. */
+  secretResourceNames: string[];
 };
 
 export type PurgeTargets = {
@@ -123,6 +125,8 @@ export type PurgeTargets = {
   requestIds: string[];
   /** Onboarding forms, licences, CBPM declarations, signed Terms, Worldpay files and the exit ZIP. */
   filePaths: string[];
+  /** Credentials still in Secret Manager: only a branch scrubbed before the scrub deleted them. */
+  secretResourceNames: string[];
 };
 
 export type OffboardedBranch = {
@@ -148,7 +152,7 @@ export interface ExitRepository {
   listOffboarded(): Promise<OffboardedBranch[]>;
   scrubTargets(organisationId: string): Promise<ScrubTargets>;
   scrubOrderSnapshot(orderId: string, quoteSnapshot: Record<string, unknown>): Promise<void>;
-  /** One transaction: personal fields blanked, enquiries deleted, recordsDeletedAt set. */
+  /** One transaction: personal fields blanked, enquiries deleted, integrations disconnected, recordsDeletedAt set. */
   scrubBranch(input: { organisationId: string; patientIds: string[]; submissionIds: string[] }): Promise<Record<string, number>>;
   purgeTargets(organisation: { id: string; gphcNumber: string }): Promise<PurgeTargets>;
   /** Blanks one staff member's name and email and disables them. The row stays: orders point at it. */

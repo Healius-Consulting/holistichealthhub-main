@@ -8,6 +8,7 @@ import {
   worldpayRefundAction,
   type WorldpayPaymentQuery,
 } from '../payments/worldpay-query.js';
+import { destroySupersededSecretVersions } from './secret-versions.js';
 
 const secretClient = new SecretManagerServiceClient();
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -268,10 +269,12 @@ export async function writeWorldpayCredential(
         },
       });
     }
-    await secretClient.addSecretVersion({
+    const [added] = await secretClient.addSecretVersion({
       parent: resourceName,
       payload: { data: Buffer.from(JSON.stringify(worldpaySecretPayload(credential)), 'utf8') },
     });
+    // Replaced merchant credentials must not linger in Secret Manager.
+    await destroySupersededSecretVersions(secretClient, resourceName, added.name);
     return resourceName;
   } catch (error) {
     if (error instanceof HttpError) throw error;
@@ -284,13 +287,18 @@ export async function writeWorldpayCredential(
   }
 }
 
+/**
+ * Disconnect: a revoked marker becomes `latest`, so nothing reads a credential any
+ * more, and every earlier version (the real username and password) is destroyed.
+ */
 export async function revokeWorldpayCredential(resourceName: string | null) {
   if (!resourceName || !allowedSecretResource(resourceName)) return;
   try {
-    await secretClient.addSecretVersion({
+    const [added] = await secretClient.addSecretVersion({
       parent: resourceName,
       payload: { data: Buffer.from(JSON.stringify({ revokedAt: new Date().toISOString() }), 'utf8') },
     });
+    await destroySupersededSecretVersions(secretClient, resourceName, added.name);
   } catch {
     // The connection is still marked disconnected even if secret overwrite fails.
   }

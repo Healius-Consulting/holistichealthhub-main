@@ -93,6 +93,7 @@ const SCRUB_TARGETS_GQL = `
     eligibilitySubmissions(where: { assignedOrganisationId: { eq: $id } }, limit: $limit) { id }
     prescriptionFiles(where: { organisationId: { eq: $id }, deletedAt: { isNull: true } }, limit: $limit) { storagePath }
     orders(where: { organisationId: { eq: $id } }, limit: $limit) { id quoteSnapshot }
+    integrationConnections(where: { organisationId: { eq: $id }, secretResourceName: { isNull: false } }, limit: 50) { secretResourceName }
   }
 `;
 
@@ -139,6 +140,9 @@ const SCRUB_BRANCH_GQL = `
     tasks: staffTask_deleteMany(where: { organisationId: { eq: $org } })
     prices: pharmacyPrice_deleteMany(where: { organisationId: { eq: $org } })
     contactNotes: patientContactEvent_updateMany(where: { organisationId: { eq: $org } }, data: { note: null })
+    integrations: integrationConnection_updateMany(where: { organisationId: { eq: $org } }, data: {
+      status: DISCONNECTED, secretResourceName: null, maskedCredential: null, leaseUntil: null, updatedAt_expr: "request.time"
+    })
     enquiryConditions: eligibilityCondition_deleteMany(where: { submissionId: { in: $submissionIds } })
     enquiries: eligibilitySubmission_deleteMany(where: { id: { in: $submissionIds } })
     branch: organisation_update(key: { id: $org }, data: { recordsDeletedAt_expr: "request.time", exitExportPath: null, updatedAt_expr: "request.time" })
@@ -153,6 +157,7 @@ const PURGE_TARGETS_GQL = `
     partnerTermsAcceptances(where: { organisationId: { eq: $id } }, limit: 500) { signedCopyPath }
     worldpayApplications(where: { gphcNumber: { eq: $gphc } }, limit: 50) { pdfStoragePath xlsxStoragePath }
     organisation(key: { id: $id }) { exitExportPath }
+    integrationConnections(where: { organisationId: { eq: $id }, secretResourceName: { isNull: false } }, limit: 50) { secretResourceName }
   }
 `;
 
@@ -265,12 +270,14 @@ export class SqlExitRepository implements ExitRepository {
       eligibilitySubmissions: Array<{ id: string }>;
       prescriptionFiles: Array<{ storagePath: string }>;
       orders: Array<{ id: string; quoteSnapshot: unknown }>;
+      integrationConnections: Array<{ secretResourceName: Path }>;
     }, { id: string; limit: number }>(SCRUB_TARGETS_GQL, { variables: { id: asUuid(organisationId), limit: ROW_LIMIT } });
     return {
       patientIds: result.data.patients.map(row => asUuid(row.id)),
       submissionIds: result.data.eligibilitySubmissions.map(row => asUuid(row.id)),
       filePaths: paths(...result.data.prescriptionFiles.map(row => row.storagePath)),
       orders: result.data.orders,
+      secretResourceNames: [...new Set(paths(...(result.data.integrationConnections ?? []).map(row => row.secretResourceName)))],
     };
   }
 
@@ -300,6 +307,7 @@ export class SqlExitRepository implements ExitRepository {
       partnerTermsAcceptances: Array<{ signedCopyPath: Path }>;
       worldpayApplications: Array<{ pdfStoragePath: Path; xlsxStoragePath: Path }>;
       organisation: { exitExportPath: Path } | null;
+      integrationConnections: Array<{ secretResourceName: Path }>;
     }, { id: string; gphc: string }>(PURGE_TARGETS_GQL, { variables: { id: asUuid(organisation.id), gphc: organisation.gphcNumber } });
     const data = result.data;
     const requests = new Map([...data.byBranch, ...data.byGphc].map(row => [asUuid(row.id), row]));
@@ -312,6 +320,7 @@ export class SqlExitRepository implements ExitRepository {
         ...data.worldpayApplications.flatMap(row => [row.pdfStoragePath, row.xlsxStoragePath]),
         data.organisation?.exitExportPath,
       ))],
+      secretResourceNames: [...new Set(paths(...(data.integrationConnections ?? []).map(row => row.secretResourceName)))],
     };
   }
 

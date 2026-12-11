@@ -60,6 +60,7 @@ import {
   prescriptionItemsFromSnapshot,
 } from '../orders/prescription-units.js';
 import { curaleafPrescriptionCreatePayload, curaleafPurchaseOrderPayload } from './curaleaf-placement-payload.js';
+import { destroySupersededSecretVersions } from './secret-versions.js';
 import { StorageProvider } from '../../providers/storage/storage.provider.js';
 import { MAX_PRESCRIPTION_UPLOAD_BYTES } from '../../providers/storage/upload-constraints.js';
 import type { IntegrationConnectionRecord, IntegrationEnvironment } from '../../repositories/ports/integration.port.js';
@@ -316,10 +317,12 @@ export async function writeCuraleafCredential(
         },
       });
     }
-    await secretClient.addSecretVersion({
+    const [added] = await secretClient.addSecretVersion({
       parent: resourceName,
       payload: { data: Buffer.from(JSON.stringify(payload), 'utf8') },
     });
+    // The replaced key must not linger in Secret Manager (DPA Sch. 3 §2(d)-(f)).
+    await destroySupersededSecretVersions(secretClient, resourceName, added.name);
     return resourceName;
   } catch (error) {
     if (error instanceof HttpError) throw error;

@@ -45,7 +45,7 @@ const offboarded = (overrides: Partial<OffboardedBranch> = {}): OffboardedBranch
   ...overrides,
 });
 
-function harness(options: { branches?: OffboardedBranch[]; missing?: string[]; failScrub?: string } = {}) {
+function harness(options: { branches?: OffboardedBranch[]; missing?: string[]; failScrub?: string; secrets?: string[]; failSecret?: string } = {}) {
   const calls: string[] = [];
   const audits: AppendAuditInput[] = [];
   const saved = new Map<string, Buffer>();
@@ -64,6 +64,7 @@ function harness(options: { branches?: OffboardedBranch[]; missing?: string[]; f
         submissionIds: ['s-1'],
         filePaths: [`prescriptions/${id}/f-1`],
         orders: [{ id: 'o-1', quoteSnapshot: { prescriptions: [{ patientName: 'Jane' }], paymentQuote: { totalPence: 1 } } }, { id: 'o-2', quoteSnapshot: { scrubbed: true } }],
+        secretResourceNames: options.secrets ?? [],
       };
     },
     async scrubOrderSnapshot(orderId, snapshot) { calls.push(`scrubSnapshot:${orderId}:${JSON.stringify(snapshot)}`); },
@@ -73,7 +74,7 @@ function harness(options: { branches?: OffboardedBranch[]; missing?: string[]; f
       return { patients: 1 };
     },
     async anonymiseStaff(uid) { calls.push(`anonymise:${uid}`); },
-    async purgeTargets(org) { return { staffUids: ['staff-1', 'staff-2'], requestIds: ['req-9'], filePaths: [`pharmacy-onboarding/${org.id}/form.pdf`] }; },
+    async purgeTargets(org) { return { staffUids: ['staff-1', 'staff-2'], requestIds: ['req-9'], filePaths: [`pharmacy-onboarding/${org.id}/form.pdf`], secretResourceNames: options.secrets ?? [] }; },
     async purgeBranch(input) { calls.push(`purgeBranch:${input.organisationId}:${input.staffUids.join(',')}`); return { organisation: 1 }; },
   };
   const storage: ExitStorage = {
@@ -94,6 +95,10 @@ function harness(options: { branches?: OffboardedBranch[]; missing?: string[]; f
       reinstated: async input => { clickup.push(`reinstated:${input.organisation.id}`); },
     },
     deleteAuthUsers: async uids => { authDeleted.push(uids); },
+    deleteSecret: async name => {
+      if (name === options.failSecret) throw Object.assign(new Error('Secret Manager unavailable'), { code: 14 });
+      calls.push(`deleteSecret:${name}`);
+    },
     now: () => NOW,
   };
   return { deps, calls, audits, saved, deleted, clickup, authDeleted };
@@ -218,6 +223,38 @@ describe('the nightly exit retention run', () => {
     assert.deepEqual(h.calls, []);
     assert.deepEqual(h.deleted, []);
     assert.deepEqual(h.audits, []);
+  });
+
+  it('deletes the stored Curaleaf and Worldpay keys at the 60-day scrub, before the rows that point at them', async () => {
+    const secrets = ['projects/p/secrets/hhh-curaleaf-org-1-europe-west2', 'projects/p/secrets/hhh-worldpay-org-1-europe-west2'];
+    const h = harness({ branches: [offboarded()], secrets });
+    const run = await applyExitRetention(h.deps);
+    assert.deepEqual(run.scrubbed, ['org-1']);
+    assert.deepEqual(h.calls.slice(0, 2), secrets.map(name => `deleteSecret:${name}`));
+    assert.equal(h.calls.at(-1), 'scrubBranch:org-1:p-1:s-1');
+    assert.equal((h.audits.at(-1)?.details as Record<string, unknown> | undefined)?.credentials, 2);
+  });
+
+  it('leaves the rows alone when a key cannot be deleted, so the next run tries again', async () => {
+    const h = harness({ branches: [offboarded()], secrets: ['projects/p/secrets/hhh-curaleaf-org-1-europe-west2'], failSecret: 'projects/p/secrets/hhh-curaleaf-org-1-europe-west2' });
+    const run = await applyExitRetention(h.deps);
+    assert.deepEqual(run.scrubbed, []);
+    assert.deepEqual(run.failed, [{ id: 'org-1', reason: 'Secret Manager unavailable' }]);
+    assert.ok(!h.calls.some(call => call.startsWith('scrubBranch')), 'the pointers survive for the retry');
+    assert.ok(!h.calls.some(call => call.startsWith('scrubSnapshot')));
+  });
+
+  it('deletes keys left on a branch scrubbed before keys were deleted, at the six-year purge', async () => {
+    const secret = 'projects/p/secrets/hhh-curaleaf-org-1-europe-west2';
+    const h = harness({ branches: [offboarded({ offboardedAt: '2020-12-01T00:00:00.000Z', recordsDeletedAt: '2021-02-01T00:00:00Z', exitExportPath: null })], secrets: [secret] });
+    await applyExitRetention(h.deps);
+    assert.deepEqual(h.calls, [`deleteSecret:${secret}`, 'anonymise:staff-1', 'anonymise:staff-2', 'purgeBranch:org-1:staff-1,staff-2']);
+  });
+
+  it('a dry run deletes no keys', async () => {
+    const h = harness({ branches: [offboarded()], secrets: ['projects/p/secrets/hhh-curaleaf-org-1-europe-west2'] });
+    await applyExitRetention(h.deps, { dryRun: true });
+    assert.deepEqual(h.calls, []);
   });
 
   it('reports a failing branch and carries on with the rest', async () => {
