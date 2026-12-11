@@ -168,7 +168,17 @@ export async function exitExportLink(deps: OffboardingDeps, organisation: Branch
 export type ExitRetentionDeps = Omit<OffboardingDeps, 'clickup'> & {
   /** Firebase Auth accounts of the branch's staff, at the six-year purge. */
   deleteAuthUsers(uids: string[]): Promise<void>;
+  /** One Curaleaf or Worldpay secret in Secret Manager. Already gone is success; other failures throw. */
+  deleteSecret(resourceName: string): Promise<void>;
 };
+
+/**
+ * The branch's stored API keys go before the rows that point at them: if Secret
+ * Manager fails, the pointers survive and tomorrow's run tries again.
+ */
+async function deleteSecrets(deps: ExitRetentionDeps, names: string[]) {
+  for (const name of names) await deps.deleteSecret(name);
+}
 
 export type ExitRetentionRun = {
   examined: number;
@@ -183,6 +193,7 @@ export async function scrubExitedBranch(deps: ExitRetentionDeps, branch: Offboar
   // Files first: if storage fails the rows are untouched and tomorrow's run tries again.
   for (const path of targets.filePaths) await deleteQuietly(deps.storage, path);
   await deleteQuietly(deps.storage, branch.exitExportPath);
+  await deleteSecrets(deps, targets.secretResourceNames);
   for (const order of targets.orders) {
     if (!isScrubbedSnapshot(order.quoteSnapshot)) await deps.repo.scrubOrderSnapshot(order.id, scrubOrderSnapshot(order.quoteSnapshot));
   }
@@ -193,7 +204,7 @@ export async function scrubExitedBranch(deps: ExitRetentionDeps, branch: Offboar
     recordType: 'Organisation',
     recordId: branch.id,
     surface: 'system',
-    details: { ...counts, files: targets.filePaths.length, orders: targets.orders.length },
+    details: { ...counts, files: targets.filePaths.length, orders: targets.orders.length, credentials: targets.secretResourceNames.length },
   });
   return counts;
 }
@@ -201,6 +212,8 @@ export async function scrubExitedBranch(deps: ExitRetentionDeps, branch: Offboar
 export async function purgeExitedBranch(deps: ExitRetentionDeps, branch: OffboardedBranch) {
   const targets = await deps.repo.purgeTargets(branch);
   for (const path of targets.filePaths) await deleteQuietly(deps.storage, path);
+  // Only a branch scrubbed before the scrub deleted its keys still has any here.
+  await deleteSecrets(deps, targets.secretResourceNames);
   // Staff before the transaction that marks the branch purged: if this fails part-way,
   // tomorrow's run finds the branch unpurged and anonymises them all again.
   for (const uid of targets.staffUids) await deps.repo.anonymiseStaff(uid);
@@ -213,7 +226,7 @@ export async function purgeExitedBranch(deps: ExitRetentionDeps, branch: Offboar
     recordType: 'Organisation',
     recordId: branch.id,
     surface: 'system',
-    details: { gphcNumber: branch.gphcNumber, name: branch.name, staff: targets.staffUids.length, files: targets.filePaths.length, ...counts },
+    details: { gphcNumber: branch.gphcNumber, name: branch.name, staff: targets.staffUids.length, files: targets.filePaths.length, credentials: targets.secretResourceNames.length, ...counts },
   });
   return counts;
 }

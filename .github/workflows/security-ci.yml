@@ -50,16 +50,23 @@ jobs:
           test ! -f dist-pharmacy/index.html
           test ! -f dist-admin/index.html
           test ! -f dist-portal/index.html
-          ! grep -R -q "HHH administration" dist-pharmacy dist-public
-          ! grep -R -q "Secure handover" dist-admin dist-public
-          ! grep -R -q "Staff sign in" dist-public
-          ! grep -R -q "devPortal" dist-public dist-portal
+          # bash -e ignores a failing `! grep`, so each check exits explicitly.
+          deny() {
+            if grep -R -q "$1" "${@:2}" 2>/dev/null; then
+              echo "::error::\"$1\" must not appear in ${*:2}"
+              exit 1
+            fi
+          }
+          deny "HHH administration" dist-pharmacy dist-public
+          deny "Secure handover" dist-admin dist-public
+          deny "Staff sign in" dist-public
+          deny "devPortal" dist-public dist-portal
           # The public site must keep recognising printed ?mode=eligibility QR links.
           # The portal bundle must not.
-          ! grep -R -q "mode=eligibility" dist-portal
-          ! grep -R -q "FIREBASE_SERVICE_ACCOUNT_JSON" dist-public dist-portal
-          ! grep -R -q "hpp-sandbox.worldpay.com" services/api-sql
-          ! grep -R -q "Guaranteed Try" services/api-sql
+          deny "mode=eligibility" dist-portal
+          deny "FIREBASE_SERVICE_ACCOUNT_JSON" dist-public dist-portal
+          deny "hpp-sandbox.worldpay.com" services/api-sql
+          deny "Guaranteed Try" services/api-sql
 
   infrastructure:
     runs-on: ubuntu-latest
@@ -80,6 +87,8 @@ jobs:
       VITE_FIREBASE_APP_CHECK_SITE_KEY: ci-app-check-site-key
       VITE_REQUIRE_APP_CHECK: "true"
     strategy:
+      # Each image reports its own result; one failing build must not cancel the others.
+      fail-fast: false
       matrix:
         include:
           - name: api
@@ -116,11 +125,15 @@ jobs:
           format: sarif
           output: trivy-${{ matrix.name }}.sarif
           severity: HIGH,CRITICAL
+          # Without this, trivy-action drops the severity filter for SARIF output and
+          # exit-code 1 fires on any finding, mediums included.
+          limit-severities-for-sarif: true
           ignore-unfixed: true
           scanners: vuln
           exit-code: 1
       - uses: github/codeql-action/upload-sarif@v4
-        if: always()
+        # Still upload after Trivy fails, but not when the build failed and there is no report.
+        if: always() && hashFiles(format('trivy-{0}.sarif', matrix.name)) != ''
         with:
           sarif_file: trivy-${{ matrix.name }}.sarif
 
