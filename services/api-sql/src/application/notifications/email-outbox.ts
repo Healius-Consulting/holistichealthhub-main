@@ -169,12 +169,28 @@ export async function queueSharedEmail(
   return { queued: outcome.created };
 }
 
-export async function listPlatformAdminRecipients(identityRepo: IdentityRepositoryPort) {
+/**
+ * Admin alerts an admin has asked not to receive, as template codes, kept on their
+ * staff preferences under this key. Set on the account by hand; there is no screen for it.
+ */
+export const MUTED_ADMIN_EMAILS_KEY = 'mutedAdminEmails';
+
+export function mutedAdminEmailsOf(preferences: unknown): string[] {
+  const given = preferences && typeof preferences === 'object'
+    ? (preferences as Record<string, unknown>)[MUTED_ADMIN_EMAILS_KEY]
+    : undefined;
+  return Array.isArray(given) ? given.filter((item): item is string => typeof item === 'string') : [];
+}
+
+/** Every platform admin, less any who muted `kind`. */
+export async function listPlatformAdminRecipients(identityRepo: IdentityRepositoryPort, kind?: EmailTemplateCode) {
   const admins = await identityRepo.listPlatformAdmins();
-  return dedupeRecipients(admins.map(admin => ({
-    email: admin.email,
-    displayName: admin.displayName,
-  })));
+  return dedupeRecipients(admins
+    .filter(admin => !kind || !mutedAdminEmailsOf(admin.preferences).includes(kind))
+    .map(admin => ({
+      email: admin.email,
+      displayName: admin.displayName,
+    })));
 }
 
 function ownerRecipient(_staff: StaffUserRecord[], organisation: OrganisationRecord | null | undefined) {

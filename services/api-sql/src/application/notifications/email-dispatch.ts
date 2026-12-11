@@ -45,6 +45,7 @@ export type DispatchEmailEventInput = {
 };
 
 async function recipientsFor(
+  code: EmailTemplateCode,
   audience: EmailAudience,
   input: DispatchEmailEventInput,
   to: EmailRecipient | null | undefined,
@@ -55,7 +56,7 @@ async function recipientsFor(
   }
   if (audience === 'admin') {
     if (!input.identityRepo) return [];
-    return listPlatformAdminRecipients(input.identityRepo);
+    return listPlatformAdminRecipients(input.identityRepo, code);
   }
   const organisationId = String(input.organisationId || '').trim();
   if (!organisationId || !input.identityRepo || !input.organisationRepo) return [];
@@ -78,7 +79,7 @@ export async function dispatchEmailEvent(event: EmailEventName, input: DispatchE
     const payload = override?.payload ?? input.payload ?? {};
     const keyParts = override?.keyParts ?? input.keyParts ?? [event, code];
     const to = override && 'to' in override ? override.to : input.to;
-    const recipients = await recipientsFor(EMAILS[code].audience, input, to);
+    const recipients = await recipientsFor(code, EMAILS[code].audience, input, to);
     if (!recipients.length) continue;
 
     let nextAttemptAt = override?.nextAttemptAt ?? input.nextAttemptAt ?? null;

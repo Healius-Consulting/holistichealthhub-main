@@ -13,6 +13,7 @@ import {
 } from '../../application/organisation/brand-logo.js';
 import { ReferralLinkService } from '../../application/referrals/referral-link.service.js';
 import { HttpError } from '../../domain/common/errors.js';
+import { MUTED_ADMIN_EMAILS_KEY, mutedAdminEmailsOf } from '../../application/notifications/email-outbox.js';
 import { liftSuspensionStatus, suspendStatus } from '../../application/organisation/suspension.js';
 import { manualGoLiveChange, sendGoLiveEmail } from '../../application/organisation/curaleaf-activation.js';
 import { sqlOnboardingEmails } from '../../application/pharmacy-onboarding/onboarding-emails.service.js';
@@ -114,6 +115,13 @@ const defaultPreferences = {
   enhancedFocus: false,
   underlineLinks: false,
 };
+
+/** Stored preferences as the portal sees them: the email mutes are server-side only. */
+function uiPreferencesOf(stored: unknown) {
+  if (!stored || typeof stored !== 'object') return defaultPreferences;
+  const { [MUTED_ADMIN_EMAILS_KEY]: _muted, ...ui } = stored as Record<string, unknown>;
+  return ui;
+}
 
 function authenticatedStaff(context: RequestContext | undefined) {
   if (!context || context.kind === 'public') {
@@ -357,7 +365,7 @@ export function createPortalSetupRouter(): Router {
     try {
       const scope = authenticatedStaff(req.context);
       const staff = await identityRepo.findStaffUser(scope.uid);
-      res.status(200).json(staff?.preferences ?? defaultPreferences);
+      res.status(200).json(staff?.preferences ? uiPreferencesOf(staff.preferences) : defaultPreferences);
     } catch (error) {
       next(error);
     }
@@ -368,8 +376,13 @@ export function createPortalSetupRouter(): Router {
     try {
       const scope = authenticatedStaff(req.context);
       const preferences = preferencesInputSchema.parse(req.body);
+      // The portal sends its UI settings only; an admin's email mutes ride along untouched.
+      const muted = mutedAdminEmailsOf((await identityRepo.findStaffUser(scope.uid))?.preferences);
 
-      await organisationRepo.updateStaffPreferences(scope.uid, preferences);
+      await organisationRepo.updateStaffPreferences(
+        scope.uid,
+        muted.length ? { ...preferences, [MUTED_ADMIN_EMAILS_KEY]: muted } : preferences,
+      );
       res.status(200).json(preferences);
     } catch (error) {
       next(error);

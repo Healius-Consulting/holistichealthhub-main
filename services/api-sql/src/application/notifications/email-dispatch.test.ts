@@ -4,6 +4,7 @@ import type { IdentityRepositoryPort, StaffUserRecord } from '../../repositories
 import type { NotificationRepositoryPort } from '../../repositories/ports/notification.port.js';
 import type { OrganisationRecord, OrganisationRepositoryPort } from '../../repositories/ports/organisation.port.js';
 import { dispatchEmailEvent } from './email-dispatch.js';
+import { listPlatformAdminRecipients } from './email-outbox.js';
 
 const eastwoodId = '6d0176bb-89a0-4e32-9bce-c934c9557c42';
 
@@ -88,6 +89,31 @@ describe('dispatchEmailEvent', () => {
     assert.equal(enqueued.length, 1);
     assert.equal(enqueued[0]?.templateCode, 'admin_new_enquiry_received');
     assert.equal(enqueued[0]?.encryptedRecipient, 'admin@hhh.test');
+  });
+
+  it('skips an admin who muted the new enquiry alert, and only that alert', async () => {
+    const muted: StaffUserRecord = {
+      ...admin,
+      uid: 'muted-uid',
+      email: 'muted@hhh.test',
+      preferences: { theme: 'light', mutedAdminEmails: ['admin_new_enquiry_received'] },
+    };
+    const enqueued: Array<Record<string, unknown>> = [];
+    await dispatchEmailEvent('enquiry.submitted', {
+      notificationRepo: notificationRepo(enqueued),
+      identityRepo: identityRepo([], [admin, muted]),
+      organisationRepo: organisationRepo(null),
+      mails: {
+        admin_new_enquiry_received: {
+          payload: { firstName: 'Avery', caseReference: 'HHH-1' },
+          keyParts: ['admin-enquiry', 'case-1'],
+        },
+      },
+    });
+    assert.deepEqual(enqueued.map(item => item.encryptedRecipient), ['admin@hhh.test']);
+
+    const other = await listPlatformAdminRecipients(identityRepo([], [admin, muted]), 'curaleaf_new_account_application');
+    assert.deepEqual(other.map(item => item.email), ['admin@hhh.test', 'muted@hhh.test']);
   });
 
   it('queues only admin mail when no pharmacy is assigned', async () => {
