@@ -102,9 +102,6 @@ export function pharmsmartRedeemNext(result: PharmsmartLoginResult):
   return { action: 'session', customToken: result.customToken };
 }
 
-/** Tags a booking made from the portal's Onboarding queue; Calendly carries UTM values onto the booking. */
-export const PORTAL_ONBOARDING_QUEUE_UTM = { source: 'hhh-portal', campaign: 'onboarding-queue' } as const;
-
 export function pharmsmartOnboardingBookingUrl(
   person: Pick<PharmsmartWelcome, 'firstName' | 'lastName' | 'email'>,
   options?: { embed?: boolean; hostname?: string; utm?: { source: string; campaign: string } },

@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { sqlClickupHooks } from '../../application/clickup/clickup-hooks.js';
 import {
   loadGoLiveChecklist,
+  recordDemoOpened,
   setGoLiveChecklistItem,
   type GoLiveChecklistDeps,
 } from '../../application/organisation/go-live-checklist.js';
@@ -44,10 +45,6 @@ export function createPortalGoLiveChecklistRouter(): Router {
     findOrganisation: id => organisationRepo.findOrganisationById(id),
     checklistRepo: new SqlGoLiveChecklistRepository(),
     findWorldpayConnection: id => integrationRepo.findConnection(id, 'WORLDPAY'),
-    partnerTerms: async () => {
-      const state = await partnerTermsState({ content: new SqlPlatformContentRepository(), repo: new SqlPartnerTermsRepository() });
-      return { on: state.on, documentId: state.document?.id ?? null };
-    },
     clickup: sqlClickupHooks(),
   };
 
@@ -112,6 +109,17 @@ export function createPortalGoLiveChecklistRouter(): Router {
         done,
         uid: tenant.uid,
       }));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // The first time anyone at the branch opens the demo account ticks "Explore the demo account".
+  router.post('/portal/go-live-checklist/demo-opened', requireCsrf, requireStaff('pharmacy'), async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const tenant = assertTenantScope(req.context!);
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.status(200).json(await recordDemoOpened(deps, { organisationId: tenant.organisationId, uid: tenant.uid }));
     } catch (error) {
       next(error);
     }

@@ -8,23 +8,13 @@ import {
   holdMessageFromDetails,
   holdMessageOrGeneric,
   textWithEmailLinks,
-  ONBOARDING_QUEUE,
-  onboardingQueueItems,
   pharmacyAccountState,
   pharmacyAccountStateFromCode,
   PHARMACY_ACCOUNT_STATE_COPY,
   preLiveLockedScreen,
 } from '../src/onboarding/branchOnboarding.ts';
-import { PORTAL_ONBOARDING_QUEUE_UTM, pharmsmartOnboardingBookingUrl } from '../src/auth/pharmsmart-login.ts';
+import { pharmsmartOnboardingBookingUrl } from '../src/auth/pharmsmart-login.ts';
 import { shouldDispatchSessionEnded } from '../src/shared/sessionEnded.ts';
-
-const queue = (overrides: Partial<Parameters<typeof onboardingQueueItems>[0]> = {}) => onboardingQueueItems({
-  live: false,
-  termsAccepted: true,
-  worldpaySubmittedAt: null,
-  demoActive: false,
-  ...overrides,
-});
 
 test('the status card has four states, and Live has none', () => {
   assert.equal(pharmacyAccountState('onboarding'), 'being_set_up');
@@ -130,72 +120,32 @@ test('nothing is locked live, in Demo mode, or in the local sandbox', () => {
   assert.equal(preLiveLockedScreen('orders', { workspaceMode: 'training', demo: false, sandbox: true }), false);
 });
 
-test('the queue is a fixed list in the brief order', () => {
-  assert.deepEqual(ONBOARDING_QUEUE.map(entry => entry.id), ['awaiting_curaleaf', 'worldpay', 'demo_account', 'demo_call']);
-});
-
-test('Under Process is never clickable and ticks itself at Live', () => {
-  const waiting = queue()[0];
-  assert.equal(waiting.state, 'waiting');
-  assert.equal(waiting.action, null);
-  assert.equal(waiting.status, 'Under Process');
-  const done = queue({ live: true })[0];
-  assert.equal(done.state, 'done');
-  assert.equal(done.action, null);
-  assert.equal(done.status, 'Live');
-});
-
-test('Worldpay offers the form, then shows Submitted with the date and no button', () => {
-  const open = queue()[1];
-  assert.deepEqual(open.action, { kind: 'worldpay', label: 'Submit Form' });
-  const sent = queue({ worldpaySubmittedAt: '2026-11-20T09:00:00.000Z' })[1];
-  assert.equal(sent.state, 'done');
-  assert.equal(sent.action, null);
-  assert.equal(sent.status, 'Submitted 20 November 2026');
-});
-
-test('a branch without accepted Partner Terms is offered the Terms first, not a dead end', () => {
-  const item = queue({ termsAccepted: false })[1];
-  assert.equal(item.state, 'open');
-  assert.deepEqual(item.action, { kind: 'terms', label: 'Accept Partner Terms' });
-  assert.match(item.detail, /Accept the Partner Terms first/);
-});
-
-test('the demo account item turns Demo mode on, and says so once it is on', () => {
-  assert.deepEqual(queue()[2].action, { kind: 'demo', label: 'Open Demo Account' });
-  const on = queue({ demoActive: true })[2];
-  assert.equal(on.action, null);
-  assert.equal(on.status, 'Demo mode is on');
-  assert.deepEqual(queue()[3].action, { kind: 'book', label: 'Book a Call' });
-});
-
-test('a booking from the queue carries the portal UTM tag; other bookings do not', () => {
+test('a booking can carry a UTM tag; other bookings do not', () => {
   const person = { firstName: 'Asha', lastName: 'Patel', email: 'asha@example.co.uk' };
-  const tagged = new URL(pharmsmartOnboardingBookingUrl(person, { utm: PORTAL_ONBOARDING_QUEUE_UTM }));
+  const tagged = new URL(pharmsmartOnboardingBookingUrl(person, { utm: { source: 'hhh-portal', campaign: 'onboarding' } }));
   assert.equal(tagged.searchParams.get('utm_source'), 'hhh-portal');
-  assert.equal(tagged.searchParams.get('utm_campaign'), 'onboarding-queue');
+  assert.equal(tagged.searchParams.get('utm_campaign'), 'onboarding');
   assert.equal(tagged.searchParams.get('name'), 'Asha Patel');
   const plain = new URL(pharmsmartOnboardingBookingUrl(person));
   assert.equal(plain.searchParams.get('utm_source'), null);
   assert.equal(plain.searchParams.get('utm_campaign'), null);
 });
 
-test('the portal shows one Under Process banner, and the Onboarding page embeds the go-live checklist', () => {
+test('the portal shows one Under Process banner, and the Onboarding page has one list: the go-live checklist', () => {
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
   assert.equal((app.match(/<AwaitingSetupBanner/g) ?? []).length, 1);
   assert.doesNotMatch(app, /'Awaiting Curaleaf' :/, 'the old Step 1 banner text is gone');
   const page = readFileSync(new URL('../src/pages/PharmacyOnboarding.tsx', import.meta.url), 'utf8');
-  assert.match(page, /<GoLiveChecklist\b/);
+  assert.equal((page.match(/<GoLiveChecklist\b/g) ?? []).length, 1);
+  assert.doesNotMatch(page, /onboardingQueue|pharmacy-onboarding__queue|Book a Call/, 'the separate Onboarding queue is gone');
   const header = readFileSync(new URL('../src/components/Header.tsx', import.meta.url), 'utf8');
   assert.match(header, /screen: 'onboarding'/);
 });
 
-test('a branch whose Worldpay keys are connected has no Worldpay form to send', () => {
-  const item = onboardingQueueItems({ live: true, termsAccepted: true, worldpaySubmittedAt: null, worldpayConnected: true, demoActive: false })
-    .find(entry => entry.id === 'worldpay')!;
-  assert.equal(item.state, 'done');
-  assert.equal(item.status, 'Connected');
-  assert.equal(item.action, null);
-  const open = onboardingQueueItems({ live: true, termsAccepted: true, worldpaySubmittedAt: null, demoActive: false }).find(entry => entry.id === 'worldpay')!;
-  assert.equal(open.action?.kind, 'worldpay');
+test('signing the Partner Terms on the Onboarding page opens the Worldpay form only when the pharmacy was on its way to it', () => {
+  const page = readFileSync(new URL('../src/pages/PharmacyOnboarding.tsx', import.meta.url), 'utf8');
+  const accepted = page.slice(page.indexOf('onAccepted={() => {'), page.indexOf('<WorldpayApplicationForm'));
+  assert.match(accepted, /if \(worldpayAfterTerms\) setWorldpayOpen\(true\)/);
+  assert.equal((page.match(/setWorldpayOpen\(true\)/g) ?? []).length, 2, 'the Worldpay button, and after Terms opened from it');
+  assert.match(page, /onClick=\{\(\) => \{ setWorldpayAfterTerms\(false\); setTermsOpen\(true\); \}\}>Read and Sign/);
 });

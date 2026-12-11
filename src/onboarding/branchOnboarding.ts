@@ -1,7 +1,7 @@
 /**
  * The pharmacy portal's onboarding rules, kept free of React so they can be tested:
- * the account status card, the Under Process banner, the screens that wait for
- * go-live, and the Onboarding queue.
+ * the account status card, the Under Process banner and the screens that wait for
+ * go-live. The Onboarding page's list is the go-live checklist (src/components/GoLiveChecklist.tsx).
  */
 
 const UK_DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' });
@@ -162,106 +162,4 @@ export function awaitingSetupBanner(input: {
     submitted: date ? `Submitted ${date}` : null,
     body: 'Your eligibility link is already open: eligible patients are added to your list. Ordering opens when your account goes live.',
   };
-}
-
-// ---------------------------------------------------------------------------
-// The Onboarding queue. A fixed list in code: add an entry here to add an item.
-
-export type OnboardingQueueAction = 'terms' | 'worldpay' | 'demo' | 'book';
-
-export type OnboardingQueueInput = {
-  live: boolean;
-  termsAccepted: boolean;
-  worldpaySubmittedAt: string | null;
-  /** Worldpay keys are saved and Worldpay has answered: nothing left to apply for. */
-  worldpayConnected?: boolean;
-  demoActive: boolean;
-};
-
-export type OnboardingQueueItem = {
-  id: string;
-  title: string;
-  detail: string;
-  /** done: ticked; waiting: someone else completes it; open: the pharmacy can act. */
-  state: 'done' | 'waiting' | 'open';
-  /** Shown in place of a button once done or while waiting. */
-  status: string | null;
-  action: { kind: OnboardingQueueAction; label: string } | null;
-};
-
-type QueueEntry = { id: string; build: (input: OnboardingQueueInput) => Omit<OnboardingQueueItem, 'id'> };
-
-export const ONBOARDING_QUEUE: readonly QueueEntry[] = [
-  {
-    // Only HHH completes this: it ticks itself when the PHAR code and API key are in.
-    id: 'awaiting_curaleaf',
-    build: ({ live }) => ({
-      title: 'Under Process',
-      detail: live
-        ? 'Your Curaleaf account is open and your account is live.'
-        : 'Curaleaf Laboratories are opening your account. We complete this step when they send your account details.',
-      state: live ? 'done' : 'waiting',
-      status: live ? 'Live' : 'Under Process',
-      action: null,
-    }),
-  },
-  {
-    // The server refuses Worldpay until the Partner Terms are in, so a branch without them accepts them first.
-    id: 'worldpay',
-    build: ({ termsAccepted, worldpaySubmittedAt, worldpayConnected }) => {
-      const date = formatOnboardingDate(worldpaySubmittedAt);
-      // Keys already connected (e.g. a form sent outside the platform): no form to send.
-      if (worldpayConnected) {
-        return {
-          title: 'Worldpay Card Payments',
-          detail: 'Your Worldpay account is connected. Payment links can use it.',
-          state: 'done',
-          status: 'Connected',
-          action: null,
-        };
-      }
-      if (worldpaySubmittedAt) {
-        return {
-          title: 'Worldpay Card Payments',
-          detail: 'Your Worldpay form is with our team, who pass it on to Worldpay.',
-          state: 'done',
-          status: date ? `Submitted ${date}` : 'Submitted',
-          action: null,
-        };
-      }
-      return {
-        title: 'Worldpay Card Payments',
-        detail: termsAccepted
-          ? 'Lets patients pay by card through a secure link. You will need the bank account for payouts and each owner\'s date of birth and home address. Already sent us a Worldpay form by email? You don\'t need to do it again.'
-          : 'Accept the Partner Terms first. The Worldpay form opens straight after.',
-        state: 'open',
-        status: null,
-        action: termsAccepted ? { kind: 'worldpay', label: 'Submit Form' } : { kind: 'terms', label: 'Accept Partner Terms' },
-      };
-    },
-  },
-  {
-    id: 'demo_account',
-    build: ({ demoActive }) => ({
-      title: 'Check Out Demo Account',
-      detail: 'Try the platform on example patients and orders. Nothing you do in demo mode is real or sent anywhere.',
-      state: 'open',
-      status: demoActive ? 'Demo mode is on' : null,
-      action: demoActive ? null : { kind: 'demo', label: 'Open Demo Account' },
-    }),
-  },
-  {
-    id: 'demo_call',
-    build: () => ({
-      title: 'Book a Demo Call',
-      detail: 'A 30-minute call with our team to walk through the platform.',
-      state: 'open',
-      status: null,
-      action: { kind: 'book', label: 'Book a Call' },
-    }),
-  },
-];
-
-export function onboardingQueueItems(input: OnboardingQueueInput): OnboardingQueueItem[] {
-  return ONBOARDING_QUEUE.map(entry => ({ id: entry.id, ...entry.build(input) }));
 }

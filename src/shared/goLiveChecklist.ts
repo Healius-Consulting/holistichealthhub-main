@@ -5,20 +5,29 @@
  */
 
 export type ChecklistSection = 'required' | 'optional';
+/** Required: platform_live, service_live. Optional: get_to_know, extras. */
+export type ChecklistGroup = 'platform_live' | 'service_live' | 'get_to_know' | 'extras';
 export type ChecklistOwner = 'Pharmacy' | 'HHH' | 'Curaleaf';
-export type ChecklistItemKind = 'auto' | 'self' | 'link';
+/** auto: ticks itself. self: the pharmacy ticks it. */
+export type ChecklistItemKind = 'auto' | 'self';
+/** A button on the item: the Worldpay form, or switching to the demo account. */
+export type ChecklistLink = 'worldpay_form' | 'demo' | null;
 
 export interface GoLiveChecklistItem {
   key: string;
   section: ChecklistSection;
-  group: 'platform_live' | 'service_live' | null;
+  group: ChecklistGroup;
   label: string;
   detail: string | null;
   owners: ChecklistOwner[];
   kind: ChecklistItemKind;
-  link: 'worldpay_form' | null;
+  link: ChecklistLink;
   done: boolean;
   doneAt: string | null;
+  /** Where a not-done item stands while it waits on someone else ("Under process", "In progress"). */
+  status?: string | null;
+  /** When that status began, where known. */
+  statusAt?: string | null;
   tickedByUid: string | null;
   tickedAt: string | null;
   /** Admin view only. */
@@ -47,6 +56,38 @@ export interface GoLiveChecklist {
 export interface GoLiveChecklistSource {
   load(): Promise<GoLiveChecklist>;
   setItem(itemKey: string, done: boolean): Promise<GoLiveChecklist>;
+}
+
+/** The four headings of the list, in order. */
+export const CHECKLIST_GROUPS: ReadonlyArray<{ group: ChecklistGroup; title: string }> = [
+  { group: 'platform_live', title: 'Your Account' },
+  { group: 'service_live', title: 'Before You Take Patients' },
+  { group: 'get_to_know', title: 'Get to Know the Platform' },
+  { group: 'extras', title: 'Optional' },
+];
+
+/**
+ * The heading an item sits under. An API from before the one list (11 Dec 2026) sends no
+ * group for Optional items; they go under Optional, so the page works while the portal
+ * is ahead of the API during a release.
+ */
+export function checklistGroupOf(item: Pick<GoLiveChecklistItem, 'group' | 'section'>): ChecklistGroup {
+  if (item.group && CHECKLIST_GROUPS.some(entry => entry.group === item.group)) return item.group;
+  return item.section === 'required' ? 'service_live' : 'extras';
+}
+
+/** The platform is live: the Curaleaf item has ticked. */
+export function checklistPlatformLive(checklist: Pick<GoLiveChecklist, 'items'>) {
+  return checklist.items.some(item => item.key === 'platform_live' && item.done);
+}
+
+/**
+ * The login prompt shows only once the branch is live and something it can tick itself
+ * in Required is still open. Never before go-live (that waits on HHH and Curaleaf), and
+ * never for Worldpay, which is optional.
+ */
+export function goLivePromptDue(checklist: Pick<GoLiveChecklist, 'items' | 'requiredComplete'>) {
+  return checklistPlatformLive(checklist) && !checklist.requiredComplete;
 }
 
 export function sectionSummary(checklist: GoLiveChecklist, section: ChecklistSection) {

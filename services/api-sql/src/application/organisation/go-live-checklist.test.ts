@@ -7,7 +7,7 @@ import { HttpError } from '../../domain/common/errors.js';
 import type { ChecklistTickRecord } from '../../domain/organisation/go-live-checklist.js';
 import type { IntegrationConnectionRecord } from '../../repositories/ports/integration.port.js';
 import type { OrganisationRecord } from '../../repositories/ports/organisation.port.js';
-import { loadGoLiveChecklist, setGoLiveChecklistItem, type GoLiveChecklistDeps } from './go-live-checklist.js';
+import { loadGoLiveChecklist, recordDemoOpened, setGoLiveChecklistItem, type GoLiveChecklistDeps } from './go-live-checklist.js';
 
 const ORG_A = '11111111-1111-4111-8111-111111111111';
 const ORG_B = '22222222-2222-4222-8222-222222222222';
@@ -56,7 +56,6 @@ function organisation(id: string, overrides: Partial<OrganisationRecord> = {}): 
 
 function harness(options: {
   orgA?: Partial<OrganisationRecord>;
-  termsAt?: string | null;
   worldpayFormAt?: string | null;
   worldpay?: Partial<IntegrationConnectionRecord> | null;
   clickupThrows?: boolean;
@@ -74,13 +73,11 @@ function harness(options: {
         if (index >= 0) ticks[index] = tick;
         else ticks.push(tick);
       },
-      termsAcceptedAt: async id => (id === ORG_A ? options.termsAt ?? null : null),
       worldpayFormSubmittedAt: async gphc => {
         formLookups.push(gphc);
         return gphc === '1234567' ? options.worldpayFormAt ?? null : null;
       },
     },
-    partnerTerms: async () => ({ on: true, documentId: 'doc-current' }),
     findWorldpayConnection: async id => (id === ORG_A && options.worldpay ? {
       id: 'conn',
       organisationId: id,
@@ -110,32 +107,24 @@ function harness(options: {
 }
 
 describe('loading the go-live checklist', () => {
-  it('auto-ticks Platform live, Partner Terms and Worldpay validated from the platform', async () => {
-    const { deps } = harness({ orgA: { status: 'LIVE' }, termsAt: '2026-11-19T09:00:00.000Z', worldpay: {} });
+  it('auto-ticks Platform live and Worldpay from the platform', async () => {
+    const { deps } = harness({ orgA: { status: 'LIVE' }, worldpay: {} });
     const view = await loadGoLiveChecklist(deps, ORG_A);
     const done = Object.fromEntries(view.items.map(item => [item.key, item.done]));
     assert.equal(done.platform_live, true);
-    assert.equal(done.partner_terms_accepted, true);
-    assert.equal(done.worldpay_credentials_validated, true);
-    assert.equal(done.worldpay_setup, undefined);
+    assert.equal(done.worldpay_payments, true);
+    assert.equal(done.partner_terms_accepted, undefined);
   });
 
-  it('looks the Worldpay form up by the branch\'s compact GPhC and switches the Worldpay item', async () => {
-    const before = harness();
-    assert.ok((await loadGoLiveChecklist(before.deps, ORG_A)).items.some(item => item.key === 'worldpay_setup'));
+  it('looks the Worldpay form up by the branch\'s compact GPhC and keeps Worldpay optional once started', async () => {
     const after = harness({ orgA: { gphcNumber: ' 1234567 ' }, worldpayFormAt: '2026-11-20T09:00:00.000Z' });
     const view = await loadGoLiveChecklist(after.deps, ORG_A);
     assert.deepEqual(after.formLookups, ['1234567']);
-    const worldpay = view.items.find(item => item.key === 'worldpay_credentials_validated');
-    assert.equal(worldpay?.section, 'required');
-    assert.equal(worldpay?.done, false);
-    assert.ok(!view.items.some(item => item.key === 'worldpay_setup'));
-  });
-
-  it('shows the Required Worldpay item when worldpayEnabled is on with no form', async () => {
-    const { deps } = harness({ orgA: { worldpayEnabled: true } });
-    const view = await loadGoLiveChecklist(deps, ORG_A);
-    assert.ok(view.items.some(item => item.key === 'worldpay_credentials_validated'));
+    const worldpay = view.items.find(item => item.key === 'worldpay_payments')!;
+    assert.equal(worldpay.section, 'optional');
+    assert.equal(worldpay.done, false);
+    assert.equal(worldpay.status, 'In progress');
+    assert.equal(worldpay.statusAt, '2026-11-20T09:00:00.000Z');
   });
 
   it('refuses an unknown branch', async () => {
@@ -157,7 +146,7 @@ describe('ticking the go-live checklist', () => {
     assert.equal(ticks[0]!.tickedByUid, 'staff-2');
   });
 
-  for (const itemKey of ['platform_live', 'partner_terms_accepted', 'worldpay_credentials_validated', 'worldpay_setup']) {
+  for (const itemKey of ['platform_live', 'demo_explored', 'worldpay_payments']) {
     it(`refuses to tick ${itemKey} by hand`, async () => {
       const { deps, ticks, progress } = harness();
       await assert.rejects(
@@ -191,7 +180,7 @@ describe('ticking the go-live checklist', () => {
     await setGoLiveChecklistItem(deps, { organisationId: ORG_A, itemKey: 'sops_approved', done: true, uid: 'staff-1' });
     await setGoLiveChecklistItem(deps, { organisationId: ORG_A, itemKey: 'staff_training', done: true, uid: 'staff-1' });
     await setGoLiveChecklistItem(deps, { organisationId: ORG_A, itemKey: 'staff_training', done: false, uid: 'staff-1' });
-    // 11 items shown before Worldpay is started.
+    // 11 items, always.
     assert.deepEqual(progress, [
       { organisationId: ORG_A, percent: 9 },
       { organisationId: ORG_A, percent: 18 },
@@ -207,6 +196,41 @@ describe('ticking the go-live checklist', () => {
   });
 });
 
+describe('opening the demo account', () => {
+  it('ticks Explore the demo account the first time, with who and when, and tells ClickUp', async () => {
+    const { deps, ticks, progress } = harness();
+    const view = await recordDemoOpened(deps, { organisationId: ORG_A, uid: 'staff-1' });
+    const demo = view.items.find(item => item.key === 'demo_explored')!;
+    assert.equal(demo.done, true);
+    assert.equal(demo.doneAt, '2026-11-22T12:00:00.000Z');
+    assert.deepEqual(ticks, [{ organisationId: ORG_A, itemKey: 'demo_explored', status: 'DONE', tickedByUid: 'staff-1', tickedAt: '2026-11-22T12:00:00.000Z' }]);
+    assert.deepEqual(progress, [{ organisationId: ORG_A, percent: 9 }]);
+  });
+
+  it('keeps the first opening: later ones, by anyone, change nothing', async () => {
+    const { deps, ticks, progress } = harness();
+    await recordDemoOpened(deps, { organisationId: ORG_A, uid: 'staff-1' });
+    deps.now = () => new Date('2026-12-01T12:00:00.000Z');
+    const view = await recordDemoOpened(deps, { organisationId: ORG_A, uid: 'staff-2' });
+    assert.equal(ticks.length, 1);
+    assert.equal(ticks[0]!.tickedByUid, 'staff-1');
+    assert.equal(view.items.find(item => item.key === 'demo_explored')!.doneAt, '2026-11-22T12:00:00.000Z');
+    assert.equal(progress.length, 1);
+  });
+
+  it('is per branch', async () => {
+    const { deps } = harness();
+    await recordDemoOpened(deps, { organisationId: ORG_A, uid: 'staff-1' });
+    assert.equal((await loadGoLiveChecklist(deps, ORG_B)).items.find(item => item.key === 'demo_explored')!.done, false);
+  });
+
+  it('refuses an unknown branch', async () => {
+    const { deps, ticks } = harness();
+    await assert.rejects(recordDemoOpened(deps, { organisationId: '33333333-3333-4333-8333-333333333333', uid: 'staff-1' }), (error: unknown) => error instanceof HttpError && error.statusCode === 404);
+    assert.equal(ticks.length, 0);
+  });
+});
+
 describe('go-live checklist routes', () => {
   const here = dirname(fileURLToPath(import.meta.url));
   const source = readFileSync(join(here, '../../transport/portal/go-live-checklist.router.ts'), 'utf8');
@@ -219,6 +243,7 @@ describe('go-live checklist routes', () => {
     assert.match(pharmacyRoutes, /organisationId: tenant\.organisationId/);
     assert.doesNotMatch(pharmacyRoutes, /req\.body\??\.organisationId|req\.query/);
     assert.match(pharmacyRoutes, /router\.post\('\/portal\/go-live-checklist\/items\/:itemKey', requireCsrf, requireStaff\('pharmacy'\)/);
+    assert.match(pharmacyRoutes, /router\.post\('\/portal\/go-live-checklist\/demo-opened', requireCsrf, requireStaff\('pharmacy'\)/);
   });
 
   it('keeps the per-branch view for any branch to HHH admin', () => {
