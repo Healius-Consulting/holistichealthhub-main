@@ -33,6 +33,7 @@ import { SqlClickupRepository, SqlPharmacyOnboardingVisitRepository } from './re
 import { SqlPharmacyOnboardingRepository } from './repositories/sql/pharmacy-onboarding.sql.js';
 import { SqlCuraleafQuoteBankRepository } from './repositories/sql/curaleaf-quote-bank.sql.js';
 import { SqlIdentityRepository } from './repositories/sql/identity.sql.js';
+import { deleteIntegrationSecret, exitSecretClient } from './application/integrations/integration-secrets.js';
 import { SqlIntegrationRepository } from './repositories/sql/integration.sql.js';
 import { SqlIntakeRepository } from './repositories/sql/intake.sql.js';
 import { SqlPatientFinanceRepository } from './repositories/sql/patient-finance.sql.js';
@@ -157,6 +158,7 @@ export const applyExitRetentionLondon = onSchedule({
       const result = await auth.deleteUsers(uids);
       if (result.failureCount) console.error('Exit purge: some sign-in accounts were not deleted', { failed: result.failureCount });
     },
+    deleteSecret: async name => { await deleteIntegrationSecret(exitSecretClient(), name); },
   });
   console.log('Exit retention run complete', {
     examined: run.examined,
