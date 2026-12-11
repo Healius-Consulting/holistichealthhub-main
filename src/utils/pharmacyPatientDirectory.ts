@@ -65,7 +65,9 @@ export function mapPortalPatientRecord(record: PortalPatientRecord): PharmacyDir
     triedTwoTreatments: record.triedTwoTreatments ?? null,
     psychiatricExclusion: record.psychiatricExclusion ?? null,
     heardAbout: record.heardAbout ?? null,
-    status: record.status === 'active' ? 'HHH approved' : record.status === 'referred' ? 'Referred' : record.status === 'inactive' ? 'Suspended' : 'Suspended',
+    // Inactive only means 56 days without a payment. The server still takes their orders and
+    // makes them Active again, so they stay orderable here; only an unknown status locks a record.
+    status: record.status === 'active' || record.status === 'inactive' ? 'HHH approved' : record.status === 'referred' ? 'Referred' : 'Suspended',
     commercialStatus: record.status === 'inactive' ? 'Inactive' : record.status === 'active' ? 'Active' : 'Referred',
     referredAt: record.createdAt,
   };

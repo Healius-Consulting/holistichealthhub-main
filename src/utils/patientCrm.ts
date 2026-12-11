@@ -87,10 +87,63 @@ export function patientCrmLane(record: PatientCrmFilterInput): PatientCrmLane {
   return 'care';
 }
 
-export const PATIENT_DIRECTORY_CHIPS = ['all', 'Enquiries', 'Referred', 'Active', 'Inactive', 'Declined'] as const;
+export const PATIENT_DIRECTORY_CHIPS = ['all', 'Needs Attention', 'Enquiries', 'Referred', 'Active', 'Inactive', 'Declined'] as const;
 export type PatientDirectoryChip = (typeof PATIENT_DIRECTORY_CHIPS)[number];
 export type PatientEnquiryDirectoryStatus = 'New enquiry' | 'In progress' | 'Declined' | 'Withdrawn';
-export type PatientDirectoryStatus = Exclude<PatientDirectoryChip, 'all' | 'Enquiries'> | PatientEnquiryDirectoryStatus;
+export type PatientDirectoryStatus = Exclude<PatientDirectoryChip, 'all' | 'Enquiries' | 'Needs Attention'> | PatientEnquiryDirectoryStatus;
+
+/**
+ * Why a record is waiting on the pharmacy, most urgent first. Ready to Collect and
+ * On Order are not on it: they are waiting on the patient or Curaleaf, until a
+ * collection runs ten days over.
+ */
+export const PATIENT_ATTENTION_ORDER = ['action', 'collection-overdue', 'awaiting-payment', 'new-enquiry', 'reorder-overdue'] as const;
+export type PatientAttention = (typeof PATIENT_ATTENTION_ORDER)[number];
+
+export function patientAttention(input: {
+  group: PatientCrmGroup;
+  statusLabel: string;
+  directoryStatus: PatientDirectoryStatus | null;
+  overdueCollection: boolean;
+  unseenEnquiry: boolean;
+}): PatientAttention | null {
+  if (input.group === 'needs-action') return 'action';
+  if (input.overdueCollection) return 'collection-overdue';
+  if (input.statusLabel === 'Awaiting Payment') return 'awaiting-payment';
+  if (input.unseenEnquiry) return 'new-enquiry';
+  if (input.directoryStatus === 'Inactive' && input.group === 'care') return 'reorder-overdue';
+  return null;
+}
+
+const GROUP_URGENCY: Record<PatientCrmGroup, number> = { 'needs-action': 0, ready: 1, 'on-order': 2, enquiries: 3, care: 4, declined: 5 };
+
+/** The default order of the list: what needs the pharmacy first, closed records last. */
+export function patientUrgencyRank(attention: PatientAttention | null, group: PatientCrmGroup) {
+  if (attention) return PATIENT_ATTENTION_ORDER.indexOf(attention);
+  return PATIENT_ATTENTION_ORDER.length + GROUP_URGENCY[group];
+}
+
+const CARE_STATUS_CLASS: Partial<Record<PatientDirectoryStatus, string>> = {
+  Referred: 'is-referred',
+  Active: 'order-tone--paid',
+  Inactive: 'order-tone--warning',
+};
+
+/**
+ * The one status a patient shows, in the list and on their record alike. While an
+ * order is moving (ready, on order, needs action) that is the status; with nothing
+ * open it is where they sit in care: Referred, Active or Inactive.
+ */
+export function patientStatusPill(
+  meta: { label: string; tone: PatientCrmTone },
+  group: PatientCrmGroup,
+  directoryStatus: PatientDirectoryStatus | null,
+): { label: string; className: string } {
+  if (group === 'care' && directoryStatus && CARE_STATUS_CLASS[directoryStatus]) {
+    return { label: directoryStatus, className: CARE_STATUS_CLASS[directoryStatus]! };
+  }
+  return { label: meta.label, className: `order-tone--${meta.tone}` };
+}
 
 /**
  * Enquiries assigned to this pharmacy: New until HHH records a review status, then
@@ -105,24 +158,27 @@ export function isOpenEnquiryStatus(status: PatientDirectoryStatus) {
   return status === 'New enquiry' || status === 'In progress';
 }
 
-export function directoryStatusMatchesChip(status: PatientDirectoryStatus, chip: PatientDirectoryChip) {
+export function directoryStatusMatchesChip(status: PatientDirectoryStatus, chip: PatientDirectoryChip, attention: PatientAttention | null = null) {
   if (chip === 'all') return true;
+  if (chip === 'Needs Attention') return attention !== null;
   if (chip === 'Enquiries') return isOpenEnquiryStatus(status);
   if (chip === 'Declined') return status === 'Declined' || status === 'Withdrawn';
   return status === chip;
 }
 
-export type PatientSortKey = 'name' | 'referral' | 'payment';
+export type PatientSortKey = 'attention' | 'name' | 'referral' | 'payment';
 export type PatientSortDirection = 'asc' | 'desc';
 
 /** Names read A to Z; dates read newest first unless the operator flips them. */
 export const PATIENT_SORT_DEFAULT_DIRECTION: Record<PatientSortKey, PatientSortDirection> = {
+  attention: 'asc',
   name: 'asc',
   referral: 'desc',
   payment: 'desc',
 };
 
 export function patientSortDirectionLabel(key: PatientSortKey, direction: PatientSortDirection) {
+  if (key === 'attention') return direction === 'asc' ? 'Most urgent first' : 'Least urgent first';
   if (key === 'name') return direction === 'asc' ? 'A to Z' : 'Z to A';
   return direction === 'asc' ? 'Oldest first' : 'Newest first';
 }

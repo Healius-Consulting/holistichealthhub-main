@@ -41,3 +41,15 @@ test('the Overview pipeline tiles open Orders on the group they count', () => {
   const orders = readFileSync(new URL('../src/pages/Orders.tsx', import.meta.url), 'utf8');
   for (const filter of ['awaiting-payment', 'awaiting-fulfilment', 'ready']) assert.match(orders, new RegExp(`key: '${filter}'`), `Orders has a ${filter} filter`);
 });
+
+test('page sections rise in reading order, however many there are', () => {
+  const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+  const delays = [2, 3, 4, 5, 6].map(n => {
+    const match = css.match(new RegExp(`\\.page-body > :nth-child\\(${n}\\)\\{ animation-delay: (\\d+)ms; \\}`));
+    assert.ok(match, `section ${n} has a reveal delay`);
+    return Number(match[1]);
+  });
+  delays.forEach((delay, index) => index && assert.ok(delay > delays[index - 1]!, `section ${index + 2} rises after section ${index + 1}`));
+  const rest = css.match(/\.page-body > :nth-child\(n\+7\)\{ animation-delay: (\d+)ms; \}/);
+  assert.ok(rest && Number(rest[1]) > delays[delays.length - 1]!, 'sections after the sixth rise last');
+});
