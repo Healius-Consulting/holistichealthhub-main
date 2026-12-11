@@ -52,6 +52,43 @@ export function normalizeCuraleafPurchaseOrder(
   };
 }
 
+function text(value: unknown) {
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+/**
+ * The Curaleaf purchase order already placed for one prescription on this order, or null
+ * when none is placed or Curaleaf has cancelled it. Single-prescription orders written
+ * before sub-orders existed keep the purchase order on the root Curaleaf record only.
+ */
+export function livePurchaseOrderId(snapshot: unknown, rxKey?: string | null) {
+  const root = asRecord(snapshot);
+  const rxList = snapshotRxList(root);
+  const key = rxKey?.trim() || (rxList[0] ? snapshotRxKey(rxList[0], 0) : 'rx-0');
+  const subOrder = asRecord(curaleafSubOrders(root)[key]);
+  const record = (text(subOrder.purchaseOrderId) || rxList.length > 1) ? subOrder : asRecord(root.curaleaf);
+  const id = text(record.purchaseOrderId);
+  if (!id) return null;
+  const state = String(record.purchaseOrderState || record.state || '').toUpperCase();
+  return state === 'CANCELLED' ? null : id;
+}
+
+/**
+ * The fulfilment status a Curaleaf prescription update should set, or undefined to leave
+ * the order where it is. An expired or fulfilled prescription with no purchase order needs
+ * the pharmacy (a new prescription, or a refund). With a live purchase order, Curaleaf
+ * still owns the order: allocation, dispatch and cancellation come from the purchase order.
+ */
+export function prescriptionUpdateFulfilmentStatus(
+  snapshot: unknown,
+  rxKey: string | null | undefined,
+  prescriptionState: string,
+): 'EXCEPTION' | 'SUPPLIER_PENDING' | undefined {
+  if (livePurchaseOrderId(snapshot, rxKey)) return undefined;
+  const state = prescriptionState.toUpperCase();
+  return state === 'EXPIRED' || state === 'FULFILLED' ? 'EXCEPTION' : 'SUPPLIER_PENDING';
+}
+
 export function stampCuraleafPrescriptionOnSnapshot(
   snapshot: unknown,
   input: {
@@ -87,11 +124,20 @@ export function stampCuraleafPrescriptionOnSnapshot(
       },
     };
   }
+  const rxList = snapshotRxList(root);
+  if (rxList.length > 1 && !input.rxKey?.trim()) {
+    throw new Error('Multi-prescription Curaleaf identity updates require an explicit prescription key.');
+  }
+  const rxKey = input.rxKey?.trim() || (rxList[0] ? snapshotRxKey(rxList[0], 0) : 'rx-0');
   const hasPurchaseOrder = Boolean(purchaseOrder?.id || purchaseOrder?.purchaseOrderId);
+  // Once Curaleaf holds a purchase order for this prescription, the order stays with
+  // Curaleaf until Curaleaf cancels that purchase order. A later prescription update
+  // (EXPIRED after 28 days, FULFILLED once dispatched) is recorded but does not close it.
+  const priorPurchaseOrderId = livePurchaseOrderId(root, rxKey);
   const prescriptionState = asCuraleafPrescriptionState(input.prescriptionState)
     ?? asCuraleafPrescriptionState(prior.prescriptionState)
     ?? (hasPurchaseOrder ? 'ACTIVE' : prescriptionId ? 'PENDING' : null);
-  const status = hasPurchaseOrder
+  const status = hasPurchaseOrder || priorPurchaseOrderId
     ? 'purchase_order_submitted'
     : prescriptionState === 'EXPIRED' || prescriptionState === 'CANCELLED'
       ? 'prescription_closed'
@@ -108,11 +154,6 @@ export function stampCuraleafPrescriptionOnSnapshot(
       ? prior.waitingSince
       : input.now ?? new Date().toISOString())
     : null;
-  const rxList = snapshotRxList(root);
-  if (rxList.length > 1 && !input.rxKey?.trim()) {
-    throw new Error('Multi-prescription Curaleaf identity updates require an explicit prescription key.');
-  }
-  const rxKey = input.rxKey?.trim() || (rxList[0] ? snapshotRxKey(rxList[0], 0) : 'rx-0');
   const prescriptions = rxList.length > 0 ? rxList.map((rx, index) => {
     const key = snapshotRxKey(rx, index);
     if (prescriptionId && key === rxKey) return { ...rx, curaleafPrescriptionId: prescriptionId };
@@ -128,7 +169,7 @@ export function stampCuraleafPrescriptionOnSnapshot(
     prescriptionState,
     waitingFor,
     waitingSince,
-    purchaseOrderId: purchaseOrder?.id ?? prior.purchaseOrderId ?? null,
+    purchaseOrderId: purchaseOrder?.id ?? priorPurchaseOrderId ?? prior.purchaseOrderId ?? null,
     purchaseOrderState: purchaseOrder?.state ?? prior.purchaseOrderState ?? null,
     customerReference: purchaseOrder?.customerReference ?? prior.customerReference ?? input.customerReferenceFallback ?? null,
     courier: purchaseOrder?.courier ?? prior.courier ?? null,
@@ -219,7 +260,10 @@ export async function persistCuraleafPrescriptionIdentity(input: {
   const rxFileId = typeof rx.fileId === 'string' && UUID_LIKE.test(rx.fileId) ? rx.fileId : null;
   const fileIds = prescriptionFileIdsFromSnapshot(snapshot);
   const fileId = rxFileId || (rxList.length <= 1 && fileIds[0] && UUID_LIKE.test(fileIds[0]) ? fileIds[0] : null);
-  const placed = Boolean(purchaseOrderId);
+  // Keep the link PLACED with its purchase order when a later prescription update arrives
+  // without one, so purchase-order events still find this order.
+  const linkedPurchaseOrderId = purchaseOrderId ?? livePurchaseOrderId(snapshot, input.rxKey);
+  const placed = Boolean(linkedPurchaseOrderId);
 
   await prescriptionRepo.recordSupplierPrescription({
     organisationId: input.organisationId,
@@ -235,7 +279,7 @@ export async function persistCuraleafPrescriptionIdentity(input: {
     patientNameSnapshot: patientName,
     patientDobSnapshot: patientDob,
     prescriberSnapshot: rx.prescriber ?? {},
-    supplierPurchaseOrderId: purchaseOrderId,
+    supplierPurchaseOrderId: linkedPurchaseOrderId,
     placementState: placed ? 'PLACED' : 'PENDING_PLACEMENT',
   });
 
