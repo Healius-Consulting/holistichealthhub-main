@@ -23,3 +23,15 @@ paths = [
   '''scripts/register-legacy-referral-aliases\.mjs''',
   '''specs/separate-form-deployment\.md''',
 ]
+
+# Made-up values in the pharmacy onboarding tests: the numbered idempotency keys the
+# fixtures reuse, and a fake Curaleaf key in the onboarding email test. Matched on the
+# value itself, not the file, so a real key pasted into those tests is still caught.
+[[allowlists]]
+description = "Fixed test values in the pharmacy onboarding tests"
+rules = ["generic-api-key"]
+regexTarget = "secret"
+regexes = [
+  '''^idempotency-key-\d+$''',
+  '''^sk_live_curaleaf_SECRET_123$''',
+]
