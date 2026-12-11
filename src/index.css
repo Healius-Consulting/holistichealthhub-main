@@ -4406,6 +4406,15 @@ body{ background: var(--bg-app); }
 
 .page-body > :nth-child(4){ animation-delay: 135ms; }
 
+/* Later sections keep the order too. Without these a fifth section rose at once, ahead of
+   the fourth: on Overview, Needs You appeared before This Month at a Glance whenever the
+   enquiry banner and the PharmSmart notice were showing. */
+.page-body > :nth-child(5){ animation-delay: 180ms; }
+
+.page-body > :nth-child(6){ animation-delay: 225ms; }
+
+.page-body > :nth-child(n+7){ animation-delay: 270ms; }
+
 .card{
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -7637,7 +7646,6 @@ html.modal-open .page-container{ overflow: hidden; }
 .patient-hub-row .order-stage-pill.is-withdrawn{ color: #475569; background: #f1f5f9; border-color: #e2e8f0; }
 .patient-hub-row .order-stage-pill.is-new{ color: #1e40af; background: #eff6ff; border-color: #bfdbfe; }
 .patient-hub-row .order-stage-pill.is-progress{ color: #854d0e; background: #fef9c3; border-color: #fde68a; }
-.patient-hub-row__alerts{ grid-column: 1 / -1; display: grid; gap: 8px; }
 .patient-crm .crm-view-switch button,
 .patient-crm .order-filter-trigger{ min-height: 40px; font-size: 13px; }
 .pharmacy-patients .order-filter-trigger{ gap: 8px; padding: 0 12px; }
@@ -7766,10 +7774,6 @@ html.modal-open .page-container{ overflow: hidden; }
 @media (max-width: 760px){
   .patient-hub-filterline{ flex-wrap: wrap; }
   .patient-hub-filterline > .crm-view-switch{ flex: 1 1 100%; }
-}
-@media (max-width: 760px){
-  .patient-hub-row{ grid-template-columns: minmax(0, 1fr) auto; }
-  .patient-hub-row > span:not(.order-stage-pill):not(.patient-hub-row__alerts){ grid-column: 1 / -1; }
 }
 
 .patient-directory-cards{
@@ -23226,3 +23230,135 @@ html[data-theme='dark'] .wpa-optional.wpa-optional{ color: #c5d4cc; background: 
 /* A statement to tick before Continue works in a confirm dialog. */
 .confirm-dialog__acknowledge{ display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elevated); color: var(--text-primary); font-size: 14px; line-height: 1.4; cursor: pointer; }
 .confirm-dialog__acknowledge input{ flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--tenant-primary); cursor: pointer; }
+
+/* ── Patients Hub, December 2026 ──────────────────────────────────────────────
+   Column names once at the top, one status per patient, a small tag for an overdue
+   collection, and two-line rows on a phone. */
+.patient-hub-head,
+.patient-hub-row{
+  grid-template-columns: minmax(180px, 1.6fr) repeat(3, minmax(100px, .8fr)) 132px;
+}
+.patient-hub-head{
+  display: grid;
+  gap: 8px 14px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-tertiary);
+  background: var(--bg-elevated);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+}
+.patient-hub-head > :last-child{ justify-self: end; }
+.patient-hub-row{ min-height: 48px; }
+.patient-hub-row__name{ display: grid; gap: 4px; min-width: 0; }
+.patient-hub-row__name > strong{
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 680;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The headings say what each column is; the labels stay for screen readers. */
+.patient-hub-row > span:not(.patient-hub-row__name) em{
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+/* An enquiry's date is not a referral date, so that cell says which date it is. */
+.patient-hub-row > span.is-labelled em{
+  position: static;
+  width: auto;
+  height: auto;
+  clip: auto;
+  display: inline;
+  margin-right: 5px;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 12px;
+  font-weight: 600;
+}
+.patient-hub-row.needs-attention{ box-shadow: inset 3px 0 0 var(--color-danger); }
+.patient-hub-tag{
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 5px;
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--color-danger) 35%, var(--border));
+  border-radius: 999px;
+  color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 9%, var(--bg-surface));
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.patient-hub-row .order-stage-pill{ justify-self: end; white-space: nowrap; }
+.order-stage-pill.is-referred{ border-color: #e6d0a4; }
+.patient-hub-bar .order-crm-filters > button.is-attention strong{ color: #fff; background: var(--color-danger); }
+
+@media (max-width: 760px){
+  .patient-hub-head{ display: none; }
+  .patient-hub-bar__label{ display: none; }
+  .patient-hub-row{
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px 10px;
+    padding: 10px 12px;
+  }
+  .patient-hub-row > .patient-hub-row__name{ grid-column: 1 / 3; grid-row: 1; }
+  .patient-hub-row > .order-stage-pill{ grid-column: 3; grid-row: 1; align-self: start; }
+  .patient-hub-row > span:not(.order-stage-pill):not(.patient-hub-row__name){ grid-column: auto; grid-row: 2; font-size: 12px; }
+  .patient-hub-row > span:not(.patient-hub-row__name) em,
+  .patient-hub-row > span.is-labelled em{
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    clip: auto;
+    margin: 0 0 1px;
+    color: var(--text-tertiary);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+  }
+}
+
+/* Patient record: the overdue warning first, contact beside New Order, three figures. */
+.patient-record-alert.patient-record-alert--top{ order: -1; }
+.patient-record__toolbar{ justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.patient-record__contact{ display: flex; flex-wrap: wrap; gap: 8px; }
+.patient-record__contact .btn{ display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.patient-record__glance.pharmacy-summary__metrics{ grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container (max-width: 640px){
+  .patient-record__glance.pharmacy-summary__metrics{ grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .patient-record__glance .pharmacy-summary__metric strong{ font-size: 15px; }
+}
+.patient-record__answers-toggle{ display: inline-flex; align-items: center; gap: 6px; justify-self: start; margin-top: 10px; }
+.patient-record__answers-toggle svg{ transition: transform .15s ease; }
+.patient-record__answers-toggle svg.is-open{ transform: rotate(180deg); }
+.patient-enquiry-next{
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 10px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.patient-enquiry-next svg{ flex: 0 0 auto; margin-top: 2px; color: var(--text-tertiary); }
+@media (max-width: 760px){
+  /* One action, not a row of them: keep the icon beside its words. */
+  .crm-dialog .patient-record__toolbar .order-crm-record__actions .btn{ flex-direction: row; gap: 6px; min-height: 44px; font-size: 13px; }
+  /* The dialog stacks its toolbar on a phone: contact buttons, then New Order across the width. */
+  .crm-dialog .patient-record__toolbar{ flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+  .crm-dialog .patient-record__toolbar .order-crm-record__actions{ flex: 0 0 auto; }
+  .patient-record__glance .pharmacy-summary__metric strong{ font-size: 14px; overflow-wrap: normal; white-space: nowrap; }
+}
