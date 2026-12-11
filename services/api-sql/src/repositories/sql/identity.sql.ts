@@ -142,6 +142,7 @@ const LIST_PLATFORM_ADMINS_GQL = `
       role
       status
       disabled
+      preferences
       createdAt
     }
   }
